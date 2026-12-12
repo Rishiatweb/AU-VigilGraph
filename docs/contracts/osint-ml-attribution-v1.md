@@ -4,7 +4,7 @@
 **Input contract:** `au-vigilgraph.osint-attribution-request/1.0`
 **Result contract:** `au-vigilgraph.ml-attribution-result/1.0`
 **Reference implementation:** `backend/app/layer3_ai/attribution_ml.py` (`attribute_asset`)
-**Rule set:** `attribution-rules/1.0.0`
+**Rule set:** `attribution-rules/1.1.0`
 **Fixtures:** `backend/tests/golden_suite/attribution/`
 
 This contract covers one question only: *is this one asset owned by this one
@@ -90,13 +90,19 @@ a note. Additional keys are passed through untouched.
 
 | Field | Type | Notes |
 | --- | --- | --- |
-| `performed` | bool | Whether the CMDB was actually consulted. |
-| `matched` | bool | Whether the asset was found in it. |
+| `performed` | bool | Required. Whether the CMDB was actually consulted. |
+| `matched` | bool | **Required and must be an explicit boolean whenever `performed` is true.** Whether the asset was found in it. |
 | `cmdb_snapshot_id` | string | Which snapshot was consulted. |
 
 Omit the object when no lookup happened. The result then reports
 `shadow_asset_candidate: null` rather than guessing — **absence of a CMDB
 observation is not absence from the CMDB.**
+
+`{"performed": true}` with no `matched` is a contract violation, not an
+inventory miss. A shadow-asset finding sends someone to investigate an asset
+the bank supposedly does not know about; it must rest on a completed lookup,
+never on a field the pipeline failed to fill in. `shadow_asset_candidate` is
+`true` only for an explicit `matched: false` on an `Owned` decision.
 
 ### 2.5 `observations[]`
 
@@ -111,29 +117,48 @@ observation is not absence from the CMDB.**
 | `evidence_ref` | object | yes | Must contain `evidence_id`. `artifact_sha256` and `artifact_uri` strongly recommended — they are what makes a finding reproducible (proposal §4.2). |
 | `evidence_status` | string | yes | `Observed`, `Inferred` or `Verified` (proposal §2.2). |
 
+`observation_id` must be unique within a request. A repeat is allowed only if
+it is an identical replay (same type, value and source); a reused id carrying
+different content is rejected, because otherwise which copy arrived first
+would decide how the records group.
+
 A missing required field raises `AttributionContractError`. That is deliberate:
 a silently dropped observation is worse than a failed request.
 
-## 3. Observation-type vocabulary (rule set 1.0.0)
+## 3. Observation-type vocabulary (rule set 1.1.0)
 
-| `observation_type` | Tier | Weight | What the value holds | Can contradict? |
+Support and conflict carry **separate weights**. The two directions are not
+symmetric: a signal can be good evidence *for* ownership and poor evidence
+*against* it. A conflict weight of 0.00 means the type can never contradict.
+
+| `observation_type` | Tier | Support weight | Conflict weight | What the value holds |
 | --- | --- | --- | --- | --- |
-| `cmdb_entry` | strong | 0.80 | Owning organisation named in the bank's own inventory | yes |
-| `whois_org` | strong | 0.60 | Registrant organisation from WHOIS/RDAP | yes |
-| `tls_cert_subject_org` | strong | 0.60 | Subject `O` of an OV/EV certificate | yes |
-| `registrant_email` | moderate | 0.30 | Registrant contact address | no |
-| `tls_san` | moderate | 0.30 | One SAN entry from a served certificate | no |
-| `dns_cname_target` | weak | 0.15 | CNAME target hostname | no |
-| `asn` | weak | 0.15 | Announcing ASN of the asset's IP | no |
-| `favicon_mmh3` | weak | 0.15 | MurmurHash3 favicon hash | no |
-| `brand_token` | weak | 0.10 | Brand string seen in a public artifact | no |
-| `scope_manifest_entry` | none | 0.00 | Manifest membership — authorisation only | no |
+| `cmdb_entry` | strong | 0.80 | 0.80 | Owning organisation named in the bank's own inventory |
+| `whois_org` | strong | 0.60 | 0.60 | Registrant organisation from WHOIS/RDAP |
+| `tls_cert_subject_org` | strong | 0.60 | **0.30** | Subject `O` of an OV/EV certificate |
+| `registrant_email` | moderate | 0.30 | 0.00 | Registrant contact address |
+| `tls_san` | moderate | 0.30 | 0.00 | One SAN entry from a served certificate |
+| `dns_cname_target` | weak | 0.15 | 0.00 | CNAME target hostname |
+| `asn` | weak | 0.15 | 0.00 | Announcing ASN of the asset's IP |
+| `favicon_mmh3` | weak | 0.15 | 0.00 | MurmurHash3 favicon hash |
+| `brand_token` | weak | 0.10 | 0.00 | Brand string seen in a public artifact |
+| `scope_manifest_entry` | none | 0.00 | 0.00 | Manifest membership — authorisation only |
 
-**Why only some types can contradict.** A legible registrant or certificate
-subject that names a different company is evidence against ownership. A
-hostname, ASN or favicon that does not match is *not*: shared CDNs, SaaS
-tenants, cloud ranges and template icons make non-matches routine. Those are
-recorded as `no_match_to_candidate_organisation` and scored zero.
+**Why `tls_cert_subject_org` contradicts at only 0.30.** A vendor can
+legitimately operate an endpoint for a hostname the bank owns and serve its
+own certificate — payment gateways, CDNs and SaaS portals do it constantly.
+The certificate alone therefore cannot settle who owns the hostname, so its
+conflict weight sits deliberately below `CONFLICT_THRESHOLD` (0.60): on its
+own it yields `Insufficient`, never `NotOwned`. The observation is still
+recorded in `conflicting_evidence` and flagged
+`non_decisive_conflicting_evidence`, and a second contradicting signal still
+pushes the total over the line. A registrant naming another company keeps its
+0.60: the registrant *is* the ownership record for a registrable domain.
+
+**Why most types cannot contradict at all.** A hostname, ASN or favicon that
+does not match is not evidence against ownership: shared CDNs, SaaS tenants,
+cloud ranges and template icons make non-matches routine. Those are recorded
+as `no_match_to_candidate_organisation` and scored zero.
 
 **Redacted values.** WHOIS/RDAP privacy strings (`REDACTED FOR PRIVACY`,
 `Data Protected`, `contact privacy`, GDPR masking, …) are `uninformative`:
@@ -169,7 +194,7 @@ there is a test for it.
 | Decision | Condition | Meaning |
 | --- | --- | --- |
 | `Owned` | `support ≥ 0.75` and `conflict < 0.60` | Attributed. Proposal §3.1 uses the same 0.75 gate. |
-| `NotOwned` | `conflict ≥ 0.60` and `support < 0.75` | Evidence names a different organisation. |
+| `NotOwned` | `conflict ≥ 0.60` and `support < 0.75` | Evidence names a different organisation. A third-party certificate subject alone cannot reach this (§3). |
 | `Disputed` | `support ≥ 0.75` **and** `conflict ≥ 0.60` | Both sides clear their thresholds. Analyst review — picking a winner silently would hide a collection fault. |
 | `Insufficient` | everything else | Not enough evidence. **Not** the same as `NotOwned`. |
 
@@ -203,14 +228,32 @@ Two independent rules, both visible in the result:
 
 1. **Identical observations collapse.** The dedup key is
    `(observation_type, value, source)`, compared case-insensitively and
-   trimmed. A repeated `observation_id` also collapses. Copies land in
-   `ignored_observations` with `reason_code: duplicate_observation` and
-   `duplicate_of` naming the surviving observation.
+   trimmed. Copies land in `ignored_observations` with
+   `reason_code: duplicate_observation` and `duplicate_of` naming the
+   surviving observation.
 2. **One contribution per signal type.** Among non-duplicate observations of
-   the same type, only the highest effective weight counts. Fifty SAN entries
-   are still one certificate-SAN signal. The others stay in
-   `supporting_evidence` with `counted: false` and `weight_contributed: 0.0`,
-   so the analyst still sees them.
+   the same type, only one counts. Fifty SAN entries are still one
+   certificate-SAN signal. The others stay in `supporting_evidence` with
+   `counted: false` and `weight_contributed: 0.0`, so the analyst still sees
+   them.
+
+### 5.1 Which copy survives — and why input order cannot matter
+
+Both rules pick their survivor with the same total ordering, computed only
+from the records themselves:
+
+1. highest effective weight (`base_weight × source_confidence ×
+   status_multiplier`);
+2. then the higher `evidence_status` — `Verified` > `Observed` > `Inferred`;
+3. then the lexicographically lowest `observation_id`.
+
+**Collectors may therefore emit observations in any order.** Shuffling
+`observations` cannot change a score, a decision, or which observation is
+marked `counted`. This matters concretely: a WHOIS match at confidence `1.0`
+contributes 0.60 while a duplicate at `0.2` contributes 0.12, so a
+first-copy-wins rule would let record order flip `Owned` to `Insufficient`
+with the same evidence. `duplicate_mixed_confidence` is the fixture for it,
+and the test suite re-runs every fixture reversed.
 
 Consequence worth knowing: two *different* registrars both reporting the same
 registrant organisation currently scores the same as one. See §8, open
@@ -286,14 +329,23 @@ The other three fixture pairs show the cases that are easy to get wrong:
 | --- | --- | --- |
 | `corroborated_ownership` | `Owned` (0.96) | Independent signal types stack; shadow asset flagged. |
 | `insufficient_evidence` | `Insufficient` (0.26) | Weak signals plus manifest membership plus a redacted WHOIS is not ownership — and not a denial either. |
-| `conflicting_evidence` | `NotOwned` (support 0.21, conflict 1.0) | A brand-lookalike domain registered to a marketing agency. Brand token and favicon match; registrant and certificate subject do not. |
+| `conflicting_evidence` | `NotOwned` (support 0.21, conflict 0.87) | A brand-lookalike domain registered to a marketing agency. Brand token and favicon match; registrant *and* certificate subject do not. |
+| `vendor_hosted_asset` | `Owned` (support 0.90, conflict 0.30) | The bank's hostname, a payment vendor's certificate. The vendor is recorded as conflicting evidence but cannot reject ownership on its own. |
 | `duplicate_observations` | `Insufficient` (0.60) | Five copies and variants of one WHOIS fact still score exactly one WHOIS signal. |
+| `duplicate_mixed_confidence` | `Owned` (0.90) | Duplicates at confidence 0.2 / 1.0 / 1.0-Verified: the strongest copy wins in any input order. |
 
 ## 7. Known limitations of the v1 baseline
 
-- **Uncalibrated.** Weights and both thresholds are hand-set judgement, not
-  fitted. Precision/recall against the proposal's §4.1 targets (≥ 0.92
-  precision, ≥ 0.88 shadow recall) is unmeasured.
+- **Uncalibrated.** Support weights, conflict weights and both thresholds are
+  hand-set judgement, not fitted. The 0.30 conflict weight on
+  `tls_cert_subject_org` encodes a belief about how often vendors operate bank
+  endpoints; it is not a measured rate. Precision/recall against the
+  proposal's §4.1 targets (≥ 0.92 precision, ≥ 0.88 shadow recall) is
+  unmeasured.
+- **Vendor operation is not modelled as such.** A vendor certificate on a
+  bank-owned hostname is recorded as weak conflicting evidence, which is the
+  right scoring outcome but the wrong label — the asset is owned by the bank
+  *and* operated by a third party. See §8, open question 6.
 - **Recency is ignored.** `collected_at` is preserved and echoed but does not
   affect scoring. A three-year-old WHOIS record scores like today's.
 - **No fuzzy name matching.** Organisation matching is normalise-and-compare
@@ -329,7 +381,33 @@ The other three fixture pairs show the cases that are easy to get wrong:
 5. **How are multi-candidate assets delivered?** Shared infrastructure may need
    attribution against several organisations. One request per candidate, or a
    batch envelope?
-6. **Is a machine-readable JSON Schema wanted?** This document plus the module
+6. **Should a vendor-operated endpoint get its own signal?** Today a vendor
+   certificate on a bank hostname lands in `conflicting_evidence` at 0.30,
+   which scores correctly but reads as "evidence against ownership" when it
+   really means "owned by the bank, operated by Fabrikam". A dedicated
+   `operated_by` observation type would let the graph carry a `DEPENDS_ON`
+   edge (proposal §2.2) instead of a muted contradiction. Does collection
+   have a reliable way to tell the two apart?
+7. **Is a machine-readable JSON Schema wanted?** This document plus the module
    constants are currently the single source of truth, deliberately, to avoid a
    schema file drifting from the validator. Say the word and one gets generated
    from the module.
+
+## 9. Revision history
+
+The wire contracts are still at `1.0` and nothing consumes them yet, so the
+tightenings below were applied in place rather than as a version bump. They
+are listed because each one *rejects* a payload the first draft accepted.
+
+### Rule set `1.1.0` — review fixes
+
+| Change | Effect on collectors |
+| --- | --- |
+| Duplicate collapse now picks the strongest copy (§5.1) instead of the first, and both collapse rules share one total ordering. | None required. Observation order no longer affects any result, so collectors need not sort. |
+| `tls_cert_subject_org` conflict weight lowered 0.60 → 0.30 (§3). | None required. A third-party certificate alone now yields `Insufficient` rather than `NotOwned`; two contradicting signals still reject. |
+| `cmdb_lookup.matched` is mandatory when `performed` is true (§2.4). | **Action needed.** Emitting `{"performed": true}` alone now raises instead of producing a shadow-asset finding. |
+| A reused `observation_id` carrying different content is rejected (§2.5). | **Action needed** if ids are not already unique per request. Identical replays remain fine. |
+
+### Rule set `1.0.0` — first draft
+
+Initial contract, vocabulary and baseline.

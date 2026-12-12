@@ -47,7 +47,7 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 INPUT_CONTRACT = "au-vigilgraph.osint-attribution-request/1.0"
 RESULT_CONTRACT = "au-vigilgraph.ml-attribution-result/1.0"
-RULE_SET_VERSION = "attribution-rules/1.0.0"
+RULE_SET_VERSION = "attribution-rules/1.1.0"
 MODEL_VERSION: Optional[str] = None  # no trained model in the baseline
 
 SUPPORTED_INPUT_MAJOR = 1
@@ -74,6 +74,10 @@ EVIDENCE_STATUSES = ("Observed", "Inferred", "Verified")
 #: An observation that is itself an inference is trusted less than a captured
 #: artifact. Verified and Observed records are taken at face value.
 STATUS_MULTIPLIER = {"Observed": 1.0, "Verified": 1.0, "Inferred": 0.5}
+
+#: Tie-break order when two records describe the same observation. Verified
+#: beats Observed beats Inferred; see :func:`_preferred`.
+STATUS_RANK = {"Verified": 2, "Observed": 1, "Inferred": 0}
 
 # Matcher outcomes.
 SUPPORT = "support"
@@ -286,10 +290,19 @@ def _match_never(value: str, org: OrgIdentity) -> str:
 
 @dataclass(frozen=True)
 class SignalRule:
+    """How one observation type is scored.
+
+    ``weight`` applies when the value points at the candidate organisation.
+    ``conflict_weight`` applies when it names somebody else, and is a separate
+    number because the two directions are not symmetric: a signal can be good
+    evidence *for* ownership while being poor evidence *against* it. A
+    ``conflict_weight`` of 0.0 means the type can never contradict.
+    """
+
     weight: float
     tier: str
     matcher: Callable[[str, OrgIdentity], str]
-    conflict_capable: bool
+    conflict_weight: float
     rationale: str
 
 
@@ -301,70 +314,76 @@ SIGNAL_RULES: Dict[str, SignalRule] = {
         0.80,
         TIER_STRONG,
         _match_org_name,
-        conflict_capable=True,
+        conflict_weight=0.80,
         rationale="The organisation's own inventory naming the asset.",
     ),
     "whois_org": SignalRule(
         0.60,
         TIER_STRONG,
         _match_org_name,
-        conflict_capable=True,
+        # A registrant naming another company is decisive on its own: the
+        # registrant *is* the ownership record for a registrable domain.
+        conflict_weight=0.60,
         rationale="Registrant organisation from WHOIS/RDAP.",
     ),
     "tls_cert_subject_org": SignalRule(
         0.60,
         TIER_STRONG,
         _match_org_name,
-        conflict_capable=True,
+        # Deliberately below CONFLICT_THRESHOLD. A vendor can legitimately
+        # operate an endpoint for a hostname the bank owns and present its own
+        # certificate, so a third-party subject O alone cannot settle
+        # ownership. Corroborated by a second conflicting signal it still can.
+        conflict_weight=0.30,
         rationale="Subject O of an OV/EV certificate served by the asset.",
     ),
     "registrant_email": SignalRule(
         0.30,
         TIER_MODERATE,
         _match_email_domain,
-        conflict_capable=False,
+        conflict_weight=0.0,
         rationale="Registrant contact address under a known root domain.",
     ),
     "tls_san": SignalRule(
         0.30,
         TIER_MODERATE,
         _match_domain,
-        conflict_capable=False,
+        conflict_weight=0.0,
         rationale="Certificate SAN entry under a known root domain.",
     ),
     "dns_cname_target": SignalRule(
         0.15,
         TIER_WEAK,
         _match_domain,
-        conflict_capable=False,
+        conflict_weight=0.0,
         rationale="CNAME pointing into known infrastructure.",
     ),
     "asn": SignalRule(
         0.15,
         TIER_WEAK,
         _match_asn,
-        conflict_capable=False,
+        conflict_weight=0.0,
         rationale="Announcing ASN is one the organisation uses. Weak: shared hosting.",
     ),
     "favicon_mmh3": SignalRule(
         0.15,
         TIER_WEAK,
         _match_favicon,
-        conflict_capable=False,
+        conflict_weight=0.0,
         rationale="MurmurHash3 favicon match. Weak: templates and CDNs repeat icons.",
     ),
     "brand_token": SignalRule(
         0.10,
         TIER_WEAK,
         _match_brand_token,
-        conflict_capable=False,
+        conflict_weight=0.0,
         rationale="Brand string in a public artifact. Weak: resellers and news pages.",
     ),
     "scope_manifest_entry": SignalRule(
         0.0,
         TIER_NONE,
         _match_never,
-        conflict_capable=False,
+        conflict_weight=0.0,
         rationale="Authorisation to collect. Never evidence of ownership.",
     ),
 }
@@ -404,6 +423,7 @@ class _Evaluated:
     ignore_reason: Optional[str] = None
     ignore_detail: Optional[str] = None
     duplicate_of: Optional[str] = None
+    dedup_key: Optional[Tuple[str, str, str]] = None
 
 
 @dataclass
@@ -491,21 +511,44 @@ def _dedup_key(observation: Dict[str, Any]) -> Tuple[str, str, str]:
     )
 
 
+def _preferred(members: Sequence["_Evaluated"]) -> "_Evaluated":
+    """Pick one record out of a set of interchangeable ones.
+
+    Input order must never decide a result, so the choice is made entirely
+    from the records' own fields: strongest effective weight first, then the
+    higher ``evidence_status`` (Verified > Observed > Inferred), then the
+    lowest ``observation_id`` as a final total order. Taking the strongest
+    copy rather than the first one also matches how a type's best signal is
+    picked in :func:`_score_observations`, so the two collapse rules agree.
+    """
+    return sorted(
+        members,
+        key=lambda r: (
+            -r.effective_weight,
+            -STATUS_RANK[r.observation["evidence_status"]],
+            r.observation_id,
+        ),
+    )[0]
+
+
 def _score_observations(
     observations: Sequence[Dict[str, Any]], org: OrgIdentity
 ) -> _Scoring:
     """Classify every observation, then score distinct signal types.
 
-    Two independent anti-inflation rules apply:
+    Two independent anti-inflation rules apply, both order-independent:
 
-    1. Identical observations collapse to the first copy (see
-       :func:`_dedup_key`).
-    2. Each signal *type* contributes at most once, at its best effective
-       weight. Fifty SAN entries are still one certificate-SAN signal.
+    1. Identical observations collapse to one representative, chosen by
+       :func:`_preferred` (see :func:`_dedup_key` for what counts as
+       identical).
+    2. Each signal *type* contributes at most once, again via
+       :func:`_preferred`. Fifty SAN entries are still one certificate-SAN
+       signal.
+
+    Permuting ``observations`` cannot change any score or the decision.
     """
     scoring = _Scoring()
-    seen_keys: Dict[Tuple[str, str, str], str] = {}
-    seen_ids: Dict[str, str] = {}
+    seen_ids: Dict[str, Tuple[str, str, str]] = {}
 
     for index, raw in enumerate(observations):
         observation = _validate_observation(raw, index)
@@ -531,37 +574,30 @@ def _score_observations(
             continue
 
         key = _dedup_key(observation)
-        first_id = seen_ids.get(obs_id) or seen_keys.get(key)
-        if first_id is not None:
-            scoring.evaluated.append(
-                _Evaluated(
-                    observation,
-                    obs_id,
-                    obs_type,
-                    NEUTRAL,
-                    rule.tier,
-                    0.0,
-                    ignore_reason=IGNORED_DUPLICATE,
-                    ignore_detail="identical to observation '{}'".format(first_id),
-                    duplicate_of=first_id,
-                )
+        previous = seen_ids.get(obs_id)
+        if previous is not None and previous != key:
+            # Otherwise grouping would depend on which copy arrived first.
+            raise AttributionContractError(
+                "observations[{}] reuses observation_id '{}' with different "
+                "content; ids must be unique within a request, or repeats "
+                "must be identical replays".format(index, obs_id)
             )
-            continue
-        seen_keys[key] = obs_id
-        seen_ids[obs_id] = obs_id
+        seen_ids[obs_id] = key
 
         outcome = rule.matcher(str(observation["value"]), org)
-        if outcome == CONFLICT and not rule.conflict_capable:
+        if outcome == CONFLICT and rule.conflict_weight <= 0.0:
             outcome = NEUTRAL
 
+        base_weight = rule.conflict_weight if outcome == CONFLICT else rule.weight
         confidence = observation.get("source_confidence")
         confidence = 1.0 if confidence is None else float(confidence)
         multiplier = STATUS_MULTIPLIER[observation["evidence_status"]]
-        effective = round(rule.weight * confidence * multiplier, 6)
+        effective = round(base_weight * confidence * multiplier, 6)
 
         record = _Evaluated(
             observation, obs_id, obs_type, outcome, rule.tier, effective
         )
+        record.dedup_key = key
         if outcome == UNINFORMATIVE:
             record.ignore_reason = IGNORED_UNINFORMATIVE
             record.ignore_detail = "value carries no attributable identity"
@@ -580,17 +616,37 @@ def _score_observations(
             record.effective_weight = 0.0
         scoring.evaluated.append(record)
 
-    # One contribution per signal type, best effective weight wins.
-    best: Dict[Tuple[str, str], _Evaluated] = {}
+    # Rule 1: collapse identical observations onto one representative.
+    duplicate_groups: Dict[Tuple[str, str, str], List[_Evaluated]] = {}
+    for record in scoring.evaluated:
+        if record.ignore_reason or record.dedup_key is None:
+            continue
+        duplicate_groups.setdefault(record.dedup_key, []).append(record)
+    for members in duplicate_groups.values():
+        if len(members) == 1:
+            continue
+        representative = _preferred(members)
+        for record in members:
+            if record is representative:
+                continue
+            record.effective_weight = 0.0
+            record.ignore_reason = IGNORED_DUPLICATE
+            record.ignore_detail = "identical to observation '{}'".format(
+                representative.observation_id
+            )
+            record.duplicate_of = representative.observation_id
+
+    # Rule 2: one contribution per signal type, strongest representative wins.
+    by_type: Dict[Tuple[str, str], List[_Evaluated]] = {}
     for record in scoring.evaluated:
         if record.outcome not in (SUPPORT, CONFLICT) or record.ignore_reason:
             continue
-        slot = (record.outcome, record.observation_type)
-        current = best.get(slot)
-        if current is None or record.effective_weight > current.effective_weight:
-            best[slot] = record
+        by_type.setdefault((record.outcome, record.observation_type), []).append(
+            record
+        )
 
-    for (outcome, obs_type), record in best.items():
+    for (outcome, obs_type), members in sorted(by_type.items()):
+        record = _preferred(members)
         record.counted = True
         if outcome == SUPPORT:
             scoring.support_score += record.effective_weight
@@ -789,20 +845,45 @@ def _build_reasons(scoring: _Scoring, decision: str) -> List[Dict[str, Any]]:
     return reasons
 
 
+def _validate_cmdb_lookup(lookup: Any) -> None:
+    """A shadow-asset finding must rest on a completed lookup, never a gap.
+
+    ``matched`` is therefore mandatory and must be an explicit boolean
+    whenever ``performed`` is true: a field the OSINT pipeline failed to fill
+    in must not read as a confirmed inventory miss.
+    """
+    if lookup is None:
+        return
+    if not isinstance(lookup, dict):
+        raise AttributionContractError("cmdb_lookup must be an object")
+    if not isinstance(lookup.get("performed"), bool):
+        raise AttributionContractError(
+            "cmdb_lookup requires a boolean 'performed'; omit the object "
+            "entirely if no lookup was attempted"
+        )
+    if lookup["performed"] and not isinstance(lookup.get("matched"), bool):
+        raise AttributionContractError(
+            "cmdb_lookup.matched must be an explicit boolean when 'performed' "
+            "is true; an incomplete lookup must not be reported as an "
+            "inventory miss"
+        )
+
+
 def _shadow_asset_candidate(
     request: Dict[str, Any], decision: str
 ) -> Optional[bool]:
     """Proposal 3.1: attributed at >= 0.75 but absent from the CMDB.
 
     Returns ``None`` when the request does not say whether the CMDB was
-    consulted. Absence of a CMDB observation is not absence from the CMDB.
+    consulted. Absence of a CMDB observation is not absence from the CMDB,
+    and neither is a lookup that did not report a result.
     """
     lookup = request.get("cmdb_lookup")
     if not isinstance(lookup, dict) or not lookup.get("performed"):
         return None
     if decision != DECISION_OWNED:
         return False
-    return not bool(lookup.get("matched"))
+    return lookup["matched"] is False
 
 
 def _scope_echo(request: Dict[str, Any]) -> Optional[Dict[str, Any]]:
@@ -849,6 +930,7 @@ def attribute_asset(request: Dict[str, Any]) -> Dict[str, Any]:
     observations = request.get("observations")
     if not isinstance(observations, list):
         raise AttributionContractError("observations must be a list")
+    _validate_cmdb_lookup(request.get("cmdb_lookup"))
 
     org = _build_identity(candidate)
     scoring = _score_observations(observations, org)

@@ -14,10 +14,10 @@
   "decision": "NotOwned",
   "evidence_status": "Inferred",
   "score_model": {
-    "rule_set_version": "attribution-rules/1.0.0",
+    "rule_set_version": "attribution-rules/1.1.0",
     "model_version": null,
     "support_score": 0.21,
-    "conflict_score": 1.0,
+    "conflict_score": 0.87,
     "ownership_threshold": 0.75,
     "conflict_threshold": 0.6,
     "calibration": "uncalibrated_heuristic",
@@ -42,7 +42,7 @@
     },
     {
       "code": "decisive_conflicting_evidence",
-      "message": "Conflicting signal types name a different organisation: tls_cert_subject_org, whois_org (conflict score 1.0).",
+      "message": "Conflicting signal types name a different organisation: tls_cert_subject_org, whois_org (conflict score 0.87).",
       "observation_ids": [
         "obs-0203",
         "obs-0204"
@@ -126,7 +126,7 @@
       "evidence_status": "Observed",
       "signal_tier": "strong",
       "counted": true,
-      "weight_contributed": 0.54
+      "weight_contributed": 0.27
     }
   ],
   "ignored_observations": [

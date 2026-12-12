@@ -30,6 +30,8 @@ FIXTURE_CASES = [
     "insufficient_evidence",
     "conflicting_evidence",
     "duplicate_observations",
+    "duplicate_mixed_confidence",
+    "vendor_hosted_asset",
 ]
 
 
@@ -158,6 +160,58 @@ def test_conflicting_evidence_is_not_owned_and_distinct_from_insufficient():
     )
 
 
+def test_vendor_operated_endpoint_stays_owned_and_keeps_the_vendor_evidence():
+    """A vendor's certificate subject must not override the bank's registrant."""
+    result = attribute_asset(load_fixture("vendor_hosted_asset", "input"))
+    assert result["decision"] == DECISION_OWNED
+    assert result["score_model"]["conflict_score"] < 0.6
+    # The vendor observation is kept, not discarded.
+    vendor = [
+        e
+        for e in result["conflicting_evidence"]
+        if e["observation_type"] == "tls_cert_subject_org"
+    ]
+    assert len(vendor) == 1
+    assert vendor[0]["value"] == "Fabrikam Payment Services Private Limited"
+    assert any(
+        r["code"] == "non_decisive_conflicting_evidence" for r in result["reasons"]
+    )
+
+
+def test_certificate_subject_alone_cannot_reject_ownership():
+    result = attribute_asset(
+        request_with(
+            [
+                observation(
+                    "obs-cert",
+                    "tls_cert_subject_org",
+                    "Fabrikam Payment Services Private Limited",
+                    source="ct.example-log",
+                )
+            ]
+        )
+    )
+    assert result["decision"] == DECISION_INSUFFICIENT
+    assert result["decision"] != DECISION_NOT_OWNED
+    assert result["score_model"]["conflict_score"] == 0.3
+    assert len(result["conflicting_evidence"]) == 1
+
+
+def test_certificate_subject_plus_registrant_mismatch_does_reject():
+    result = attribute_asset(
+        request_with(
+            [
+                observation("obs-cert", "tls_cert_subject_org",
+                            "Fabrikam Payment Services Private Limited",
+                            source="ct.example-log"),
+                observation("obs-whois", "whois_org", "Fabrikam Payment Services"),
+            ]
+        )
+    )
+    assert result["decision"] == DECISION_NOT_OWNED
+    assert result["score_model"]["conflict_score"] >= 0.6
+
+
 # ---------------------------------------------------------------------------
 # Duplicate and repeated observations
 # ---------------------------------------------------------------------------
@@ -211,6 +265,87 @@ def test_duplicate_fixture_stays_below_threshold():
     assert any(
         r["code"] == "duplicate_observations_collapsed" for r in result["reasons"]
     )
+
+
+def test_strongest_duplicate_wins_in_either_order():
+    """Reordering duplicates of differing confidence must not flip the decision."""
+    weak = observation("obs-weak", "whois_org", "AU Small Finance Bank Limited",
+                       source_confidence=0.2)
+    strong = observation("obs-strong", "whois_org", "AU Small Finance Bank Limited",
+                         source_confidence=1.0)
+    san = observation("obs-san", "tls_san", "unit.aubank.example",
+                      source="ct.example-log")
+
+    weak_first = attribute_asset(request_with([weak, strong, san]))
+    strong_first = attribute_asset(request_with([strong, weak, san]))
+
+    assert weak_first["decision"] == strong_first["decision"] == DECISION_OWNED
+    assert weak_first["score_model"]["support_score"] == pytest.approx(0.9)
+    assert (
+        weak_first["score_model"]["support_score"]
+        == strong_first["score_model"]["support_score"]
+    )
+    for result in (weak_first, strong_first):
+        counted = {
+            e["observation_id"] for e in result["supporting_evidence"] if e["counted"]
+        }
+        assert counted == {"obs-strong", "obs-san"}
+        assert [
+            i["duplicate_of"]
+            for i in result["ignored_observations"]
+            if i["reason_code"] == "duplicate_observation"
+        ] == ["obs-strong"]
+
+
+def test_verified_duplicate_outranks_observed_at_equal_weight():
+    observed = observation("obs-zzz", "whois_org", "AU Small Finance Bank Limited")
+    verified = observation("obs-aaa", "whois_org", "AU Small Finance Bank Limited",
+                           evidence_status="Verified")
+    for order in ([observed, verified], [verified, observed]):
+        result = attribute_asset(request_with(order))
+        counted = [
+            e["observation_id"] for e in result["supporting_evidence"] if e["counted"]
+        ]
+        assert counted == ["obs-aaa"]
+
+
+@pytest.mark.parametrize("name", FIXTURE_CASES)
+def test_reversing_observation_order_changes_nothing(name):
+    request = load_fixture(name, "input")
+    reversed_request = copy.deepcopy(request)
+    reversed_request["observations"] = list(reversed(request["observations"]))
+
+    original = attribute_asset(request)
+    flipped = attribute_asset(reversed_request)
+
+    assert original["decision"] == flipped["decision"]
+    assert original["score_model"] == flipped["score_model"]
+    assert original["shadow_asset_candidate"] == flipped["shadow_asset_candidate"]
+    counted = lambda r: sorted(  # noqa: E731
+        e["observation_id"]
+        for e in r["supporting_evidence"] + r["conflicting_evidence"]
+        if e["counted"]
+    )
+    assert counted(original) == counted(flipped)
+
+
+def test_mixed_confidence_fixture_counts_the_verified_copy():
+    result = attribute_asset(load_fixture("duplicate_mixed_confidence", "input"))
+    assert result["decision"] == DECISION_OWNED
+    counted = [e["observation_id"] for e in result["supporting_evidence"] if e["counted"]]
+    assert counted == ["obs-0603", "obs-0604"]
+    assert all(
+        i["duplicate_of"] == "obs-0603"
+        for i in result["ignored_observations"]
+        if i["reason_code"] == "duplicate_observation"
+    )
+
+
+def test_repeated_observation_id_with_different_content_is_rejected():
+    first = observation("obs-dup", "whois_org", "AU Small Finance Bank Limited")
+    second = observation("obs-dup", "whois_org", "Contoso Hosting Limited")
+    with pytest.raises(AttributionContractError, match="reuses observation_id"):
+        attribute_asset(request_with([first, second]))
 
 
 def test_corroboration_across_distinct_types_does_raise_confidence():
@@ -315,3 +450,38 @@ def test_scope_reference_is_preserved_when_supplied():
 def test_shadow_flag_is_unknown_when_cmdb_was_not_consulted():
     result = attribute_asset(load_fixture("duplicate_observations", "input"))
     assert result["shadow_asset_candidate"] is None
+
+
+def test_incomplete_cmdb_lookup_is_rejected_not_read_as_a_miss():
+    """A missing 'matched' must never manufacture a shadow-asset finding."""
+    owning = [
+        observation("obs-w", "whois_org", "AU Small Finance Bank Limited"),
+        observation("obs-s", "tls_san", "unit.aubank.example", source="ct.example-log"),
+    ]
+    with pytest.raises(AttributionContractError, match="explicit boolean"):
+        attribute_asset(request_with(owning, cmdb_lookup={"performed": True}))
+
+
+def test_cmdb_lookup_requires_boolean_performed():
+    with pytest.raises(AttributionContractError, match="boolean 'performed'"):
+        attribute_asset(request_with([], cmdb_lookup={"matched": False}))
+
+
+def test_shadow_flag_requires_an_explicit_inventory_miss():
+    owning = [
+        observation("obs-w", "whois_org", "AU Small Finance Bank Limited"),
+        observation("obs-s", "tls_san", "unit.aubank.example", source="ct.example-log"),
+    ]
+    matched = attribute_asset(
+        request_with(owning, cmdb_lookup={"performed": True, "matched": True})
+    )
+    missed = attribute_asset(
+        request_with(owning, cmdb_lookup={"performed": True, "matched": False})
+    )
+    not_attempted = attribute_asset(
+        request_with(owning, cmdb_lookup={"performed": False})
+    )
+    assert matched["decision"] == DECISION_OWNED
+    assert matched["shadow_asset_candidate"] is False
+    assert missed["shadow_asset_candidate"] is True
+    assert not_attempted["shadow_asset_candidate"] is None
