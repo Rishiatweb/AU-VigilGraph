@@ -1,0 +1,17 @@
+[project]
+name = "au-vigilgraph"
+version = "0.1.0"
+description = "Passive-first external attack surface and supply-chain intelligence platform"
+requires-python = ">=3.12"
+dependencies = [
+    "pydantic>=2.7,<3",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
