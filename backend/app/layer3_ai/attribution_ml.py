@@ -37,6 +37,7 @@ feature-extraction version.
 
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
@@ -47,7 +48,7 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 INPUT_CONTRACT = "au-vigilgraph.osint-attribution-request/1.0"
 RESULT_CONTRACT = "au-vigilgraph.ml-attribution-result/1.0"
-RULE_SET_VERSION = "attribution-rules/1.1.0"
+RULE_SET_VERSION = "attribution-rules/1.1.1"
 MODEL_VERSION: Optional[str] = None  # no trained model in the baseline
 
 SUPPORTED_INPUT_MAJOR = 1
@@ -190,6 +191,30 @@ class OrgIdentity:
         return tuple(forms)
 
 
+def _string_list(payload: Dict[str, Any], field_name: str) -> Tuple[str, ...]:
+    """Read an optional list-of-strings field, rejecting anything else.
+
+    Same reasoning as the observation field checks: these values are
+    lowercased and stripped downstream, so a stray number would surface as an
+    ``AttributeError`` with no indication of which field was wrong.
+    """
+    values = payload.get(field_name)
+    if values is None:
+        return ()
+    if not isinstance(values, (list, tuple)):
+        raise AttributionContractError(
+            "candidate_organisation.{} must be a list of strings".format(field_name)
+        )
+    for position, item in enumerate(values):
+        if not isinstance(item, str):
+            raise AttributionContractError(
+                "candidate_organisation.{}[{}] must be a string, got {}".format(
+                    field_name, position, type(item).__name__
+                )
+            )
+    return tuple(values)
+
+
 def _build_identity(payload: Dict[str, Any]) -> OrgIdentity:
     name = payload.get("name")
     org_id = payload.get("org_id")
@@ -197,11 +222,18 @@ def _build_identity(payload: Dict[str, Any]) -> OrgIdentity:
         raise AttributionContractError(
             "candidate_organisation requires 'org_id' and 'name'"
         )
+    for field_name, value in (("org_id", org_id), ("name", name)):
+        if not isinstance(value, str):
+            raise AttributionContractError(
+                "candidate_organisation.{} must be a string, got {}".format(
+                    field_name, type(value).__name__
+                )
+            )
     return OrgIdentity(
         org_id=org_id,
         name=name,
-        aliases=tuple(payload.get("aliases") or ()),
-        root_domains=tuple(payload.get("root_domains") or ()),
+        aliases=_string_list(payload, "aliases"),
+        root_domains=_string_list(payload, "root_domains"),
         asns=tuple(
             asn
             for asn in (_normalise_asn(a) for a in payload.get("asns") or ())
@@ -283,7 +315,7 @@ def _match_brand_token(value: str, org: OrgIdentity) -> str:
     return NEUTRAL
 
 
-def _match_never(value: str, org: OrgIdentity) -> str:
+def _match_never(_value: str, _org: OrgIdentity) -> str:
     """Scope membership is an authorisation fact, not an ownership signal."""
     return NEUTRAL
 
@@ -405,6 +437,17 @@ _REQUIRED_OBSERVATION_FIELDS = (
     "evidence_status",
 )
 
+#: Required fields the contract types as strings. Checked before anything
+#: coerces them, so a malformed payload fails as a contract error rather than
+#: as a TypeError somewhere downstream.
+_STRING_OBSERVATION_FIELDS = (
+    "observation_id",
+    "observation_type",
+    "value",
+    "source",
+    "collected_at",
+)
+
 
 # --------------------------------------------------------------------------
 # Internal evaluation records
@@ -473,6 +516,13 @@ def _validate_observation(raw: Any, index: int) -> Dict[str, Any]:
                 index, ", ".join(missing)
             )
         )
+    for name in _STRING_OBSERVATION_FIELDS:
+        if not isinstance(raw[name], str):
+            raise AttributionContractError(
+                "observations[{}].{} must be a string, got {}".format(
+                    index, name, type(raw[name]).__name__
+                )
+            )
     status = raw["evidence_status"]
     if status not in EVIDENCE_STATUSES:
         raise AttributionContractError(
@@ -485,17 +535,50 @@ def _validate_observation(raw: Any, index: int) -> Dict[str, Any]:
         raise AttributionContractError(
             "observations[{}].evidence_ref requires an 'evidence_id'".format(index)
         )
-    confidence = raw.get("source_confidence")
-    if confidence is not None and not 0.0 <= float(confidence) <= 1.0:
-        raise AttributionContractError(
-            "observations[{}].source_confidence must be within [0, 1]".format(index)
-        )
+    _validate_source_confidence(raw.get("source_confidence"), index)
     return raw
+
+
+def _validate_source_confidence(confidence: Any, index: int) -> None:
+    """``source_confidence`` must be a JSON number in [0, 1], or absent.
+
+    Booleans are rejected even though Python makes ``bool`` a subclass of
+    ``int``: ``true`` is not a confidence, and silently reading it as 1.0
+    would let a collector bug through at full weight. Numeric strings are
+    rejected for the same reason — ``"0.9"`` means the producer is not
+    emitting the contract's type, and guessing on its behalf hides that.
+    NaN and infinity fail the range check.
+    """
+    if confidence is None:
+        return
+    if isinstance(confidence, bool) or not isinstance(confidence, (int, float)):
+        raise AttributionContractError(
+            "observations[{}].source_confidence must be a JSON number in "
+            "[0, 1] or absent, got {} {!r}".format(
+                index, type(confidence).__name__, confidence
+            )
+        )
+    if not 0.0 <= float(confidence) <= 1.0:
+        raise AttributionContractError(
+            "observations[{}].source_confidence must be within [0, 1], "
+            "got {!r}".format(index, confidence)
+        )
 
 
 # --------------------------------------------------------------------------
 # Scoring
 # --------------------------------------------------------------------------
+
+
+def _fingerprint(observation: Dict[str, Any]) -> str:
+    """Canonical form of a whole observation, used to police `observation_id`.
+
+    Two records sharing an id must be the same record in every field,
+    ``evidence_ref`` included. Comparing only type, value and source would let
+    one id carry two different evidence references, and then input order would
+    decide which reference the result cites.
+    """
+    return json.dumps(observation, sort_keys=True, separators=(",", ":"), default=repr)
 
 
 def _dedup_key(observation: Dict[str, Any]) -> Tuple[str, str, str]:
@@ -548,12 +631,26 @@ def _score_observations(
     Permuting ``observations`` cannot change any score or the decision.
     """
     scoring = _Scoring()
-    seen_ids: Dict[str, Tuple[str, str, str]] = {}
+    seen_ids: Dict[str, str] = {}
 
     for index, raw in enumerate(observations):
         observation = _validate_observation(raw, index)
         obs_id = observation["observation_id"]
         obs_type = observation["observation_type"]
+
+        # Identity is policed before anything branches on the type, so an
+        # unrecognised observation_type cannot smuggle a conflicting id past
+        # the check.
+        fingerprint = _fingerprint(observation)
+        previous = seen_ids.get(obs_id)
+        if previous is not None and previous != fingerprint:
+            raise AttributionContractError(
+                "observations[{}] reuses observation_id '{}' with different "
+                "content; ids must be unique within a request, and a repeat "
+                "is accepted only as an identical replay of every "
+                "field".format(index, obs_id)
+            )
+        seen_ids[obs_id] = fingerprint
 
         rule = SIGNAL_RULES.get(obs_type)
         if rule is None:
@@ -574,17 +671,7 @@ def _score_observations(
             continue
 
         key = _dedup_key(observation)
-        previous = seen_ids.get(obs_id)
-        if previous is not None and previous != key:
-            # Otherwise grouping would depend on which copy arrived first.
-            raise AttributionContractError(
-                "observations[{}] reuses observation_id '{}' with different "
-                "content; ids must be unique within a request, or repeats "
-                "must be identical replays".format(index, obs_id)
-            )
-        seen_ids[obs_id] = key
-
-        outcome = rule.matcher(str(observation["value"]), org)
+        outcome = rule.matcher(observation["value"], org)
         if outcome == CONFLICT and rule.conflict_weight <= 0.0:
             outcome = NEUTRAL
 

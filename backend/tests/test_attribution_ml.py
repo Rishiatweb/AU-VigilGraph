@@ -348,6 +348,47 @@ def test_repeated_observation_id_with_different_content_is_rejected():
         attribute_asset(request_with([first, second]))
 
 
+def test_reused_id_carrying_a_different_evidence_reference_is_rejected():
+    """One id must mean one record, evidence_ref included.
+
+    Type, value and source all agree here, so a dedup-key-only check would
+    pass these and then let input order decide which evidence_ref the result
+    cites.
+    """
+    first = observation("obs-dup", "whois_org", "AU Small Finance Bank Limited",
+                        evidence_id="ev-A")
+    second = observation("obs-dup", "whois_org", "AU Small Finance Bank Limited",
+                         evidence_id="ev-B")
+    with pytest.raises(AttributionContractError, match="reuses observation_id"):
+        attribute_asset(request_with([first, second]))
+    with pytest.raises(AttributionContractError, match="reuses observation_id"):
+        attribute_asset(request_with([second, first]))
+
+
+def test_reused_id_is_rejected_even_for_an_unknown_observation_type():
+    """Identity is policed before the type is dispatched on."""
+    unknown = observation("obs-dup", "crystal_ball", "something new")
+    known = observation("obs-dup", "whois_org", "Contoso Hosting Limited")
+    with pytest.raises(AttributionContractError, match="reuses observation_id"):
+        attribute_asset(request_with([unknown, known]))
+
+
+def test_reused_id_is_rejected_when_only_the_timestamp_differs():
+    first = observation("obs-dup", "whois_org", "AU Small Finance Bank Limited")
+    second = dict(first, collected_at="2026-12-11T09:00:00Z")
+    with pytest.raises(AttributionContractError, match="reuses observation_id"):
+        attribute_asset(request_with([first, second]))
+
+
+def test_byte_identical_replay_of_an_id_is_accepted_and_collapsed():
+    replayed = observation("obs-dup", "whois_org", "AU Small Finance Bank Limited")
+    result = attribute_asset(request_with([replayed, copy.deepcopy(replayed)]))
+    assert result["score_model"]["support_score"] == 0.6
+    assert [i["reason_code"] for i in result["ignored_observations"]] == [
+        "duplicate_observation"
+    ]
+
+
 def test_corroboration_across_distinct_types_does_raise_confidence():
     base = [observation("obs-w", "whois_org", "AU Small Finance Bank Limited")]
     corroborated = base + [
@@ -410,6 +451,67 @@ def test_missing_evidence_reference_is_a_contract_violation():
     bad["evidence_ref"] = {"artifact_uri": "s3://bucket/thing.json"}
     with pytest.raises(AttributionContractError, match="evidence_id"):
         attribute_asset(request_with([bad]))
+
+
+@pytest.mark.parametrize(
+    "bad_confidence",
+    [True, False, "0.9", "abc", "", [], {}, float("nan"), float("inf"), 1.5, -0.1],
+    ids=[
+        "true", "false", "numeric-string", "non-numeric-string", "empty-string",
+        "list", "dict", "nan", "inf", "above-one", "below-zero",
+    ],
+)
+def test_source_confidence_must_be_a_json_number_in_range(bad_confidence):
+    """Malformed values must surface as contract errors, never TypeError.
+
+    ``True`` would otherwise read as 1.0 and ``"0.9"`` as 0.9, so a producer
+    emitting the wrong JSON type would be silently scored instead of caught.
+    """
+    bad = dict(
+        observation("obs-c", "whois_org", "AU Small Finance Bank Limited"),
+        source_confidence=bad_confidence,
+    )
+    with pytest.raises(AttributionContractError, match="source_confidence"):
+        attribute_asset(request_with([bad]))
+
+
+@pytest.mark.parametrize("good_confidence", [0, 1, 0.0, 1.0, 0.75, None])
+def test_source_confidence_accepts_json_numbers_and_absence(good_confidence):
+    good = dict(
+        observation("obs-c", "whois_org", "AU Small Finance Bank Limited"),
+        source_confidence=good_confidence,
+    )
+    result = attribute_asset(request_with([good]))
+    expected = 0.6 if good_confidence is None else round(0.6 * good_confidence, 6)
+    assert result["score_model"]["support_score"] == pytest.approx(expected)
+
+
+@pytest.mark.parametrize(
+    "field", ["observation_id", "observation_type", "value", "source", "collected_at"]
+)
+def test_string_typed_observation_fields_reject_other_json_types(field):
+    bad = dict(
+        observation("obs-t", "whois_org", "AU Small Finance Bank Limited"),
+        **{field: {"nested": "object"}},
+    )
+    with pytest.raises(AttributionContractError, match="must be a string"):
+        attribute_asset(request_with([bad]))
+
+
+@pytest.mark.parametrize(
+    "org_overrides, expected",
+    [
+        ({"org_id": 17}, "org_id must be a string"),
+        ({"name": ["AU Bank"]}, "name must be a string"),
+        ({"aliases": ["AU Bank", 7]}, r"aliases\[1\] must be a string"),
+        ({"root_domains": "aubank.example"}, "root_domains must be a list"),
+    ],
+)
+def test_candidate_organisation_fields_are_type_checked(org_overrides, expected):
+    request = request_with([])
+    request["candidate_organisation"].update(org_overrides)
+    with pytest.raises(AttributionContractError, match=expected):
+        attribute_asset(request)
 
 
 def test_unsupported_contract_version_is_rejected():

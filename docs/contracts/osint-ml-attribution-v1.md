@@ -4,7 +4,7 @@
 **Input contract:** `au-vigilgraph.osint-attribution-request/1.0`
 **Result contract:** `au-vigilgraph.ml-attribution-result/1.0`
 **Reference implementation:** `backend/app/layer3_ai/attribution_ml.py` (`attribute_asset`)
-**Rule set:** `attribution-rules/1.1.0`
+**Rule set:** `attribution-rules/1.1.1`
 **Fixtures:** `backend/tests/golden_suite/attribution/`
 
 This contract covers one question only: *is this one asset owned by this one
@@ -64,7 +64,10 @@ three candidate organisations, send three requests.
 ### 2.2 `candidate_organisation`
 
 Everything the matcher compares against is supplied here. The baseline fetches
-no reference data, which is what keeps it offline and reproducible.
+no reference data, which is what keeps it offline and reproducible. `org_id`
+and `name` must be strings; `aliases` and `root_domains` must be lists of
+strings. These values are lowercased and stripped downstream, so they are
+type-checked up front rather than failing as an `AttributeError` later.
 
 | Field | Type | Required | Notes |
 | --- | --- | --- | --- |
@@ -112,20 +115,27 @@ never on a field the pipeline failed to fill in. `shadow_asset_candidate` is
 | `observation_type` | string | yes | From the vocabulary in §3. Unknown types are discarded, not fatal. |
 | `value` | string | yes | The raw observed value, as collected. |
 | `source` | string | yes | The collector or upstream feed, e.g. `rdap.example-registry`. |
-| `source_confidence` | number | no | `[0, 1]`. Preserved in the result and used as a weight multiplier. Defaults to `1.0`. |
+| `source_confidence` | number | no | A JSON **number** in `[0, 1]`. Booleans and numeric strings such as `"0.9"` are rejected, as are NaN and infinity. Preserved in the result and used as a weight multiplier. Defaults to `1.0` when absent. |
 | `collected_at` | string | yes | RFC 3339 UTC. Preserved; **not** used by the v1 rules (see §7). |
 | `evidence_ref` | object | yes | Must contain `evidence_id`. `artifact_sha256` and `artifact_uri` strongly recommended — they are what makes a finding reproducible (proposal §4.2). |
 | `evidence_status` | string | yes | `Observed`, `Inferred` or `Verified` (proposal §2.2). |
 
-`observation_id` must be unique within a request. A repeat is allowed only if
-it is an identical replay (same type, value and source); a reused id carrying
-different content is rejected, because otherwise which copy arrived first
-would decide how the records group.
+`observation_id` must be unique within a request. A repeat is accepted only
+as an **identical replay of every field, `evidence_ref` included** — not
+merely the same type, value and source. Two records sharing an id but citing
+different evidence would otherwise leave input order to decide which evidence
+reference the result cites. The check runs before the observation type is
+dispatched on, so an unrecognised `observation_type` cannot carry a
+conflicting id past it.
+
+Every string-typed field above is checked as a string before anything coerces
+it, so a malformed payload fails as an `AttributionContractError` naming the
+field rather than as a `TypeError` further down.
 
 A missing required field raises `AttributionContractError`. That is deliberate:
 a silently dropped observation is worse than a failed request.
 
-## 3. Observation-type vocabulary (rule set 1.1.0)
+## 3. Observation-type vocabulary (rule set 1.1.1)
 
 Support and conflict carry **separate weights**. The two directions are not
 symmetric: a signal can be good evidence *for* ownership and poor evidence
@@ -398,6 +408,17 @@ The other three fixture pairs show the cases that are easy to get wrong:
 The wire contracts are still at `1.0` and nothing consumes them yet, so the
 tightenings below were applied in place rather than as a version bump. They
 are listed because each one *rejects* a payload the first draft accepted.
+
+### Rule set `1.1.1` — input validation hardening
+
+Scoring is unchanged; only validation tightened.
+
+| Change | Effect on collectors |
+| --- | --- |
+| A repeated `observation_id` must now be identical in **every** field, `evidence_ref` included, and the check runs before type dispatch (§2.5). | **Action needed** if two records ever share an id while citing different evidence, or if an unknown-type record reuses an id. |
+| `source_confidence` must be a JSON number; booleans, numeric strings, NaN and infinity are rejected (§2.5). | **Action needed** if any collector emits `true` or `"0.9"`. These were previously read as 1.0 and 0.9. |
+| String-typed observation fields are type-checked; malformed payloads raise `AttributionContractError` naming the field instead of `TypeError`/`ValueError`. | None required. Error handling around the call can now catch one exception type. |
+| `candidate_organisation` string and string-list fields are type-checked (§2.2). | None required. |
 
 ### Rule set `1.1.0` — review fixes
 
