@@ -4,7 +4,9 @@ import pytest
 from pydantic import ValidationError
 
 from app.schemas import (
+    AnalystSignoff,
     Applicability,
+    ApplicabilityJudgement,
     AttackPath,
     EdgeRef,
     EdgeType,
@@ -163,6 +165,27 @@ def test_allowed_edge_and_key_normalisation():
     assert obs.edge.type is EdgeType.RESOLVES_TO
 
 
+def test_node_properties_keep_validated_values():
+    obs = node_obs(properties={"http_status": "200", "environment": "UAT"})
+    assert obs.properties == {"http_status": 200, "environment": "UAT"}
+    assert type(obs.properties["http_status"]) is int
+
+
+def test_node_properties_round_trip_json():
+    obs = node_obs(label="TLSCertificate", key="ab" * 32,
+                   properties={"not_after": "2027-01-01T00:00:00Z", "pqc_status": "classical_only"})
+    assert obs.properties == {"not_after": "2027-01-01T00:00:00Z", "pqc_status": "classical_only"}
+    assert Observation.model_validate_json(obs.model_dump_json()) == obs
+
+
+def test_edge_properties_keep_validated_values():
+    obs = edge_obs("RESOLVES_TO", "Subdomain", "api.finbank-demo.internal", "IPAddress", "203.0.113.10",
+                   {"record_type": "A", "ttl": "60"})
+    assert obs.properties == {"record_type": "A", "ttl": 60}
+    assert type(obs.properties["ttl"]) is int
+    assert Observation.model_validate_json(obs.model_dump_json()) == obs
+
+
 def test_disallowed_edge_rejected():
     with pytest.raises(ValidationError):
         edge_obs("RESOLVES_TO", "Vulnerability", "CVE-2024-3400", "IPAddress", "203.0.113.10")
@@ -224,15 +247,46 @@ def test_finding_requires_evidence():
         finding(evidence_ids=[])
 
 
-def test_kev_suppression_requires_analyst_signoff():
-    verdict = dict(verdict="not_applies", rationale="Host runs Linux; CVE requires PAN-OS.", confidence=0.9)
+VERDICT = dict(verdict="not_applies", rationale="Host runs Linux; CVE requires PAN-OS.", confidence=0.9)
+
+
+def signoff(**overrides):
+    data = dict(signoff_id="s-1", finding_id="f-1", action="suppress", analyst_id="analyst-7",
+                reason="Confirmed host is not PAN-OS.", signed_at=NOW, audit_event_id="audit-42")
+    data.update(overrides)
+    return AnalystSignoff.model_validate(data)
+
+
+def test_llm_output_schema_cannot_carry_approval():
+    props = ApplicabilityJudgement.model_json_schema()["properties"]
+    assert set(props) == {"verdict", "rationale", "preconditions_checked", "confidence"}
     with pytest.raises(ValidationError):
-        finding(status="suppressed", applicability=Applicability.model_validate(verdict))
-    ok = finding(
-        status="suppressed",
-        applicability=Applicability.model_validate({**verdict, "analyst_signoff": "analyst-7"}),
-    )
+        ApplicabilityJudgement.model_validate({**VERDICT, "analyst_signoff": "analyst-7"})
+    with pytest.raises(ValidationError):
+        Applicability.model_validate({**VERDICT, "analyst_signoff": "analyst-7"})
+
+
+def test_kev_suppression_requires_separate_analyst_signoff():
+    applicability = Applicability.model_validate(VERDICT)
+    with pytest.raises(ValidationError):
+        finding(status="suppressed", applicability=applicability)
+    with pytest.raises(ValidationError):
+        finding(status="suppressed", applicability=applicability, signoff=signoff(action="accept_risk"))
+    with pytest.raises(ValidationError):
+        finding(status="suppressed", applicability=applicability, signoff=signoff(finding_id="f-other"))
+    ok = finding(status="suppressed", applicability=applicability, signoff=signoff())
     assert ok.status == "suppressed"
+
+
+def test_non_kev_suppression_needs_only_verdict():
+    plain = risk_inputs(confidence=0.9)
+    assert finding(risk_inputs=plain, status="suppressed", applicability=Applicability.model_validate(VERDICT))
+
+
+def test_risk_acceptance_requires_signoff():
+    with pytest.raises(ValidationError):
+        finding(status="accepted")
+    assert finding(status="accepted", signoff=signoff(action="accept_risk"))
 
 
 def test_attack_path_shape():
@@ -256,7 +310,7 @@ def manifest(**overrides):
         manifest_id="m-1",
         organisation="FinBank Demo",
         root_domains=["FinBank-Demo.internal", "finbank-demo.internal"],
-        cidrs=["203.0.113.7/24"],
+        cidrs=["203.0.113.0/24", "198.51.100.7/32"],
         asns=["as64500"],
         verification_domains=["finbank-demo.internal"],
         authorised_by="Hackathon organisers",
@@ -270,8 +324,19 @@ def manifest(**overrides):
 def test_manifest_normalises_scope():
     m = manifest()
     assert m.root_domains == ["finbank-demo.internal"]
-    assert m.cidrs == ["203.0.113.0/24"]
+    assert m.cidrs == ["198.51.100.7/32", "203.0.113.0/24"]
     assert m.asns == ["AS64500"]
+
+
+def test_manifest_rejects_cidr_with_host_bits():
+    with pytest.raises(ValidationError):
+        manifest(cidrs=["192.0.2.17/24"])
+
+
+@pytest.mark.parametrize("field", ["verification_hosts", "verification_domains", "root_domains"])
+def test_manifest_rejects_wildcards(field):
+    with pytest.raises(ValidationError):
+        manifest(**{field: ["*.finbank-demo.internal"]})
 
 
 def test_manifest_forbids_write_methods():

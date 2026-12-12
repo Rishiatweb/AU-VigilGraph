@@ -33,15 +33,25 @@ class ScopeManifest(Contract):
     issued_at: AwareDatetime
     expires_at: AwareDatetime
 
-    @field_validator("root_domains", "verification_hosts", "verification_domains")
+    @field_validator("root_domains", "verification_hosts", "verification_domains", mode="before")
     @classmethod
     def _hosts(cls, values: list[str]) -> list[str]:
-        return sorted({normalise_hostname(v) for v in values})
+        # Reject wildcards before normalisation: the hostname normaliser strips a leading
+        # "*.", which would silently turn "*.bank.example" into the apex "bank.example".
+        # Domain-wide grants belong in verification_domains, stated without a wildcard.
+        if not isinstance(values, list):
+            raise ValueError("expected a list of hostnames")
+        wildcards = [v for v in values if "*" in str(v)]
+        if wildcards:
+            raise ValueError(f"wildcards are not allowed in scope entries: {wildcards}")
+        return sorted({normalise_hostname(str(v)) for v in values})
 
     @field_validator("cidrs")
     @classmethod
     def _cidrs(cls, values: list[str]) -> list[str]:
-        return sorted({str(ipaddress.ip_network(v.strip(), strict=False)) for v in values})
+        # strict=True rejects host bits (e.g. 192.0.2.17/24) so a typo cannot widen scope;
+        # authorise a single host as /32 (IPv4) or /128 (IPv6).
+        return sorted({str(ipaddress.ip_network(v.strip(), strict=True)) for v in values})
 
     @field_validator("asns")
     @classmethod

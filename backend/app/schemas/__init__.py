@@ -39,7 +39,10 @@ from .common import (
 )
 from .edges import ALLOWED_EDGES, EdgeRef, EdgeType, is_allowed_edge, validate_edge_properties
 from .findings import (
+    AnalystAction,
+    AnalystSignoff,
     Applicability,
+    ApplicabilityJudgement,
     ApplicabilityVerdict,
     AttackPath,
     AttackPathNarrative,

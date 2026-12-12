@@ -98,7 +98,8 @@ class Observation(Contract):
             if self.label is None or self.key is None or self.edge is not None:
                 raise ValueError("node observations need label and key, and no edge")
             self.key = canonical_key(self.label, self.key)
-            validate_node_properties(self.label, self.properties)
+            validated = validate_node_properties(self.label, self.properties)
+            self.properties = validated.model_dump(mode="json", exclude_unset=True)
         else:
             if self.edge is None or self.label is not None or self.key is not None:
                 raise ValueError("edge observations need edge, and no label or key")
@@ -107,7 +108,8 @@ class Observation(Contract):
                 raise ValueError(f"edge {e.from_label}-[{e.type}]->{e.to_label} is not allowed by the contract")
             e.from_key = canonical_key(e.from_label, e.from_key)
             e.to_key = canonical_key(e.to_label, e.to_key)
-            validate_edge_properties(e.type, self.properties)
+            validated = validate_edge_properties(e.type, self.properties)
+            self.properties = validated.model_dump(mode="json", exclude_unset=True)
 
         if self.source in REASONING_SOURCES:
             if self.evidence_status is not EvidenceStatus.INFERRED:

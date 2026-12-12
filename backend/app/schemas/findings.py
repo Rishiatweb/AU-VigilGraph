@@ -107,18 +107,45 @@ class PreconditionCheck(Contract):
     note: str | None = None
 
 
-class Applicability(Contract):
-    """AI CVE applicability judgement. The JSON schema the LLM must return is derived from this model."""
+class ApplicabilityJudgement(Contract):
+    """What the LLM returns. The gateway's JSON output schema is derived from this model only,
+    so the model can never supply approval, provenance or audit fields."""
 
     verdict: ApplicabilityVerdict
     rationale: str
     preconditions_checked: list[PreconditionCheck] = Field(default_factory=list)
     confidence: Confidence
-    model: str | None = Field(default=None, description="Gateway model identifier, filled by the gateway.")
+
+
+class Applicability(ApplicabilityJudgement):
+    """A stored judgement: the LLM output plus metadata filled in by the gateway, never by the model."""
+
+    model: str | None = Field(default=None, description="Gateway model identifier.")
     prompt_version: str | None = Field(default=None, description="e.g. 'cve_filter_v1'.")
     evidence_status: EvidenceStatus = EvidenceStatus.INFERRED
-    analyst_signoff: str | None = Field(default=None, description="Analyst ID; required to suppress a KEV CVE.")
     decided_at: AwareDatetime = Field(default_factory=utcnow)
+
+
+class AnalystAction(StrEnum):
+    SUPPRESS = "suppress"
+    ACCEPT_RISK = "accept_risk"
+    VERIFY = "verify"
+
+
+class AnalystSignoff(Contract):
+    """Approval recorded by an authenticated analyst action, separately from any AI output.
+
+    Created only by the analyst-facing API after authentication; ``audit_event_id`` points to
+    the immutable audit-log entry for that request.
+    """
+
+    signoff_id: str
+    finding_id: str
+    action: AnalystAction
+    analyst_id: str
+    reason: str = Field(min_length=3)
+    signed_at: AwareDatetime
+    audit_event_id: str
 
 
 class Finding(Contract):
@@ -135,6 +162,7 @@ class Finding(Contract):
     severity: Severity | None = Field(default=None, description="Derived from risk_score when omitted.")
     risk_inputs: RiskInputs
     applicability: Applicability | None = None
+    signoff: AnalystSignoff | None = Field(default=None, description="Separate analyst record; never LLM output.")
     status: FindingStatus = FindingStatus.OPEN
     evidence_ids: list[str] = Field(min_length=1, description="Every finding carries supporting evidence.")
     confidence: Confidence
@@ -149,11 +177,19 @@ class Finding(Contract):
             self.severity = severity_for(self.risk_score)
         if self.type is FindingType.VULNERABILITY and not self.cve_id:
             raise ValueError("vulnerability findings need cve_id")
+        if self.signoff is not None and self.signoff.finding_id != self.finding_id:
+            raise ValueError("analyst sign-off belongs to a different finding")
         if self.status is FindingStatus.SUPPRESSED:
             if self.applicability is None or self.applicability.verdict is not ApplicabilityVerdict.NOT_APPLIES:
                 raise ValueError("only a not_applies verdict can suppress a finding")
-            if self.risk_inputs.kev_listed and not self.applicability.analyst_signoff:
-                raise ValueError("suppressing a KEV-listed CVE requires analyst sign-off")
+            if self.risk_inputs.kev_listed and (
+                self.signoff is None or self.signoff.action is not AnalystAction.SUPPRESS
+            ):
+                raise ValueError("suppressing a KEV-listed CVE requires an analyst 'suppress' sign-off")
+        if self.status is FindingStatus.ACCEPTED and (
+            self.signoff is None or self.signoff.action is not AnalystAction.ACCEPT_RISK
+        ):
+            raise ValueError("accepting a risk requires an analyst 'accept_risk' sign-off")
         if self.risk_inputs.kev_listed and self.risk_score < 27.0:
             raise ValueError("KEV-listed findings cannot score below the 27-point floor")
         return self
