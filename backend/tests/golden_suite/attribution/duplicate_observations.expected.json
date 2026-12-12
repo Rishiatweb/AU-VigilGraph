@@ -1,0 +1,120 @@
+{
+  "contract_version": "au-vigilgraph.ml-attribution-result/1.0",
+  "request_id": "req-attr-0004",
+  "collection_run_id": "run-2026-12-11T02:00:00Z-001",
+  "asset": {
+    "asset_id": "subdomain:netbanking.aubank.example",
+    "asset_type": "Subdomain",
+    "value": "netbanking.aubank.example"
+  },
+  "candidate_organisation": {
+    "org_id": "org:au-small-finance-bank",
+    "name": "AU Small Finance Bank Limited"
+  },
+  "decision": "Insufficient",
+  "evidence_status": "Inferred",
+  "score_model": {
+    "rule_set_version": "attribution-rules/1.0.0",
+    "model_version": null,
+    "support_score": 0.6,
+    "conflict_score": 0.0,
+    "ownership_threshold": 0.75,
+    "conflict_threshold": 0.6,
+    "calibration": "uncalibrated_heuristic",
+    "measures": "Saturating sum of hand-set weights over distinct supporting (or contradicting) signal types, scaled by source confidence and evidence status. It orders candidates by how hard their evidence would be to produce by accident. It is NOT a probability of ownership and has not been calibrated against labelled data."
+  },
+  "reasons": [
+    {
+      "code": "single_supporting_signal",
+      "message": "Only one signal type (whois_org) supports the candidate organisation.",
+      "observation_ids": [
+        "obs-0301"
+      ]
+    },
+    {
+      "code": "support_below_ownership_threshold",
+      "message": "Support score 0.6 against threshold 0.75.",
+      "observation_ids": [
+        "obs-0301"
+      ]
+    },
+    {
+      "code": "duplicate_observations_collapsed",
+      "message": "Repeated copies of an observation were collapsed and did not add confidence.",
+      "observation_ids": [
+        "obs-0302",
+        "obs-0303",
+        "obs-0301"
+      ]
+    }
+  ],
+  "supporting_evidence": [
+    {
+      "observation_id": "obs-0301",
+      "observation_type": "whois_org",
+      "value": "AU Small Finance Bank Limited",
+      "source": "rdap.example-registry",
+      "source_confidence": 1.0,
+      "collected_at": "2026-12-11T02:30:00Z",
+      "evidence_ref": {
+        "evidence_id": "ev-rdap-7901",
+        "artifact_sha256": "d2704c9ab1e35f8607ca3b1d94e2708f5ab6319ce04d78b2a15f6309cbe74d10",
+        "artifact_uri": "s3://au-vigilgraph-evidence/rdap/ev-rdap-7901.json"
+      },
+      "evidence_status": "Observed",
+      "signal_tier": "strong",
+      "counted": true,
+      "weight_contributed": 0.6
+    },
+    {
+      "observation_id": "obs-0305",
+      "observation_type": "whois_org",
+      "value": "AU Small Finance Bank Limited",
+      "source": "whois.example-registrar",
+      "source_confidence": 1.0,
+      "collected_at": "2026-12-11T02:30:20Z",
+      "evidence_ref": {
+        "evidence_id": "ev-whois-3099",
+        "artifact_sha256": "83ca19f5042be7d3608a1c7fb94e205d31067ab4e9c5f82071da36bc4e0f91d7",
+        "artifact_uri": "s3://au-vigilgraph-evidence/whois/ev-whois-3099.txt"
+      },
+      "evidence_status": "Observed",
+      "signal_tier": "strong",
+      "counted": false,
+      "weight_contributed": 0.0,
+      "not_counted_reason": "another observation of this type already counted"
+    }
+  ],
+  "conflicting_evidence": [],
+  "ignored_observations": [
+    {
+      "observation_id": "obs-0302",
+      "observation_type": "whois_org",
+      "reason_code": "duplicate_observation",
+      "detail": "identical to observation 'obs-0301'",
+      "duplicate_of": "obs-0301"
+    },
+    {
+      "observation_id": "obs-0303",
+      "observation_type": "whois_org",
+      "reason_code": "duplicate_observation",
+      "detail": "identical to observation 'obs-0301'",
+      "duplicate_of": "obs-0301"
+    },
+    {
+      "observation_id": "obs-0301",
+      "observation_type": "whois_org",
+      "reason_code": "duplicate_observation",
+      "detail": "identical to observation 'obs-0301'",
+      "duplicate_of": "obs-0301"
+    }
+  ],
+  "shadow_asset_candidate": null,
+  "scope_reference": {
+    "manifest_id": "manifest-2026-12-10",
+    "manifest_sha256": "6f4b2c1d9a7e35084c1b6ea9d2f70b5438ac91e6d05f7c2b3a84e19cd6720fab",
+    "in_manifest": true,
+    "ownership_implication": "none",
+    "note": "Collection scope records authorisation to observe the asset. It is not an ownership signal and was excluded from scoring."
+  }
+}
