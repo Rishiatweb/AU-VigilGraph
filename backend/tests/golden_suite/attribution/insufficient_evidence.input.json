@@ -1,0 +1,114 @@
+{
+  "contract_version": "au-vigilgraph.osint-attribution-request/1.0",
+  "request_id": "req-attr-0002",
+  "collection_run_id": "run-2026-12-11T02:00:00Z-001",
+  "asset": {
+    "asset_id": "subdomain:edge-07.shared-cdn.example",
+    "asset_type": "Subdomain",
+    "value": "edge-07.shared-cdn.example"
+  },
+  "candidate_organisation": {
+    "org_id": "org:au-small-finance-bank",
+    "name": "AU Small Finance Bank Limited",
+    "aliases": ["AU Bank", "AU SFB"],
+    "root_domains": ["aubank.example", "aubankcards.example"],
+    "asns": ["AS64500"],
+    "favicon_mmh3": ["116323821"]
+  },
+  "scope_reference": {
+    "manifest_id": "manifest-2026-12-10",
+    "manifest_sha256": "6f4b2c1d9a7e35084c1b6ea9d2f70b5438ac91e6d05f7c2b3a84e19cd6720fab",
+    "in_manifest": true
+  },
+  "cmdb_lookup": {
+    "performed": true,
+    "matched": false,
+    "cmdb_snapshot_id": "cmdb-2026-12-01"
+  },
+  "observations": [
+    {
+      "observation_id": "obs-0101",
+      "observation_type": "asn",
+      "value": "AS64500",
+      "source": "bgp.example-view",
+      "source_confidence": 0.8,
+      "collected_at": "2026-12-11T02:11:02Z",
+      "evidence_ref": {
+        "evidence_id": "ev-bgp-1204",
+        "artifact_sha256": "5e2740cb18a9d36f0b4e7c15293af86d0c7b4e13af9825d604f71b3ca0e8d952",
+        "artifact_uri": "s3://au-vigilgraph-evidence/bgp/ev-bgp-1204.json"
+      },
+      "evidence_status": "Observed"
+    },
+    {
+      "observation_id": "obs-0102",
+      "observation_type": "favicon_mmh3",
+      "value": "116323821",
+      "source": "scan-data.example",
+      "source_confidence": 0.6,
+      "collected_at": "2026-12-11T02:11:30Z",
+      "evidence_ref": {
+        "evidence_id": "ev-scan-8821",
+        "artifact_sha256": "97d1b06e4af523c8710de9b4f6c38201a5e74dc39b0f8126e4a35d70cb918f3e",
+        "artifact_uri": "s3://au-vigilgraph-evidence/scan/ev-scan-8821.json"
+      },
+      "evidence_status": "Observed"
+    },
+    {
+      "observation_id": "obs-0103",
+      "observation_type": "brand_token",
+      "value": "AU Bank Netbanking",
+      "source": "http-fingerprint.example",
+      "source_confidence": 0.5,
+      "collected_at": "2026-12-11T02:12:05Z",
+      "evidence_ref": {
+        "evidence_id": "ev-http-6650",
+        "artifact_sha256": "e3094c7a1db85f26403ce917ba6d20f84517c3b9e0da7268f15b43c90e7a21db",
+        "artifact_uri": "s3://au-vigilgraph-evidence/http/ev-http-6650.json"
+      },
+      "evidence_status": "Observed"
+    },
+    {
+      "observation_id": "obs-0104",
+      "observation_type": "whois_org",
+      "value": "Data Protected - contact privacy service",
+      "source": "rdap.example-registry",
+      "source_confidence": 0.95,
+      "collected_at": "2026-12-11T02:12:41Z",
+      "evidence_ref": {
+        "evidence_id": "ev-rdap-7812",
+        "artifact_sha256": "11af58c3027be946d8c1035faed7b2069c48e51370da92b8ef640c35a7912bd4",
+        "artifact_uri": "s3://au-vigilgraph-evidence/rdap/ev-rdap-7812.json"
+      },
+      "evidence_status": "Observed"
+    },
+    {
+      "observation_id": "obs-0105",
+      "observation_type": "dns_cname_target",
+      "value": "edge.shared-cdn.example",
+      "source": "passive-dns.example",
+      "source_confidence": 0.9,
+      "collected_at": "2026-12-11T02:13:00Z",
+      "evidence_ref": {
+        "evidence_id": "ev-pdns-2255",
+        "artifact_sha256": "48b7e0d2159ac63f7420be18d9c3056e7af2140bd8e93c25106fab74e3d01c86",
+        "artifact_uri": "s3://au-vigilgraph-evidence/pdns/ev-pdns-2255.json"
+      },
+      "evidence_status": "Observed"
+    },
+    {
+      "observation_id": "obs-0106",
+      "observation_type": "scope_manifest_entry",
+      "value": "shared-cdn.example",
+      "source": "layer0.scope-manifest",
+      "source_confidence": 1.0,
+      "collected_at": "2026-12-11T02:00:00Z",
+      "evidence_ref": {
+        "evidence_id": "ev-manifest-0011",
+        "artifact_sha256": "6f4b2c1d9a7e35084c1b6ea9d2f70b5438ac91e6d05f7c2b3a84e19cd6720fab",
+        "artifact_uri": "s3://au-vigilgraph-evidence/manifest/manifest-2026-12-10.json"
+      },
+      "evidence_status": "Verified"
+    }
+  ]
+}

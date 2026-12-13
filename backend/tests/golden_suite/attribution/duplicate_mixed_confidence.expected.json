@@ -1,0 +1,106 @@
+{
+  "contract_version": "au-vigilgraph.ml-attribution-result/1.0",
+  "request_id": "req-attr-0006",
+  "collection_run_id": "run-2026-12-11T02:00:00Z-001",
+  "asset": {
+    "asset_id": "subdomain:secure.aubank.example",
+    "asset_type": "Subdomain",
+    "value": "secure.aubank.example"
+  },
+  "candidate_organisation": {
+    "org_id": "org:au-small-finance-bank",
+    "name": "AU Small Finance Bank Limited"
+  },
+  "decision": "Owned",
+  "evidence_status": "Inferred",
+  "score_model": {
+    "rule_set_version": "attribution-rules/1.2.0",
+    "model_version": null,
+    "support_score": 0.9,
+    "conflict_score": 0.0,
+    "ownership_threshold": 0.75,
+    "conflict_threshold": 0.6,
+    "calibration": "uncalibrated_heuristic",
+    "measures": "Saturating sum of hand-set weights over distinct supporting (or contradicting) signal types, scaled by source confidence and evidence status. It orders candidates by how hard their evidence would be to produce by accident. It is NOT a probability of ownership and has not been calibrated against labelled data."
+  },
+  "reasons": [
+    {
+      "code": "corroborated_by_independent_signals",
+      "message": "2 independent signal types support the candidate organisation: tls_san, whois_org.",
+      "observation_ids": [
+        "obs-0603",
+        "obs-0604"
+      ]
+    },
+    {
+      "code": "support_meets_ownership_threshold",
+      "message": "Support score 0.9 against threshold 0.75.",
+      "observation_ids": [
+        "obs-0603",
+        "obs-0604"
+      ]
+    },
+    {
+      "code": "duplicate_observations_collapsed",
+      "message": "Repeated copies of an observation were collapsed and did not add confidence.",
+      "observation_ids": [
+        "obs-0601",
+        "obs-0602"
+      ]
+    }
+  ],
+  "supporting_evidence": [
+    {
+      "observation_id": "obs-0603",
+      "observation_type": "whois_org",
+      "value": "AU Small Finance Bank Limited",
+      "source": "rdap.example-registry",
+      "source_confidence": 1.0,
+      "collected_at": "2026-12-11T02:50:09Z",
+      "evidence_ref": {
+        "evidence_id": "ev-rdap-8003",
+        "artifact_sha256": "7e3a05c9b146df28031ca6be4759f0d2186b3ae470c58d9213fa6c05be84d371",
+        "artifact_uri": "s3://au-vigilgraph-evidence/rdap/ev-rdap-8003.json"
+      },
+      "evidence_status": "Verified",
+      "signal_tier": "strong",
+      "counted": true,
+      "weight_contributed": 0.6
+    },
+    {
+      "observation_id": "obs-0604",
+      "observation_type": "tls_san",
+      "value": "secure.aubank.example",
+      "source": "ct.example-log",
+      "source_confidence": 1.0,
+      "collected_at": "2026-12-11T02:50:22Z",
+      "evidence_ref": {
+        "evidence_id": "ev-ct-4601",
+        "artifact_sha256": "48bd1e70c9a35d26107da4bc3e950f81627ad430cb95e17028fda63b5c01e479",
+        "artifact_uri": "s3://au-vigilgraph-evidence/ct/ev-ct-4601.pem"
+      },
+      "evidence_status": "Observed",
+      "signal_tier": "moderate",
+      "counted": true,
+      "weight_contributed": 0.3
+    }
+  ],
+  "conflicting_evidence": [],
+  "ignored_observations": [
+    {
+      "observation_id": "obs-0601",
+      "observation_type": "whois_org",
+      "reason_code": "duplicate_observation",
+      "detail": "identical to observation 'obs-0603'",
+      "duplicate_of": "obs-0603"
+    },
+    {
+      "observation_id": "obs-0602",
+      "observation_type": "whois_org",
+      "reason_code": "duplicate_observation",
+      "detail": "identical to observation 'obs-0603'",
+      "duplicate_of": "obs-0603"
+    }
+  ],
+  "shadow_asset_candidate": false
+}

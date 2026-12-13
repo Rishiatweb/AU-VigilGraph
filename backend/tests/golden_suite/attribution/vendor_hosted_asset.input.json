@@ -1,0 +1,86 @@
+{
+  "contract_version": "au-vigilgraph.osint-attribution-request/1.0",
+  "request_id": "req-attr-0005",
+  "collection_run_id": "run-2026-12-11T02:00:00Z-001",
+  "asset": {
+    "asset_id": "subdomain:cards-portal.aubank.example",
+    "asset_type": "Subdomain",
+    "value": "cards-portal.aubank.example"
+  },
+  "candidate_organisation": {
+    "org_id": "org:au-small-finance-bank",
+    "name": "AU Small Finance Bank Limited",
+    "aliases": ["AU Bank", "AU SFB"],
+    "root_domains": ["aubank.example", "aubankcards.example"],
+    "asns": ["AS64500"],
+    "favicon_mmh3": ["116323821"]
+  },
+  "scope_reference": {
+    "manifest_id": "manifest-2026-12-10",
+    "manifest_sha256": "6f4b2c1d9a7e35084c1b6ea9d2f70b5438ac91e6d05f7c2b3a84e19cd6720fab",
+    "in_manifest": true
+  },
+  "cmdb_lookup": {
+    "performed": true,
+    "matched": true,
+    "cmdb_snapshot_id": "cmdb-2026-12-01"
+  },
+  "observations": [
+    {
+      "observation_id": "obs-0501",
+      "observation_type": "whois_org",
+      "value": "AU Small Finance Bank Limited",
+      "source": "rdap.example-registry",
+      "source_confidence": 1.0,
+      "collected_at": "2026-12-11T02:40:02Z",
+      "evidence_ref": {
+        "evidence_id": "ev-rdap-7960",
+        "artifact_sha256": "b4e31027ca96f8d5013b7e2a4c85f90d26a7148be03cd9527f1a64b03ed8a715",
+        "artifact_uri": "s3://au-vigilgraph-evidence/rdap/ev-rdap-7960.json"
+      },
+      "evidence_status": "Observed"
+    },
+    {
+      "observation_id": "obs-0502",
+      "observation_type": "tls_san",
+      "value": "cards-portal.aubank.example",
+      "source": "ct.example-log",
+      "source_confidence": 1.0,
+      "collected_at": "2026-12-11T02:40:31Z",
+      "evidence_ref": {
+        "evidence_id": "ev-ct-4530",
+        "artifact_sha256": "17ca0d96b352e8f407d1ba6c943e205f8d6b31ce70249af8135bd6e0a7c41932",
+        "artifact_uri": "s3://au-vigilgraph-evidence/ct/ev-ct-4530.pem"
+      },
+      "evidence_status": "Observed"
+    },
+    {
+      "observation_id": "obs-0503",
+      "observation_type": "tls_cert_subject_org",
+      "value": "Fabrikam Payment Services Private Limited",
+      "source": "ct.example-log",
+      "source_confidence": 1.0,
+      "collected_at": "2026-12-11T02:40:31Z",
+      "evidence_ref": {
+        "evidence_id": "ev-ct-4530",
+        "artifact_sha256": "17ca0d96b352e8f407d1ba6c943e205f8d6b31ce70249af8135bd6e0a7c41932",
+        "artifact_uri": "s3://au-vigilgraph-evidence/ct/ev-ct-4530.pem"
+      },
+      "evidence_status": "Observed"
+    },
+    {
+      "observation_id": "obs-0504",
+      "observation_type": "dns_cname_target",
+      "value": "au-cards.edge.fabrikam-payments.example",
+      "source": "passive-dns.example",
+      "source_confidence": 0.9,
+      "collected_at": "2026-12-11T02:41:00Z",
+      "evidence_ref": {
+        "evidence_id": "ev-pdns-2310",
+        "artifact_sha256": "6d0f947ab1c3e582074db31fa9c6e240b58137cd0ea92f6b4175ac830de1b649",
+        "artifact_uri": "s3://au-vigilgraph-evidence/pdns/ev-pdns-2310.json"
+      },
+      "evidence_status": "Observed"
+    }
+  ]
+}

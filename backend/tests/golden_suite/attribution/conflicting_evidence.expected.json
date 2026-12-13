@@ -1,0 +1,148 @@
+{
+  "contract_version": "au-vigilgraph.ml-attribution-result/1.0",
+  "request_id": "req-attr-0003",
+  "collection_run_id": "run-2026-12-11T02:00:00Z-001",
+  "asset": {
+    "asset_id": "subdomain:payments.aubank-offers.example",
+    "asset_type": "Subdomain",
+    "value": "payments.aubank-offers.example"
+  },
+  "candidate_organisation": {
+    "org_id": "org:au-small-finance-bank",
+    "name": "AU Small Finance Bank Limited"
+  },
+  "decision": "NotOwned",
+  "evidence_status": "Inferred",
+  "score_model": {
+    "rule_set_version": "attribution-rules/1.2.0",
+    "model_version": null,
+    "support_score": 0.21,
+    "conflict_score": 0.87,
+    "ownership_threshold": 0.75,
+    "conflict_threshold": 0.6,
+    "calibration": "uncalibrated_heuristic",
+    "measures": "Saturating sum of hand-set weights over distinct supporting (or contradicting) signal types, scaled by source confidence and evidence status. It orders candidates by how hard their evidence would be to produce by accident. It is NOT a probability of ownership and has not been calibrated against labelled data."
+  },
+  "reasons": [
+    {
+      "code": "corroborated_by_independent_signals",
+      "message": "2 independent signal types support the candidate organisation: brand_token, favicon_mmh3.",
+      "observation_ids": [
+        "obs-0201",
+        "obs-0202"
+      ]
+    },
+    {
+      "code": "supporting_signals_all_weak",
+      "message": "Every supporting signal is weak-tier; weak signals alone cannot reach the ownership threshold.",
+      "observation_ids": [
+        "obs-0201",
+        "obs-0202"
+      ]
+    },
+    {
+      "code": "decisive_conflicting_evidence",
+      "message": "Conflicting signal types name a different organisation: tls_cert_subject_org, whois_org (conflict score 0.87).",
+      "observation_ids": [
+        "obs-0203",
+        "obs-0204"
+      ]
+    },
+    {
+      "code": "support_below_ownership_threshold",
+      "message": "Support score 0.21 against threshold 0.75.",
+      "observation_ids": [
+        "obs-0201",
+        "obs-0202"
+      ]
+    }
+  ],
+  "supporting_evidence": [
+    {
+      "observation_id": "obs-0201",
+      "observation_type": "brand_token",
+      "value": "AU Bank Festive Offers",
+      "source": "http-fingerprint.example",
+      "source_confidence": 0.9,
+      "collected_at": "2026-12-11T02:20:11Z",
+      "evidence_ref": {
+        "evidence_id": "ev-http-6702",
+        "artifact_sha256": "7c1e58b920da463f85c07ed1934ba6f208c54739be1a0d62f84c35ba907de214",
+        "artifact_uri": "s3://au-vigilgraph-evidence/http/ev-http-6702.json"
+      },
+      "evidence_status": "Observed",
+      "signal_tier": "weak",
+      "counted": true,
+      "weight_contributed": 0.09
+    },
+    {
+      "observation_id": "obs-0202",
+      "observation_type": "favicon_mmh3",
+      "value": "116323821",
+      "source": "scan-data.example",
+      "source_confidence": 0.8,
+      "collected_at": "2026-12-11T02:20:40Z",
+      "evidence_ref": {
+        "evidence_id": "ev-scan-8903",
+        "artifact_sha256": "2a60b4e7f3c1d9058be27a4169cf3e80d74b1529ac06f38e71bd2450ca98f607",
+        "artifact_uri": "s3://au-vigilgraph-evidence/scan/ev-scan-8903.json"
+      },
+      "evidence_status": "Observed",
+      "signal_tier": "weak",
+      "counted": true,
+      "weight_contributed": 0.12
+    }
+  ],
+  "conflicting_evidence": [
+    {
+      "observation_id": "obs-0203",
+      "observation_type": "whois_org",
+      "value": "Contoso Digital Marketing Private Limited",
+      "source": "rdap.example-registry",
+      "source_confidence": 1.0,
+      "collected_at": "2026-12-11T02:21:07Z",
+      "evidence_ref": {
+        "evidence_id": "ev-rdap-7845",
+        "artifact_sha256": "f18d34a6052be7c91037da85e4b2609c7fa13d58e9c04b27165ae830db4f7c92",
+        "artifact_uri": "s3://au-vigilgraph-evidence/rdap/ev-rdap-7845.json"
+      },
+      "evidence_status": "Observed",
+      "signal_tier": "strong",
+      "counted": true,
+      "weight_contributed": 0.6
+    },
+    {
+      "observation_id": "obs-0204",
+      "observation_type": "tls_cert_subject_org",
+      "value": "Contoso Digital Marketing Pvt Ltd",
+      "source": "ct.example-log",
+      "source_confidence": 0.9,
+      "collected_at": "2026-12-11T02:21:33Z",
+      "evidence_ref": {
+        "evidence_id": "ev-ct-4498",
+        "artifact_sha256": "9b5027ce14af8d36201bc7e4053f9a8d16c27be4039fa5d8721ce640b3a1097f",
+        "artifact_uri": "s3://au-vigilgraph-evidence/ct/ev-ct-4498.pem"
+      },
+      "evidence_status": "Observed",
+      "signal_tier": "strong",
+      "counted": true,
+      "weight_contributed": 0.27
+    }
+  ],
+  "ignored_observations": [
+    {
+      "observation_id": "obs-0205",
+      "observation_type": "tls_san",
+      "reason_code": "no_match_to_candidate_organisation",
+      "detail": "value does not resolve to the candidate organisation"
+    }
+  ],
+  "shadow_asset_candidate": false,
+  "scope_reference": {
+    "manifest_id": "manifest-2026-12-10",
+    "manifest_sha256": "6f4b2c1d9a7e35084c1b6ea9d2f70b5438ac91e6d05f7c2b3a84e19cd6720fab",
+    "in_manifest": false,
+    "ownership_implication": "none",
+    "note": "Collection scope records authorisation to observe the asset. It is not an ownership signal and was excluded from scoring."
+  }
+}
