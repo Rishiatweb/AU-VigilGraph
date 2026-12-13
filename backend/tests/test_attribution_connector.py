@@ -148,7 +148,7 @@ def fake_result(decision="Owned", shadow=True, model_version=None):
 
 
 def test_result_becomes_inferred_observations_with_shadow_overlay():
-    out = result_to_observations(fake_result(), asset=ASSET, scan_id=SCAN)
+    out = result_to_observations(fake_result(), asset=ASSET, scan_id=SCAN, inferred_at=NOW)
     assert [o.label for o in out] == [NodeLabel.SUBDOMAIN, NodeLabel.SHADOW_ASSET]
     assert all(o.evidence_status == "Inferred" and o.source == "rule" for o in out)
     assert all(o.derived_from == [RDAP.evidence_id] for o in out)
@@ -157,13 +157,13 @@ def test_result_becomes_inferred_observations_with_shadow_overlay():
 
 
 def test_null_shadow_candidate_adds_no_overlay():
-    out = result_to_observations(fake_result(shadow=None), asset=ASSET, scan_id=SCAN)
+    out = result_to_observations(fake_result(shadow=None), asset=ASSET, scan_id=SCAN, inferred_at=NOW)
     assert [o.label for o in out] == [NodeLabel.SUBDOMAIN]
     assert "in_cmdb" not in out[0].properties
 
 
 def test_trained_model_results_are_tagged_ml():
-    out = result_to_observations(fake_result(model_version="lgbm-1"), asset=ASSET, scan_id=SCAN)
+    out = result_to_observations(fake_result(model_version="lgbm-1"), asset=ASSET, scan_id=SCAN, inferred_at=NOW)
     assert out[0].source == "ml"
 
 
@@ -171,7 +171,7 @@ def test_result_for_other_asset_rejected():
     bad = fake_result()
     bad["asset"]["asset_id"] = "Subdomain:other.example"
     with pytest.raises(ValueError):
-        result_to_observations(bad, asset=ASSET, scan_id=SCAN)
+        result_to_observations(bad, asset=ASSET, scan_id=SCAN, inferred_at=NOW)
 
 
 def test_rdap_record_traces_to_whois_org_result():
@@ -189,5 +189,23 @@ def test_rdap_record_traces_to_whois_org_result():
     assert result["shadow_asset_candidate"] is True
     unknown = attribution_ml.attribute_asset(request(cmdb=None).payload)
     assert unknown["shadow_asset_candidate"] is None
-    back = result_to_observations(result, asset=ASSET, scan_id=SCAN)
+    back = result_to_observations(result, asset=ASSET, scan_id=SCAN, inferred_at=NOW)
     assert RDAP.evidence_id in back[0].derived_from
+
+
+def test_replaying_a_result_reproduces_identical_observations():
+    first = result_to_observations(fake_result(), asset=ASSET, scan_id=SCAN, inferred_at=NOW)
+    retry = result_to_observations(fake_result(), asset=ASSET, scan_id=SCAN, inferred_at=NOW)
+    assert first == retry
+    assert all(o.observed_at == NOW for o in first)
+    assert len({o.observation_id for o in first}) == 2
+
+
+def test_output_ids_differ_by_scan_and_result():
+    base = result_to_observations(fake_result(), asset=ASSET, scan_id=SCAN, inferred_at=NOW)
+    other_scan = result_to_observations(fake_result(), asset=ASSET, scan_id="scan-t2", inferred_at=NOW)
+    other_result = result_to_observations(fake_result(decision="Disputed"), asset=ASSET, scan_id=SCAN,
+                                          inferred_at=NOW)
+    ids = {o.observation_id for o in base}
+    assert ids.isdisjoint(o.observation_id for o in other_scan)
+    assert ids.isdisjoint(o.observation_id for o in other_result)

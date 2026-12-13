@@ -73,6 +73,7 @@ Not mapped yet: `registrant_email` (registrant contacts are usually redacted and
   | `http_fingerprint` (favicon) | 0.90 | default/template favicon |
   | `twin` | as written in the fixture | — |
 
+- **Results are replay-stable:** the caller passes `inferred_at` (when the inference ran), and each output observation's ID is a UUIDv5 of (scan, asset, result content hash, output label). Retrying or replaying the same result yields identical observations, so the store and graph treat it as a no-op.
 - **Results written back:** `evidence_status` = `Inferred`; `source` = `rule` (baseline) or `ml` (when `score_model.model_version` is set); `derived_from` = every evidence ID in supporting and conflicting evidence; `confidence` = `support_score`.
 - `support_score` is an **uncalibrated heuristic**. It is stored as `attribution_score` and as the observation confidence for traceability only. **The risk scorer must not use it as `Q`**, and the UI must not show it as a percentage.
 - The ingester (#4) ranks Verified > Observed > Inferred, so an attribution result cannot overwrite collected facts.

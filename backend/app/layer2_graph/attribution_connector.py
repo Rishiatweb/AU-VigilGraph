@@ -13,9 +13,10 @@ in docs/adr/ADR-006-graph-to-attribution-handoff.md) and passes them in.
 
 from __future__ import annotations
 
+import uuid
 from collections.abc import Iterable
 from dataclasses import dataclass, field
-from datetime import timezone
+from datetime import datetime, timezone
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -28,6 +29,8 @@ from app.schemas import (
     REASONING_SOURCES,
     ScopeManifest,
     Source,
+    canonical_json,
+    content_hash,
     node_id,
 )
 from app.schemas.nodes import CertIssuerTier
@@ -215,8 +218,24 @@ def _evidence_ids(result: dict[str, Any]) -> list[str]:
     return sorted(ids)
 
 
-def result_to_observations(result: dict[str, Any], *, asset: NodeRef, scan_id: str) -> list[Observation]:
+_OUTPUT_NAMESPACE = uuid.UUID("3a7c2f4e-8d1b-4c6a-9e5f-2b0d7a1c4e93")
+
+
+def _output_id(scan_id: str, asset: NodeRef, result_hash: str, label: NodeLabel) -> str:
+    """Stable per (scan, asset, result content, output label): retries reuse the same ID."""
+    name = canonical_json({"scan": scan_id, "asset": node_id(asset.label, asset.key), "result": result_hash,
+                           "label": str(label)})
+    return str(uuid.uuid5(_OUTPUT_NAMESPACE, name))
+
+
+def result_to_observations(
+    result: dict[str, Any], *, asset: NodeRef, scan_id: str, inferred_at: datetime
+) -> list[Observation]:
     """Turn an attribution result into Inferred graph observations.
+
+    ``inferred_at`` is when the inference ran (the caller's clock, not "now" here), and
+    observation IDs are derived from the scan, asset, result content and output label,
+    so replaying or retrying the same result produces identical observations.
 
     * Always (when any evidence was weighed): an update of the asset node with
       ``attribution_decision`` and ``attribution_score`` (the uncalibrated support
@@ -237,8 +256,10 @@ def result_to_observations(result: dict[str, Any], *, asset: NodeRef, scan_id: s
     score_model = result["score_model"]
     support = float(score_model["support_score"])
     source = Source.ML if score_model.get("model_version") else Source.RULE
+    result_hash = content_hash(result)
     common = dict(
         scan_id=scan_id,
+        observed_at=inferred_at,
         source=source,
         kind="node",
         key=asset.key,
@@ -251,6 +272,7 @@ def result_to_observations(result: dict[str, Any], *, asset: NodeRef, scan_id: s
         Observation.model_validate(
             {
                 **common,
+                "observation_id": _output_id(scan_id, asset, result_hash, asset.label),
                 "label": asset.label,
                 "properties": {"attribution_decision": result["decision"], "attribution_score": support},
             }
@@ -262,6 +284,7 @@ def result_to_observations(result: dict[str, Any], *, asset: NodeRef, scan_id: s
             Observation.model_validate(
                 {
                     **common,
+                    "observation_id": _output_id(scan_id, asset, result_hash, NodeLabel.SHADOW_ASSET),
                     "label": NodeLabel.SHADOW_ASSET,
                     "properties": {
                         "underlying_label": asset.label,
