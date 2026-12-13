@@ -1,0 +1,1 @@
+{"status": "ok", "ttl": 3600, "records": ["\"v=DMARC1; p=quarantine; rua=mailto:dmarc@finbank-demo.internal\""]}

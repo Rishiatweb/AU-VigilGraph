@@ -1,9 +1,12 @@
 """Scan worker: loads observation batches into the evidence store and the graph.
 
-Day 1 supports twin snapshots; live collectors plug in here in #8 and #12.
-
-    python -m app.layer1_osint.worker seed ../demo_twin/snapshot_t1_baseline.json
+    python -m app.layer1_osint.worker seed demo_twin/snapshot_t1_baseline.json
+    python -m app.layer1_osint.worker scan                      # passive CT + DNS, live
+    python -m app.layer1_osint.worker scan --record DIR         # live, and save raw answers
+    python -m app.layer1_osint.worker scan --replay DIR         # offline, from saved answers
     python -m app.layer1_osint.worker reset
+
+Every scan first verifies the signed manifest (default: <twin dir>/signed_manifest.json).
 """
 
 from __future__ import annotations
@@ -11,12 +14,14 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import uuid
 from dataclasses import dataclass
 from pathlib import Path
 
 from app.config import Settings, get_settings
 from app.layer0_governance.control_room import ControlRoom, control_room
-from app.layer0_governance.manifest import ManifestError, manifest_sha256, verify_manifest
+from app.layer0_governance.manifest import ManifestError, Scope, manifest_sha256, verify_manifest
+from app.layer1_osint.passive_ct_dns import CollectorStats, SourceMode, build_collector
 from app.layer2_graph.evidence_store import EvidenceStore
 from app.layer2_graph.neo4j_client import GraphClient
 from app.schemas import ObservationBatch, ScanMode, ScanRecord, ScanStatus, SignedManifest, utcnow
@@ -56,6 +61,7 @@ def load_batch(
     store: EvidenceStore,
     *,
     manifest_id: str,
+    mode: ScanMode = ScanMode.TWIN,
     room: ControlRoom = control_room,
 ) -> LoadResult:
     """Store evidence and observations, then merge them into the graph. Idempotent per batch.
@@ -64,7 +70,7 @@ def load_batch(
     """
     room.check()
     scan = ScanRecord(
-        scan_id=batch.scan_id, manifest_id=manifest_id, mode=ScanMode.TWIN, status=ScanStatus.RUNNING,
+        scan_id=batch.scan_id, manifest_id=manifest_id, mode=mode, status=ScanStatus.RUNNING,
         started_at=utcnow(),
     )
     store.upsert_scan(scan, batch=batch)
@@ -85,6 +91,22 @@ def load_batch(
     return LoadResult(batch.scan_id, len(batch.observations), new_evidence, new_obs, graph.counts())
 
 
+def run_passive_scan(
+    scope: Scope,
+    graph: GraphClient,
+    store: EvidenceStore,
+    *,
+    scan_id: str | None = None,
+    source_mode: SourceMode = SourceMode.LIVE,
+    folder: Path | None = None,
+) -> tuple[LoadResult, CollectorStats]:
+    """Run the passive CT + DNS collector under a verified scope and load its batch."""
+    collector = build_collector(scope, source_mode, folder)
+    batch = collector.collect(scan_id or f"scan-passive-{uuid.uuid4()}")
+    result = load_batch(batch, graph, store, manifest_id=scope.manifest.manifest_id, mode=ScanMode.PASSIVE)
+    return result, collector.stats
+
+
 def clients(settings: Settings) -> tuple[GraphClient, EvidenceStore]:
     graph = GraphClient(settings.neo4j_uri, settings.neo4j_user, settings.neo4j_password)
     graph.apply_constraints(settings.constraints_file)
@@ -100,6 +122,12 @@ def main(argv: list[str] | None = None) -> int:
     seed.add_argument("snapshot", type=Path)
     seed.add_argument("--manifest", type=Path, default=None,
                       help="signed manifest to verify and use (default: <twin dir>/signed_manifest.json)")
+    scan = sub.add_parser("scan", help="passive CT + DNS discovery under the signed manifest")
+    scan.add_argument("--manifest", type=Path, default=None)
+    scan.add_argument("--scan-id", default=None, help="reuse an ID to make a replay idempotent")
+    group = scan.add_mutually_exclusive_group()
+    group.add_argument("--record", type=Path, metavar="DIR", help="save raw crt.sh and DNS answers to DIR")
+    group.add_argument("--replay", type=Path, metavar="DIR", help="read answers from DIR; no network")
     sub.add_parser("reset", help="wipe the graph and the evidence store")
     args = parser.parse_args(argv)
 
@@ -110,6 +138,25 @@ def main(argv: list[str] | None = None) -> int:
             graph.wipe()
             store.wipe()
             print("graph and evidence store wiped")
+            return 0
+        if args.command == "scan":
+            try:
+                manifest_id = register_manifest(
+                    args.manifest or settings.twin_dir / "signed_manifest.json", store, settings.trusted_keys
+                )
+            except (ValueError, ManifestError) as exc:
+                print(f"error: {exc}", file=sys.stderr)
+                return 1
+            signed = store.get_manifest(manifest_id)
+            assert signed is not None
+            source_mode, folder = (
+                (SourceMode.REPLAY, args.replay) if args.replay
+                else (SourceMode.RECORD, args.record) if args.record
+                else (SourceMode.LIVE, None)
+            )
+            result, stats = run_passive_scan(Scope(signed.manifest), graph, store, scan_id=args.scan_id,
+                                             source_mode=source_mode, folder=folder)
+            print(json.dumps({**result.__dict__, "collector": stats.__dict__}, indent=2))
             return 0
         try:
             batch = read_snapshot(args.snapshot)
