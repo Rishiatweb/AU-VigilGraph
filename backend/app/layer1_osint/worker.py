@@ -88,7 +88,9 @@ def load_batch(
 def clients(settings: Settings) -> tuple[GraphClient, EvidenceStore]:
     graph = GraphClient(settings.neo4j_uri, settings.neo4j_user, settings.neo4j_password)
     graph.apply_constraints(settings.constraints_file)
-    return graph, EvidenceStore(settings.database_url)
+    store = EvidenceStore(settings.database_url)
+    store.ensure_schema()
+    return graph, store
 
 
 def main(argv: list[str] | None = None) -> int:

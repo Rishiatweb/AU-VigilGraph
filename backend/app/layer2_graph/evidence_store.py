@@ -1,7 +1,9 @@
 """PostgreSQL store for manifests, scans, raw evidence, observations and audit events.
 
 Evidence is content-addressed and written once; observations are written once
-per ``observation_id``. Replaying the same batch therefore adds no rows.
+per ``observation_id``. Replaying the same batch therefore adds no rows, but an
+``observation_id`` reused with different content is rejected and the whole
+batch rolls back, before anything reaches the graph.
 """
 
 from __future__ import annotations
@@ -19,12 +21,32 @@ from app.schemas import (
     ObservationBatch,
     ScanRecord,
     SignedManifest,
+    content_hash,
+)
+
+
+class ObservationConflictError(ValueError):
+    """An observation_id was reused for an observation with different content."""
+
+
+def observation_hash(obs: Observation) -> str:
+    return content_hash(obs.model_dump(mode="json"))
+
+
+#: Idempotent upgrades for databases created by an older init.sql.
+_MIGRATIONS = (
+    "ALTER TABLE observations ADD COLUMN IF NOT EXISTS observation_hash CHAR(64)",
 )
 
 
 class EvidenceStore:
     def __init__(self, dsn: str) -> None:
         self._dsn = dsn
+
+    def ensure_schema(self) -> None:
+        with self._connect() as conn:
+            for statement in _MIGRATIONS:
+                conn.execute(statement)
 
     def _connect(self) -> psycopg.Connection:
         return psycopg.connect(self._dsn, autocommit=False)
@@ -73,7 +95,11 @@ class EvidenceStore:
     # -- evidence and observations -------------------------------------------
 
     def put_observations(self, observations: Iterable[Observation]) -> tuple[int, int]:
-        """Store evidence and observations. Returns (new evidence rows, new observation rows)."""
+        """Store evidence and observations. Returns (new evidence rows, new observation rows).
+
+        Identical replays are no-ops. A reused ``observation_id`` with different content raises
+        ``ObservationConflictError`` and nothing from the batch is committed.
+        """
         new_evidence = new_obs = 0
         with self._connect() as conn:
             for obs in observations:
@@ -87,19 +113,33 @@ class EvidenceStore:
                 )
                 new_evidence += cur.rowcount
                 edge = obs.edge.model_dump(mode="json") if obs.edge else None
+                digest = observation_hash(obs)
                 cur = conn.execute(
                     """INSERT INTO observations (observation_id, scan_id, source, kind, label, key, edge,
                                                  properties, evidence_id, confidence, evidence_status,
-                                                 observed_at, derived_from)
-                       VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                                                 observed_at, derived_from, observation_hash)
+                       VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                        ON CONFLICT (observation_id) DO NOTHING""",
                     (
                         obs.observation_id, obs.scan_id, str(obs.source), obs.kind,
                         str(obs.label) if obs.label else None, obs.key,
                         Jsonb(edge) if edge else None, Jsonb(obs.properties), obs.evidence_id,
-                        obs.confidence, str(obs.evidence_status), obs.observed_at, obs.derived_from,
+                        obs.confidence, str(obs.evidence_status), obs.observed_at, obs.derived_from, digest,
                     ),
                 )
+                if cur.rowcount == 0:
+                    stored = conn.execute(
+                        "SELECT observation_hash FROM observations WHERE observation_id = %s", (obs.observation_id,)
+                    ).fetchone()
+                    if stored is not None and stored[0] is None:
+                        raise ObservationConflictError(
+                            f"observation_id {obs.observation_id} was stored before content hashing existed "
+                            "and cannot be compared; run `make reset` to rebuild the dev data"
+                        )
+                    if stored is None or stored[0] != digest:
+                        raise ObservationConflictError(
+                            f"observation_id {obs.observation_id} already stored with different content"
+                        )
                 new_obs += cur.rowcount
         return new_evidence, new_obs
 
