@@ -22,9 +22,16 @@ from app.config import Settings, get_settings
 from app.layer0_governance.control_room import ControlRoom, control_room
 from app.layer0_governance.manifest import ManifestError, Scope, manifest_sha256, verify_manifest
 from app.layer1_osint.passive_ct_dns import CollectorStats, SourceMode, build_collector
+from app.layer1_osint.whois_asn import EnrichmentStats, build_enricher
 from app.layer2_graph.evidence_store import EvidenceStore
 from app.layer2_graph.neo4j_client import GraphClient
 from app.schemas import ObservationBatch, ScanMode, ScanRecord, ScanStatus, SignedManifest, utcnow
+
+
+@dataclass
+class PassiveScanStats:
+    ct_dns: CollectorStats
+    enrichment: EnrichmentStats
 
 
 @dataclass
@@ -99,12 +106,15 @@ def run_passive_scan(
     scan_id: str | None = None,
     source_mode: SourceMode = SourceMode.LIVE,
     folder: Path | None = None,
-) -> tuple[LoadResult, CollectorStats]:
-    """Run the passive CT + DNS collector under a verified scope and load its batch."""
+) -> tuple[LoadResult, PassiveScanStats]:
+    """Passive scan under a verified scope: CT + DNS discovery, then RDAP, routing and
+    cloud-range enrichment of what was found, loaded as one batch."""
     collector = build_collector(scope, source_mode, folder)
     batch = collector.collect(scan_id or f"scan-passive-{uuid.uuid4()}")
+    enricher = build_enricher(scope, source_mode, folder)
+    batch = enricher.enrich(batch)
     result = load_batch(batch, graph, store, manifest_id=scope.manifest.manifest_id, mode=ScanMode.PASSIVE)
-    return result, collector.stats
+    return result, PassiveScanStats(collector.stats, enricher.stats)
 
 
 def clients(settings: Settings) -> tuple[GraphClient, EvidenceStore]:
@@ -156,7 +166,8 @@ def main(argv: list[str] | None = None) -> int:
             )
             result, stats = run_passive_scan(Scope(signed.manifest), graph, store, scan_id=args.scan_id,
                                              source_mode=source_mode, folder=folder)
-            print(json.dumps({**result.__dict__, "collector": stats.__dict__}, indent=2))
+            print(json.dumps({**result.__dict__, "ct_dns": stats.ct_dns.__dict__,
+                              "enrichment": stats.enrichment.__dict__}, indent=2))
             return 0
         try:
             batch = read_snapshot(args.snapshot)

@@ -262,7 +262,8 @@ def test_replayed_scan_survives_ingestion_and_is_idempotent(test_stack):
     second, _ = run_passive_scan(scope, graph, store, scan_id="scan-replay-1",
                                  source_mode=SourceMode.REPLAY, folder=RECORDING)
     status_second = graph.node(NodeLabel.SUBDOMAIN, f"status.{ROOT}")
-    assert stats.certificates == 5 and not stats.skipped
+    assert stats.ct_dns.certificates == 5 and not stats.ct_dns.skipped
+    assert stats.enrichment.domains == 1 and not stats.enrichment.skipped
     assert second.new_observations == 0 and second.new_evidence == 0
     assert first.graph == second.graph
     assert status_second["resolves"] is False

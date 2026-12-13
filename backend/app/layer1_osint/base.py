@@ -7,10 +7,17 @@ treats the replay as a no-op.
 
 from __future__ import annotations
 
+import json
+import re
+import time
 import uuid
+from collections.abc import Callable
 from datetime import datetime
+from enum import StrEnum
+from pathlib import Path
 from typing import Any
 
+import httpx
 import tldextract
 
 from app.schemas import EdgeType, NodeLabel, Observation, Source, canonical_json
@@ -75,3 +82,99 @@ class ObservationFactory:
             {**body, "observation_id": self._id(body), "scan_id": self.scan_id, "confidence": confidence,
              "evidence_status": "Observed", "observed_at": self.observed_at}
         )
+
+
+# ---------------------------------------------------------------------------
+# Recording and replay (shared by all passive collectors)
+# ---------------------------------------------------------------------------
+
+
+class SourceMode(StrEnum):
+    LIVE = "live"
+    RECORD = "record"
+    REPLAY = "replay"
+
+
+class ReplayMissError(LookupError):
+    """Replay mode asked for a response that was never recorded."""
+
+
+# ---------------------------------------------------------------------------
+
+
+class Recorder:
+    """Stores raw responses as files so a scan can be replayed byte for byte."""
+
+    def __init__(self, folder: Path | None, mode: SourceMode) -> None:
+        if mode is not SourceMode.LIVE and folder is None:
+            raise ValueError(f"{mode} mode needs a folder")
+        self.folder, self.mode = folder, mode
+
+    def _path(self, name: str) -> Path:
+        assert self.folder is not None
+        safe = re.sub(r"[^a-zA-Z0-9._-]", "_", name)
+        return self.folder / safe
+
+    def get(self, name: str, fetch: Callable[[], str]) -> str:
+        if self.mode is SourceMode.REPLAY:
+            path = self._path(name)
+            if not path.is_file():
+                raise ReplayMissError(f"not recorded: {name}")
+            return path.read_text(encoding="utf-8")
+        text = fetch()
+        if self.mode is SourceMode.RECORD:
+            path = self._path(name)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8")
+        return text
+
+
+RECORDING_META = "recording.json"
+
+
+def write_recording_meta(folder: Path, collected_at: datetime) -> None:
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / RECORDING_META).write_text(
+        json.dumps({"collected_at": collected_at.isoformat()}, indent=2) + "\n", encoding="utf-8"
+    )
+
+
+def read_recording_time(folder: Path) -> datetime:
+    path = folder / RECORDING_META
+    if not path.is_file():
+        raise ReplayMissError(f"not recorded: {RECORDING_META} (collection time) in {folder}")
+    return datetime.fromisoformat(json.loads(path.read_text(encoding="utf-8"))["collected_at"])
+
+
+
+
+# ---------------------------------------------------------------------------
+# HTTP for public sources (registries, CT indexes, provider lists; never target hosts)
+# ---------------------------------------------------------------------------
+
+
+def http_get_text(
+    client: httpx.Client,
+    url: str,
+    params: dict[str, str] | None = None,
+    *,
+    retries: int = 3,
+    backoff_seconds: float = 5.0,
+    sleep: Callable[[float], None] = time.sleep,
+) -> str:
+    """GET with exponential backoff on 429, 5xx and transport errors. Other 4xx fail at once."""
+    last: Exception | None = None
+    for attempt in range(retries):
+        try:
+            response = client.get(url, params=params)
+        except httpx.TransportError as exc:
+            last = exc
+        else:
+            if response.status_code == 200:
+                return response.text
+            last = RuntimeError(f"{url} returned HTTP {response.status_code}")
+            if 400 <= response.status_code < 500 and response.status_code != 429:
+                break
+        if attempt < retries - 1:
+            sleep(backoff_seconds * (2**attempt))
+    raise RuntimeError(f"{url} unavailable: {last}")
