@@ -197,6 +197,15 @@ def canonical_key(label: NodeLabel | str, raw_key: str) -> str:
 # ---------------------------------------------------------------------------
 
 
+class AttributionDecision(StrEnum):
+    """Decision vocabulary of the attribution result contract (docs/adr/ADR-006)."""
+
+    OWNED = "Owned"
+    NOT_OWNED = "NotOwned"
+    INSUFFICIENT = "Insufficient"
+    DISPUTED = "Disputed"
+
+
 class CloudProvider(StrEnum):
     AWS = "aws"
     AZURE = "azure"
@@ -327,7 +336,11 @@ class AssetProps(NodeProperties):
     environment_confidence: Confidence | None = None
     criticality: UnitScore | None = Field(default=None, description="C in the risk formula.")
     criticality_reason: str | None = None
-    attribution_score: Confidence | None = Field(default=None, description="Ownership attribution confidence.")
+    attribution_score: Confidence | None = Field(
+        default=None,
+        description="Attribution support score. Uncalibrated heuristic, not a probability; never use it as Q.",
+    )
+    attribution_decision: AttributionDecision | None = None
     in_cmdb: bool | None = Field(default=None, description="None until compared against the CMDB seed.")
 
 
@@ -411,6 +424,7 @@ class VulnerabilityProps(NodeProperties):
 
 class TLSCertificateProps(NodeProperties):
     subject_cn: str | None = None
+    subject_org: str | None = Field(default=None, description="Subject O; meaningful only for OV/EV certificates.")
     sans: list[str] = Field(default_factory=list)
     issuer: str | None = None
     issuer_tier: CertIssuerTier = CertIssuerTier.UNKNOWN
