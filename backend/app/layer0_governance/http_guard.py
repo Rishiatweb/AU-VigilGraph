@@ -3,7 +3,8 @@
 Every outbound HTTP request from a collector goes through ``HttpGuard.fetch``.
 It enforces, before every request and every redirect hop:
 
-* the Control Room halt flag;
+* the Control Room halt flag and the manifest's validity window (re-checked after
+  any rate-limit wait, so a manifest that expires mid-scan stops the scan);
 * method is GET or HEAD (and in the manifest's ``allowed_methods``);
 * scheme is http or https, with no credentials in the URL;
 * the host is authorised for verification by the signed manifest;
@@ -11,7 +12,9 @@ It enforces, before every request and every redirect hop:
 
 Redirects are never followed automatically. Each ``Location`` is resolved and
 re-checked; an out-of-scope hop stops the chain before any connection is made.
-Response bodies are capped. No cookies, credentials or request bodies are sent.
+Response bodies are capped. No cookies, credentials or request bodies are sent:
+the Cookie header is stripped from every request and the cookie jar is cleared
+after every response, so a Set-Cookie can never be replayed.
 """
 
 from __future__ import annotations
@@ -20,14 +23,17 @@ import time
 from collections import defaultdict, deque
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Any
 from urllib.parse import urljoin, urlsplit
 
 import anyio
 import httpx
 
+from app.schemas import utcnow
+
 from .control_room import ControlRoom
-from .manifest import Scope
+from .manifest import ManifestError, Scope
 
 USER_AGENT = "AU-VigilGraph-verifier/0.1 (authorised non-intrusive verification)"
 MAX_REDIRECTS = 5
@@ -53,6 +59,10 @@ class OutOfScopeRedirectError(OutOfScopeError):
 
 
 class TooManyRedirectsError(GuardError):
+    pass
+
+
+class ManifestExpiredError(GuardError):
     pass
 
 
@@ -116,8 +126,10 @@ class HttpGuard:
         transport: httpx.AsyncBaseTransport | None = None,
         rate_limiter: HostRateLimiter | None = None,
         on_event: Callable[[GuardEvent], None] | None = None,
+        now: Callable[[], datetime] = utcnow,
     ) -> None:
         self.scope = scope
+        self._now = now
         self.control_room = control_room
         self.rate_limiter = rate_limiter or HostRateLimiter(scope.manifest.max_requests_per_host_per_minute)
         self._on_event = on_event or (lambda _e: None)
@@ -144,9 +156,17 @@ class HttpGuard:
         self._on_event(GuardEvent("refused", method, url, str(exc)))
         return exc
 
+    def _check_live(self, method: str, url: str) -> None:
+        """Conditions that can change while we wait: halt flag and manifest validity."""
+        self.control_room.check()
+        try:
+            self.scope.check_valid(self._now())
+        except ManifestError as exc:
+            raise self._refuse(ManifestExpiredError(str(exc)), method, url) from exc
+
     def _check(self, method: str, url: str, *, redirect: bool) -> str:
         """Validate one hop. Returns the host. Raises GuardError (or HaltedError)."""
-        self.control_room.check()
+        self._check_live(method, url)
         if method not in ("GET", "HEAD") or not self.scope.allows_method(method):
             raise self._refuse(MethodNotAllowedError(f"method {method} is not allowed"), method, url)
         parts = urlsplit(url)
@@ -172,7 +192,7 @@ class HttpGuard:
             waited = await self.rate_limiter.acquire(host)
             if waited:
                 self._on_event(GuardEvent("throttled", method, current, f"waited {waited:.1f}s"))
-            self.control_room.check()  # a halt may have arrived while throttled
+            self._check_live(method, current)  # a halt or expiry may have arrived while throttled
             self._on_event(GuardEvent("allowed", method, current))
 
             body, truncated, response = await self._send(method, current)
@@ -193,6 +213,8 @@ class HttpGuard:
 
     async def _send(self, method: str, url: str) -> tuple[bytes, bool, httpx.Response]:
         request = self._client.build_request(method, url)
+        request.headers.pop("cookie", None)
+        self._client.cookies.clear()
         response = await self._client.send(request, stream=True)
         try:
             chunks: list[bytes] = []
@@ -209,3 +231,4 @@ class HttpGuard:
             return b"".join(chunks), truncated, response
         finally:
             await response.aclose()
+            self._client.cookies.clear()

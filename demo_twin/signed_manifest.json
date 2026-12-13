@@ -8,6 +8,7 @@
     "cidrs": [
       "203.0.113.0/24"
     ],
+    "verification_cidrs": [],
     "asns": [
       "AS64500"
     ],
@@ -27,5 +28,5 @@
   },
   "algorithm": "ed25519",
   "public_key": "J9MG8ePJOll3w8a1+0XxWpT01Hebj28k05wJvGGeAxA=",
-  "signature": "OQRVcNF8u+gTdm6j82wJ6GO/KeSOyOXdKMYjt5elC9dt9ACsvFsZZv/RKcxgDf8xXFm8wAWdgdiAVRCLBg+VDQ=="
+  "signature": "aqVkvKYww0sX4exZi0SXid2z03pK3NY+8SYxeMG9eZqPAcS1aHON+IPnvc3kgT1/T7aumArFDgriJ/d79IspBQ=="
 }

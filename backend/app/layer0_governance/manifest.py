@@ -111,14 +111,23 @@ class Scope:
 
     manifest: ScopeManifest
 
-    def _in_cidrs(self, ip: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
-        return any(ip in ipaddress.ip_network(c) for c in self.manifest.cidrs)
+    def _in(self, ip: ipaddress.IPv4Address | ipaddress.IPv6Address, cidrs: list[str]) -> bool:
+        return any(ip in ipaddress.ip_network(c) for c in cidrs)
+
+    def check_valid(self, now: datetime | None = None) -> None:
+        """Raise ManifestError if the manifest is not valid at ``now``. Call before every outbound action."""
+        moment = now or utcnow()
+        if not self.manifest.is_valid_at(moment):
+            raise ManifestError(
+                f"manifest {self.manifest.manifest_id} is not valid at {moment.isoformat()} "
+                f"(valid {self.manifest.issued_at.isoformat()} to {self.manifest.expires_at.isoformat()})"
+            )
 
     def allows_passive(self, host: str) -> bool:
         """Public-source lookups (CT logs, passive DNS, RDAP) about ``host``."""
         ip = _as_ip(host)
         if ip is not None:
-            return self._in_cidrs(ip)
+            return self._in(ip, self.manifest.cidrs)
         try:
             name = normalise_hostname(host)
         except ValueError:
@@ -129,14 +138,14 @@ class Scope:
         """Active non-intrusive contact (TLS handshake, GET/HEAD) with ``host``.
 
         Hostnames must be listed exactly in ``verification_hosts`` or sit at or under a
-        ``verification_domains`` entry. IP literals must fall inside an authorised CIDR.
-        Wildcards are never accepted.
+        ``verification_domains`` entry. IP literals must fall inside ``verification_cidrs``;
+        passive ``cidrs`` alone never authorise contact. Wildcards are never accepted.
         """
         if not host or "*" in host:
             return False
         ip = _as_ip(host)
         if ip is not None:
-            return self._in_cidrs(ip)
+            return self._in(ip, self.manifest.verification_cidrs)
         try:
             name = normalise_hostname(host)
         except ValueError:

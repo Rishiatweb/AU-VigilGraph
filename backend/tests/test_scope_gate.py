@@ -12,6 +12,7 @@ from app.layer0_governance.http_guard import (
     MethodNotAllowedError,
     OutOfScopeError,
     OutOfScopeRedirectError,
+    ManifestExpiredError,
     TooManyRedirectsError,
 )
 from app.layer0_governance.manifest import (
@@ -39,6 +40,7 @@ def manifest(**kw) -> ScopeManifest:
         organisation="FinBank Demo",
         root_domains=["finbank-demo.internal"],
         cidrs=["203.0.113.0/24"],
+        verification_cidrs=["203.0.113.0/25"],
         verification_hosts=["portal.partner-demo.internal"],
         verification_domains=["finbank-demo.internal"],
         max_requests_per_host_per_minute=2,
@@ -105,7 +107,8 @@ def test_outside_validity_window_rejected(now):
         ("evilfinbank-demo.internal", False),  # suffix lookalike
         ("finbank-demo.internal.attacker.example", False),
         ("*.finbank-demo.internal", False),
-        ("203.0.113.44", True),
+        ("203.0.113.44", True),  # inside verification_cidrs
+        ("203.0.113.200", False),  # passive cidrs only: no active contact
         ("198.51.100.1", False),
         ("", False),
     ],
@@ -117,6 +120,18 @@ def test_verification_scope(host, expected):
 def test_passive_scope_covers_root_domains_only():
     assert SCOPE.allows_passive("cdn.finbank-demo.internal")
     assert not SCOPE.allows_passive("portal.partner-demo.internal")
+    assert SCOPE.allows_passive("203.0.113.200")
+
+
+def test_passive_cidrs_alone_never_allow_ip_verification():
+    passive_only = Scope(manifest(verification_cidrs=[]))
+    assert passive_only.allows_passive("203.0.113.44")
+    assert not passive_only.allows_verification("203.0.113.44")
+
+
+def test_verification_cidrs_must_lie_inside_passive_cidrs():
+    with pytest.raises(ValueError):
+        manifest(verification_cidrs=["198.51.100.0/24"])
 
 
 # --- request guard ----------------------------------------------------------
@@ -134,13 +149,14 @@ class Recorder:
         return self.routes.get(str(request.url), httpx.Response(404))
 
 
-def guard(recorder, *, room=None, limiter=None, events=None):
+def guard(recorder, *, room=None, limiter=None, events=None, now=lambda: NOW, scope=SCOPE):
     return HttpGuard(
-        SCOPE,
+        scope,
         room or ControlRoom(),
         transport=httpx.MockTransport(recorder),
         rate_limiter=limiter,
         on_event=(events.append if events is not None else None),
+        now=now,
     )
 
 
@@ -268,3 +284,52 @@ def test_committed_demo_manifest_verifies():
     m = verify_manifest(signed, trusted, now=NOW)
     assert m.allowed_methods == ["GET", "HEAD"]
     assert Scope(m).allows_verification("uat-api.finbank-demo.internal")
+
+
+@pytest.mark.anyio
+async def test_manifest_expiring_during_throttle_wait_stops_request():
+    clock = {"t": 0.0}
+    times = {"now": NOW + timedelta(days=7) - timedelta(seconds=30)}  # 30 s before expiry
+
+    async def fake_sleep(seconds):
+        clock["t"] += seconds
+        times["now"] += timedelta(seconds=seconds)
+
+    limiter = HostRateLimiter(1, clock=lambda: clock["t"], sleep=fake_sleep)
+    rec, events = Recorder({}), []
+    async with guard(rec, limiter=limiter, events=events, now=lambda: times["now"]) as g:
+        await g.fetch("https://www.finbank-demo.internal/")
+        with pytest.raises(ManifestExpiredError):
+            await g.fetch("https://www.finbank-demo.internal/")  # waits 60 s, manifest expires meanwhile
+    assert len(rec.seen) == 1
+    assert events[-1].action == "refused"
+
+
+@pytest.mark.anyio
+async def test_expired_manifest_checked_on_redirect_hop():
+    times = {"now": NOW}
+
+    def handler(request):
+        times["now"] = NOW + timedelta(days=8)  # expires while the first response is in flight
+        return httpx.Response(302, headers={"location": "/next"})
+
+    async with guard(handler, limiter=HostRateLimiter(100), now=lambda: times["now"]) as g:
+        with pytest.raises(ManifestExpiredError):
+            await g.fetch("https://www.finbank-demo.internal/")
+
+
+@pytest.mark.anyio
+async def test_set_cookie_is_never_replayed():
+    seen_cookies = []
+
+    def handler(request):
+        seen_cookies.append(request.headers.get("cookie"))
+        if request.url.path == "/":
+            return httpx.Response(302, headers={"location": "/app", "set-cookie": "session=abc; Path=/"})
+        return httpx.Response(200, headers={"set-cookie": "other=1; Path=/"})
+
+    async with guard(handler, limiter=HostRateLimiter(100)) as g:
+        await g.fetch("https://www.finbank-demo.internal/")
+        await g.fetch("https://www.finbank-demo.internal/app")
+        assert not g._client.cookies
+    assert seen_cookies == [None, None, None]
