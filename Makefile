@@ -1,0 +1,40 @@
+# AU-VigilGraph developer commands. Run from the repository root.
+# Windows: install make (`winget install ezwinports.make`) or run the commands shown after each target.
+
+COMPOSE   ?= docker compose
+SNAPSHOT  ?= demo_twin/snapshot_t1_baseline.json
+WORKER    := $(COMPOSE) exec -T backend python -m app.layer1_osint.worker
+
+.PHONY: help env up down logs ps seed reseed reset test test-integration
+
+help:            ## List targets
+	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | sed 's/:.*##/\t/'
+
+env:             ## Create .env from .env.example if missing
+	@test -f .env || cp .env.example .env
+
+up: env          ## Build and start Neo4j, PostgreSQL and the backend; wait until healthy
+	$(COMPOSE) up -d --build --wait
+
+down:            ## Stop the stack (data volumes are kept)
+	$(COMPOSE) down
+
+logs:            ## Follow backend logs
+	$(COMPOSE) logs -f backend
+
+ps:              ## Show service status
+	$(COMPOSE) ps
+
+seed:            ## Load a twin snapshot: make seed [SNAPSHOT=demo_twin/<file>.json]
+	$(WORKER) seed /app/$(SNAPSHOT)
+
+reset:           ## Wipe graph and evidence data (keeps containers and schema)
+	$(WORKER) reset
+
+reseed: reset seed  ## Wipe, then load SNAPSHOT
+
+test:            ## Unit tests (no databases needed)
+	cd backend && python -m pytest -q
+
+test-integration: ## Integration tests against the running stack
+	cd backend && VIGIL_INTEGRATION=1 python -m pytest -q -m integration

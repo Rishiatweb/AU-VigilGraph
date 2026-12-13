@@ -1,0 +1,107 @@
+"""Scan worker: loads observation batches into the evidence store and the graph.
+
+Day 1 supports twin snapshots; live collectors plug in here in #8 and #12.
+
+    python -m app.layer1_osint.worker seed ../demo_twin/snapshot_t1_baseline.json
+    python -m app.layer1_osint.worker reset
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+
+from app.config import Settings, get_settings
+from app.layer0_governance.control_room import ControlRoom, control_room
+from app.layer2_graph.evidence_store import EvidenceStore
+from app.layer2_graph.neo4j_client import GraphClient
+from app.schemas import ObservationBatch, ScanMode, ScanRecord, ScanStatus, utcnow
+
+
+@dataclass
+class LoadResult:
+    scan_id: str
+    observations: int
+    new_evidence: int
+    new_observations: int
+    graph: dict[str, int]
+
+
+def read_snapshot(path: Path) -> ObservationBatch:
+    text = path.read_text(encoding="utf-8")
+    if not text.strip():
+        raise ValueError(f"{path} is empty; the twin snapshot has not been written yet")
+    return ObservationBatch.model_validate_json(text)
+
+
+def load_batch(
+    batch: ObservationBatch,
+    graph: GraphClient,
+    store: EvidenceStore,
+    *,
+    manifest_id: str | None = None,
+    room: ControlRoom = control_room,
+) -> LoadResult:
+    """Store evidence and observations, then merge them into the graph. Idempotent per batch."""
+    room.check()
+    scan = ScanRecord(
+        scan_id=batch.scan_id, manifest_id=manifest_id, mode=ScanMode.TWIN, status=ScanStatus.RUNNING,
+        started_at=utcnow(),
+    )
+    store.upsert_scan(scan, batch=batch)
+    try:
+        new_evidence, new_obs = store.put_observations(batch.observations)
+        room.check()
+        graph.ingest(batch)
+    except Exception as exc:
+        failed = scan.model_copy(update={"status": ScanStatus.FAILED, "finished_at": utcnow(), "error": str(exc)})
+        store.upsert_scan(failed, batch=batch)
+        raise
+    done = scan.model_copy(
+        update={"status": ScanStatus.COMPLETED, "finished_at": utcnow(), "observation_count": len(batch.observations)}
+    )
+    store.upsert_scan(done, batch=batch)
+    store.audit("worker", "scan.loaded", batch.scan_id,
+                {"snapshot_id": batch.snapshot_id, "observations": len(batch.observations)})
+    return LoadResult(batch.scan_id, len(batch.observations), new_evidence, new_obs, graph.counts())
+
+
+def clients(settings: Settings) -> tuple[GraphClient, EvidenceStore]:
+    graph = GraphClient(settings.neo4j_uri, settings.neo4j_user, settings.neo4j_password)
+    graph.apply_constraints(settings.constraints_file)
+    return graph, EvidenceStore(settings.database_url)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="AU-VigilGraph scan worker")
+    sub = parser.add_subparsers(dest="command", required=True)
+    seed = sub.add_parser("seed", help="load a twin snapshot (ObservationBatch JSON)")
+    seed.add_argument("snapshot", type=Path)
+    seed.add_argument("--manifest-id", default=None)
+    sub.add_parser("reset", help="wipe the graph and the evidence store")
+    args = parser.parse_args(argv)
+
+    graph, store = clients(get_settings())
+    try:
+        if args.command == "reset":
+            graph.wipe()
+            store.wipe()
+            print("graph and evidence store wiped")
+            return 0
+        try:
+            batch = read_snapshot(args.snapshot)
+        except ValueError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 1
+        result = load_batch(batch, graph, store, manifest_id=args.manifest_id)
+        print(json.dumps(result.__dict__, indent=2))
+        return 0
+    finally:
+        graph.close()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
