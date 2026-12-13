@@ -16,11 +16,11 @@ class Settings(BaseSettings):
 
     app_env: str = Field(default="dev", description="dev | demo | prod")
 
-    neo4j_uri: str = "bolt://localhost:7687"
+    neo4j_uri: str = "bolt://127.0.0.1:7687"
     neo4j_user: str = "neo4j"
     neo4j_password: str = "vigilgraph-dev"
 
-    database_url: str = "postgresql://vigil:vigil-dev@localhost:5432/vigilgraph"
+    database_url: str = "postgresql://vigil:vigil-dev@127.0.0.1:5433/vigilgraph"
 
     manifest_trusted_keys: str = Field(
         default="", description="Comma-separated base64 Ed25519 public keys allowed to sign scope manifests."

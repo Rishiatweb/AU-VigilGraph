@@ -16,9 +16,10 @@ from pathlib import Path
 
 from app.config import Settings, get_settings
 from app.layer0_governance.control_room import ControlRoom, control_room
+from app.layer0_governance.manifest import ManifestError, manifest_sha256, verify_manifest
 from app.layer2_graph.evidence_store import EvidenceStore
 from app.layer2_graph.neo4j_client import GraphClient
-from app.schemas import ObservationBatch, ScanMode, ScanRecord, ScanStatus, utcnow
+from app.schemas import ObservationBatch, ScanMode, ScanRecord, ScanStatus, SignedManifest, utcnow
 
 
 @dataclass
@@ -37,15 +38,30 @@ def read_snapshot(path: Path) -> ObservationBatch:
     return ObservationBatch.model_validate_json(text)
 
 
+def register_manifest(path: Path, store: EvidenceStore, trusted_keys: list[str]) -> str:
+    """Verify a signed manifest file against the trusted keys, store it, and return its ID.
+
+    Raises ManifestError when the manifest is untrusted, tampered with or expired.
+    """
+    signed = SignedManifest.model_validate_json(path.read_text(encoding="utf-8"))
+    manifest = verify_manifest(signed, trusted_keys)
+    store.save_manifest(signed, manifest_sha256(signed))
+    store.audit("worker", "manifest.accepted", manifest.manifest_id, {"source": path.name})
+    return manifest.manifest_id
+
+
 def load_batch(
     batch: ObservationBatch,
     graph: GraphClient,
     store: EvidenceStore,
     *,
-    manifest_id: str | None = None,
+    manifest_id: str,
     room: ControlRoom = control_room,
 ) -> LoadResult:
-    """Store evidence and observations, then merge them into the graph. Idempotent per batch."""
+    """Store evidence and observations, then merge them into the graph. Idempotent per batch.
+
+    ``manifest_id`` must name a manifest already verified and stored (see ``register_manifest``).
+    """
     room.check()
     scan = ScanRecord(
         scan_id=batch.scan_id, manifest_id=manifest_id, mode=ScanMode.TWIN, status=ScanStatus.RUNNING,
@@ -80,11 +96,13 @@ def main(argv: list[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="command", required=True)
     seed = sub.add_parser("seed", help="load a twin snapshot (ObservationBatch JSON)")
     seed.add_argument("snapshot", type=Path)
-    seed.add_argument("--manifest-id", default=None)
+    seed.add_argument("--manifest", type=Path, default=None,
+                      help="signed manifest to verify and use (default: <twin dir>/signed_manifest.json)")
     sub.add_parser("reset", help="wipe the graph and the evidence store")
     args = parser.parse_args(argv)
 
-    graph, store = clients(get_settings())
+    settings = get_settings()
+    graph, store = clients(settings)
     try:
         if args.command == "reset":
             graph.wipe()
@@ -93,10 +111,13 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         try:
             batch = read_snapshot(args.snapshot)
-        except ValueError as exc:
+            manifest_id = register_manifest(
+                args.manifest or settings.twin_dir / "signed_manifest.json", store, settings.trusted_keys
+            )
+        except (ValueError, ManifestError) as exc:
             print(f"error: {exc}", file=sys.stderr)
             return 1
-        result = load_batch(batch, graph, store, manifest_id=args.manifest_id)
+        result = load_batch(batch, graph, store, manifest_id=manifest_id)
         print(json.dumps(result.__dict__, indent=2))
         return 0
     finally:

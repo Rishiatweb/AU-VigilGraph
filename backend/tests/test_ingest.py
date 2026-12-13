@@ -92,10 +92,14 @@ def stack():
     from app.config import get_settings
     from app.layer1_osint.worker import clients
 
-    graph, store = clients(get_settings())
+    from app.layer1_osint.worker import register_manifest
+
+    settings = get_settings()
+    graph, store = clients(settings)
     graph.wipe()
     store.wipe()
-    yield graph, store
+    manifest_id = register_manifest(settings.twin_dir / "signed_manifest.json", store, settings.trusted_keys)
+    yield graph, store, manifest_id
     graph.close()
 
 
@@ -104,11 +108,11 @@ def stack():
 def test_seed_twice_preserves_identities_and_hashes(stack):
     from app.layer1_osint.worker import load_batch, read_snapshot
 
-    graph, store = stack
+    graph, store, manifest_id = stack
     batch = read_snapshot(SMOKE)
-    first = load_batch(batch, graph, store)
+    first = load_batch(batch, graph, store, manifest_id=manifest_id)
     node1 = graph.node(NodeLabel.SUBDOMAIN, "uat-api.finbank-demo.internal")
-    second = load_batch(batch, graph, store)
+    second = load_batch(batch, graph, store, manifest_id=manifest_id)
     node2 = graph.node(NodeLabel.SUBDOMAIN, "uat-api.finbank-demo.internal")
 
     assert first.graph == second.graph == {"nodes": 6, "edges": 5}
@@ -134,8 +138,8 @@ def test_evidence_is_append_only(stack):
     from app.config import get_settings
     from app.layer1_osint.worker import load_batch, read_snapshot
 
-    graph, store = stack
-    load_batch(read_snapshot(SMOKE), graph, store)
+    graph, store, manifest_id = stack
+    load_batch(read_snapshot(SMOKE), graph, store, manifest_id=manifest_id)
     with psycopg.connect(get_settings().database_url) as conn:
         with pytest.raises(psycopg.errors.RaiseException):
             conn.execute("UPDATE evidence SET evidence_type = 'tampered'")

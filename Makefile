@@ -26,7 +26,7 @@ ps:              ## Show service status
 	$(COMPOSE) ps
 
 seed:            ## Load a twin snapshot: make seed [SNAPSHOT=demo_twin/<file>.json]
-	$(WORKER) seed /app/$(SNAPSHOT)
+	$(WORKER) seed $(SNAPSHOT)
 
 reset:           ## Wipe graph and evidence data (keeps containers and schema)
 	$(WORKER) reset

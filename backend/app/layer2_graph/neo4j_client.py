@@ -210,7 +210,8 @@ def _ingest_all(tx: ManagedTransaction, observations: list[Observation]) -> None
 
 class GraphClient:
     def __init__(self, uri: str, user: str, password: str) -> None:
-        self._driver: Driver = GraphDatabase.driver(uri, auth=(user, password))
+        # Server notifications (e.g. "relationship type does not exist" on an empty graph) are noise here.
+        self._driver: Driver = GraphDatabase.driver(uri, auth=(user, password), notifications_min_severity="OFF")
 
     def close(self) -> None:
         self._driver.close()

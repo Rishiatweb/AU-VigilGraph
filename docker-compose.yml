@@ -4,7 +4,7 @@ name: au-vigilgraph
 
 services:
   neo4j:
-    image: neo4j:5-community
+    image: neo4j:5-community-ubi9
     environment:
       NEO4J_AUTH: neo4j/${NEO4J_PASSWORD:-vigilgraph-dev}
       NEO4J_server_memory_heap_max__size: 1G
@@ -27,7 +27,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-vigil-dev}
       POSTGRES_DB: ${POSTGRES_DB:-vigilgraph}
     ports:
-      - "127.0.0.1:5432:5432"
+      - "127.0.0.1:${POSTGRES_HOST_PORT:-5433}:5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data
       - ./infra/postgres/init.sql:/docker-entrypoint-initdb.d/001_init.sql:ro
