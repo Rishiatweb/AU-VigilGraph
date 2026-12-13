@@ -1,0 +1,189 @@
+"""PostgreSQL store for manifests, scans, raw evidence, observations and audit events.
+
+Evidence is content-addressed and written once; observations are written once
+per ``observation_id``. Replaying the same batch therefore adds no rows, but an
+``observation_id`` reused with different content is rejected and the whole
+batch rolls back, before anything reaches the graph.
+"""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Iterable
+from typing import Any
+
+import psycopg
+from psycopg.types.json import Jsonb
+
+from app.schemas import (
+    EvidenceRecord,
+    Observation,
+    ObservationBatch,
+    ScanRecord,
+    SignedManifest,
+    content_hash,
+)
+
+
+class ObservationConflictError(ValueError):
+    """An observation_id was reused for an observation with different content."""
+
+
+def observation_hash(obs: Observation) -> str:
+    return content_hash(obs.model_dump(mode="json"))
+
+
+#: Idempotent upgrades for databases created by an older init.sql.
+_MIGRATIONS = (
+    "ALTER TABLE observations ADD COLUMN IF NOT EXISTS observation_hash CHAR(64)",
+)
+
+
+class EvidenceStore:
+    def __init__(self, dsn: str) -> None:
+        self._dsn = dsn
+
+    def ensure_schema(self) -> None:
+        with self._connect() as conn:
+            for statement in _MIGRATIONS:
+                conn.execute(statement)
+
+    def _connect(self) -> psycopg.Connection:
+        return psycopg.connect(self._dsn, autocommit=False)
+
+    def ping(self) -> bool:
+        with self._connect() as conn:
+            conn.execute("SELECT 1")
+        return True
+
+    # -- manifests and scans -------------------------------------------------
+
+    def save_manifest(self, signed: SignedManifest, sha256: str) -> None:
+        m = signed.manifest
+        with self._connect() as conn:
+            conn.execute(
+                """INSERT INTO manifests (manifest_id, sha256, organisation, signed, expires_at)
+                   VALUES (%s, %s, %s, %s, %s)
+                   ON CONFLICT (manifest_id) DO UPDATE
+                   SET sha256 = EXCLUDED.sha256, organisation = EXCLUDED.organisation,
+                       signed = EXCLUDED.signed, expires_at = EXCLUDED.expires_at, verified_at = now()""",
+                (m.manifest_id, sha256, m.organisation, Jsonb(signed.model_dump(mode="json")), m.expires_at),
+            )
+
+    def get_manifest(self, manifest_id: str) -> SignedManifest | None:
+        with self._connect() as conn:
+            row = conn.execute("SELECT signed FROM manifests WHERE manifest_id = %s", (manifest_id,)).fetchone()
+        return SignedManifest.model_validate(row[0]) if row else None
+
+    def upsert_scan(self, scan: ScanRecord, *, batch: ObservationBatch | None = None) -> None:
+        with self._connect() as conn:
+            conn.execute(
+                """INSERT INTO scans (scan_id, manifest_id, mode, status, snapshot_id, organisation, taken_at,
+                                      started_at, finished_at, observation_count, error)
+                   VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                   ON CONFLICT (scan_id) DO UPDATE
+                   SET status = EXCLUDED.status, finished_at = EXCLUDED.finished_at,
+                       observation_count = EXCLUDED.observation_count, error = EXCLUDED.error""",
+                (
+                    scan.scan_id, scan.manifest_id, str(scan.mode), str(scan.status),
+                    batch.snapshot_id if batch else None, batch.organisation if batch else None,
+                    batch.taken_at if batch else None, scan.started_at, scan.finished_at,
+                    scan.observation_count, scan.error,
+                ),
+            )
+
+    # -- evidence and observations -------------------------------------------
+
+    def put_observations(self, observations: Iterable[Observation]) -> tuple[int, int]:
+        """Store evidence and observations. Returns (new evidence rows, new observation rows).
+
+        Identical replays are no-ops. A reused ``observation_id`` with different content raises
+        ``ObservationConflictError`` and nothing from the batch is committed.
+        """
+        new_evidence = new_obs = 0
+        with self._connect() as conn:
+            for obs in observations:
+                ev = obs.raw_evidence
+                # Plain-text artefacts are wrapped so they fit a JSONB column; get_evidence unwraps them.
+                payload = ev.payload if not isinstance(ev.payload, str) else {"__text__": ev.payload}
+                cur = conn.execute(
+                    """INSERT INTO evidence (evidence_id, evidence_type, payload, source_url)
+                       VALUES (%s, %s, %s, %s) ON CONFLICT (evidence_id) DO NOTHING""",
+                    (obs.evidence_id, str(ev.type), Jsonb(payload), ev.source_url),
+                )
+                new_evidence += cur.rowcount
+                edge = obs.edge.model_dump(mode="json") if obs.edge else None
+                digest = observation_hash(obs)
+                cur = conn.execute(
+                    """INSERT INTO observations (observation_id, scan_id, source, kind, label, key, edge,
+                                                 properties, evidence_id, confidence, evidence_status,
+                                                 observed_at, derived_from, observation_hash)
+                       VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                       ON CONFLICT (observation_id) DO NOTHING""",
+                    (
+                        obs.observation_id, obs.scan_id, str(obs.source), obs.kind,
+                        str(obs.label) if obs.label else None, obs.key,
+                        Jsonb(edge) if edge else None, Jsonb(obs.properties), obs.evidence_id,
+                        obs.confidence, str(obs.evidence_status), obs.observed_at, obs.derived_from, digest,
+                    ),
+                )
+                if cur.rowcount == 0:
+                    stored = conn.execute(
+                        "SELECT observation_hash FROM observations WHERE observation_id = %s", (obs.observation_id,)
+                    ).fetchone()
+                    if stored is not None and stored[0] is None:
+                        raise ObservationConflictError(
+                            f"observation_id {obs.observation_id} was stored before content hashing existed "
+                            "and cannot be compared; run `make reset` to rebuild the dev data"
+                        )
+                    if stored is None or stored[0] != digest:
+                        raise ObservationConflictError(
+                            f"observation_id {obs.observation_id} already stored with different content"
+                        )
+                new_obs += cur.rowcount
+        return new_evidence, new_obs
+
+    def get_evidence(self, evidence_id: str) -> list[EvidenceRecord]:
+        """Every observation that cited this evidence, with the raw artefact."""
+        with self._connect() as conn:
+            rows = conn.execute(
+                """SELECT e.evidence_id, e.evidence_type, e.payload, e.source_url, o.source, o.observed_at,
+                          o.confidence, o.evidence_status, o.scan_id, o.derived_from
+                   FROM evidence e JOIN observations o USING (evidence_id)
+                   WHERE e.evidence_id = %s ORDER BY o.observed_at""",
+                (evidence_id,),
+            ).fetchall()
+        out = []
+        for eid, etype, payload, url, source, at, conf, status, scan_id, derived in rows:
+            if isinstance(payload, dict) and set(payload) == {"__text__"}:
+                payload = payload["__text__"]
+            out.append(
+                EvidenceRecord(
+                    evidence_id=eid, source=source, collected_at=at, confidence=conf, evidence_status=status,
+                    scan_id=scan_id, derived_from=list(derived),
+                    raw_evidence={"type": etype, "payload": payload, "source_url": url},
+                )
+            )
+        return out
+
+    def counts(self) -> dict[str, int]:
+        with self._connect() as conn:
+            return {
+                t: conn.execute(f"SELECT count(*) FROM {t}").fetchone()[0]  # fixed table names
+                for t in ("scans", "evidence", "observations", "findings", "audit_log")
+            }
+
+    # -- audit ----------------------------------------------------------------
+
+    def audit(self, actor: str, action: str, target: str | None = None, detail: dict[str, Any] | None = None) -> None:
+        with self._connect() as conn:
+            conn.execute(
+                "INSERT INTO audit_log (actor, action, target, detail) VALUES (%s, %s, %s, %s)",
+                (actor, action, target, Jsonb(json.loads(json.dumps(detail or {}, default=str)))),
+            )
+
+    def wipe(self) -> None:
+        """Remove all rows (TRUNCATE bypasses the append-only row triggers). Dev and tests only."""
+        with self._connect() as conn:
+            conn.execute("TRUNCATE audit_log, findings, observations, evidence, scans, manifests RESTART IDENTITY")
+

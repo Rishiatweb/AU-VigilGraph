@@ -1,0 +1,314 @@
+{
+  "snapshot_id": "smoke-0001",
+  "scan_id": "scan-smoke-0001",
+  "organisation": "FinBank Demo",
+  "taken_at": "2026-12-13T09:00:00Z",
+  "description": "Small hand-written batch for stack smoke tests; replaced by snapshot_t1_baseline.json (#3).",
+  "observations": [
+    {
+      "observation_id": "00000000-0000-4000-8000-000000000001",
+      "scan_id": "scan-smoke-0001",
+      "source": "twin",
+      "kind": "node",
+      "label": "Organisation",
+      "key": "finbank demo",
+      "edge": null,
+      "properties": {
+        "name": "FinBank Demo",
+        "is_root_org": true
+      },
+      "raw_evidence": {
+        "type": "twin_fixture",
+        "payload": "organisation: FinBank Demo",
+        "content_hash": "21a30aeb26c2195cdba22866f082fe393e5e10e3b743bc6502c3d63f879dbd11",
+        "source_url": null
+      },
+      "confidence": 1.0,
+      "evidence_status": "Observed",
+      "observed_at": "2026-12-13T09:00:00Z",
+      "derived_from": []
+    },
+    {
+      "observation_id": "00000000-0000-4000-8000-000000000002",
+      "scan_id": "scan-smoke-0001",
+      "source": "rdap",
+      "kind": "node",
+      "label": "RootDomain",
+      "key": "finbank-demo.internal",
+      "edge": null,
+      "properties": {
+        "registrar": "Example Registrar",
+        "registrant_org": "FinBank Demo Limited"
+      },
+      "raw_evidence": {
+        "type": "rdap_record",
+        "payload": {
+          "ldhName": "finbank-demo.internal",
+          "entities": [
+            {
+              "roles": [
+                "registrant"
+              ],
+              "org": "FinBank Demo Limited"
+            }
+          ]
+        },
+        "content_hash": "ed1af01a10c309c6b0eeca8cfae5bb8cb8d9adee36578b0fef935a61fee3475f",
+        "source_url": "https://rdap.example-registry.test/domain/finbank-demo.internal"
+      },
+      "confidence": 0.9,
+      "evidence_status": "Observed",
+      "observed_at": "2026-12-13T09:00:00Z",
+      "derived_from": []
+    },
+    {
+      "observation_id": "00000000-0000-4000-8000-000000000003",
+      "scan_id": "scan-smoke-0001",
+      "source": "crt_sh",
+      "kind": "node",
+      "label": "Subdomain",
+      "key": "uat-api.finbank-demo.internal",
+      "edge": null,
+      "properties": {
+        "resolves": true
+      },
+      "raw_evidence": {
+        "type": "ct_log_entry",
+        "payload": {
+          "id": 9001,
+          "name_value": "uat-api.finbank-demo.internal"
+        },
+        "content_hash": "4c0f4f2959584ffcafb85cbca36cef401f386d8b0916a9d9e252bccf92ad8a9c",
+        "source_url": "https://crt.sh/?id=9001"
+      },
+      "confidence": 0.95,
+      "evidence_status": "Observed",
+      "observed_at": "2026-12-13T09:00:00Z",
+      "derived_from": []
+    },
+    {
+      "observation_id": "00000000-0000-4000-8000-000000000004",
+      "scan_id": "scan-smoke-0001",
+      "source": "dns",
+      "kind": "node",
+      "label": "IPAddress",
+      "key": "203.0.113.10",
+      "edge": null,
+      "properties": {
+        "version": 4,
+        "asn": "AS64500"
+      },
+      "raw_evidence": {
+        "type": "dns_record",
+        "payload": "uat-api.finbank-demo.internal. 300 IN A 203.0.113.10",
+        "content_hash": "e6688b2b569204bcfd648886ffdd065098a94383123cfaa141934870c4e427cf",
+        "source_url": null
+      },
+      "confidence": 0.95,
+      "evidence_status": "Observed",
+      "observed_at": "2026-12-13T09:00:00Z",
+      "derived_from": []
+    },
+    {
+      "observation_id": "00000000-0000-4000-8000-000000000005",
+      "scan_id": "scan-smoke-0001",
+      "source": "crt_sh",
+      "kind": "node",
+      "label": "TLSCertificate",
+      "key": "abababababababababababababababababababababababababababababababab",
+      "edge": null,
+      "properties": {
+        "sans": [
+          "uat-api.finbank-demo.internal"
+        ],
+        "issuer": "Example DV CA",
+        "issuer_tier": "DV",
+        "not_after": "2027-01-05T00:00:00Z",
+        "key_type": "RSA",
+        "key_size": 2048
+      },
+      "raw_evidence": {
+        "type": "ct_log_entry",
+        "payload": {
+          "id": 9001,
+          "sha256": "abababababababababababababababababababababababababababababababab"
+        },
+        "content_hash": "662e87cba13356f3d0ece391d64806f5819ff4488b9a7a65e747a31512dbeef2",
+        "source_url": null
+      },
+      "confidence": 0.9,
+      "evidence_status": "Observed",
+      "observed_at": "2026-12-13T09:00:00Z",
+      "derived_from": []
+    },
+    {
+      "observation_id": "00000000-0000-4000-8000-000000000006",
+      "scan_id": "scan-smoke-0001",
+      "source": "rule",
+      "kind": "node",
+      "label": "Subdomain",
+      "key": "uat-api.finbank-demo.internal",
+      "edge": null,
+      "properties": {
+        "environment": "UAT",
+        "environment_confidence": 0.9,
+        "resolves": false
+      },
+      "raw_evidence": {
+        "type": "model_output",
+        "payload": {
+          "rule": "hostname token 'uat'"
+        },
+        "content_hash": "d731b6b68a673dbc3bc16d2045779b9f0327374ae8109a2e18fbf5afd61e6357",
+        "source_url": null
+      },
+      "confidence": 0.9,
+      "evidence_status": "Inferred",
+      "observed_at": "2026-12-13T09:00:00Z",
+      "derived_from": [
+        "4c0f4f2959584ffcafb85cbca36cef401f386d8b0916a9d9e252bccf92ad8a9c"
+      ]
+    },
+    {
+      "observation_id": "00000000-0000-4000-8000-000000000007",
+      "scan_id": "scan-smoke-0001",
+      "source": "twin",
+      "kind": "edge",
+      "label": null,
+      "key": null,
+      "edge": {
+        "type": "OWNS",
+        "from_label": "Organisation",
+        "from_key": "finbank demo",
+        "to_label": "RootDomain",
+        "to_key": "finbank-demo.internal"
+      },
+      "properties": {},
+      "raw_evidence": {
+        "type": "twin_fixture",
+        "payload": "OWNS finbank-demo.internal",
+        "content_hash": "6d87bab59a6cd771f273266eee1caed21f01e2c8165116547f09daeb06ec5b24",
+        "source_url": null
+      },
+      "confidence": 1.0,
+      "evidence_status": "Observed",
+      "observed_at": "2026-12-13T09:00:00Z",
+      "derived_from": []
+    },
+    {
+      "observation_id": "00000000-0000-4000-8000-000000000008",
+      "scan_id": "scan-smoke-0001",
+      "source": "crt_sh",
+      "kind": "edge",
+      "label": null,
+      "key": null,
+      "edge": {
+        "type": "OWNS",
+        "from_label": "RootDomain",
+        "from_key": "finbank-demo.internal",
+        "to_label": "Subdomain",
+        "to_key": "uat-api.finbank-demo.internal"
+      },
+      "properties": {},
+      "raw_evidence": {
+        "type": "ct_log_entry",
+        "payload": {
+          "id": 9001,
+          "name_value": "uat-api.finbank-demo.internal"
+        },
+        "content_hash": "4c0f4f2959584ffcafb85cbca36cef401f386d8b0916a9d9e252bccf92ad8a9c",
+        "source_url": "https://crt.sh/?id=9001"
+      },
+      "confidence": 0.95,
+      "evidence_status": "Observed",
+      "observed_at": "2026-12-13T09:00:00Z",
+      "derived_from": []
+    },
+    {
+      "observation_id": "00000000-0000-4000-8000-000000000009",
+      "scan_id": "scan-smoke-0001",
+      "source": "dns",
+      "kind": "edge",
+      "label": null,
+      "key": null,
+      "edge": {
+        "type": "RESOLVES_TO",
+        "from_label": "Subdomain",
+        "from_key": "uat-api.finbank-demo.internal",
+        "to_label": "IPAddress",
+        "to_key": "203.0.113.10"
+      },
+      "properties": {
+        "record_type": "A",
+        "ttl": 300
+      },
+      "raw_evidence": {
+        "type": "dns_record",
+        "payload": "uat-api.finbank-demo.internal. 300 IN A 203.0.113.10",
+        "content_hash": "e6688b2b569204bcfd648886ffdd065098a94383123cfaa141934870c4e427cf",
+        "source_url": null
+      },
+      "confidence": 0.95,
+      "evidence_status": "Observed",
+      "observed_at": "2026-12-13T09:00:00Z",
+      "derived_from": []
+    },
+    {
+      "observation_id": "00000000-0000-4000-8000-000000000010",
+      "scan_id": "scan-smoke-0001",
+      "source": "bgp_asn",
+      "kind": "edge",
+      "label": null,
+      "key": null,
+      "edge": {
+        "type": "ANNOUNCED_BY",
+        "from_label": "IPAddress",
+        "from_key": "203.0.113.10",
+        "to_label": "ASN",
+        "to_key": "AS64500"
+      },
+      "properties": {},
+      "raw_evidence": {
+        "type": "bgp_record",
+        "payload": "203.0.113.0/24 origin AS64500",
+        "content_hash": "f40f58fed37f1fbf40005d866659eb43a07dcf410e5b0289b6f01cc1737bf1bb",
+        "source_url": null
+      },
+      "confidence": 0.9,
+      "evidence_status": "Observed",
+      "observed_at": "2026-12-13T09:00:00Z",
+      "derived_from": []
+    },
+    {
+      "observation_id": "00000000-0000-4000-8000-000000000011",
+      "scan_id": "scan-smoke-0001",
+      "source": "crt_sh",
+      "kind": "edge",
+      "label": null,
+      "key": null,
+      "edge": {
+        "type": "PROTECTED_BY",
+        "from_label": "Subdomain",
+        "from_key": "uat-api.finbank-demo.internal",
+        "to_label": "TLSCertificate",
+        "to_key": "abababababababababababababababababababababababababababababababab"
+      },
+      "properties": {
+        "protection_type": "tls"
+      },
+      "raw_evidence": {
+        "type": "ct_log_entry",
+        "payload": {
+          "id": 9001,
+          "sha256": "abababababababababababababababababababababababababababababababab"
+        },
+        "content_hash": "662e87cba13356f3d0ece391d64806f5819ff4488b9a7a65e747a31512dbeef2",
+        "source_url": null
+      },
+      "confidence": 0.9,
+      "evidence_status": "Observed",
+      "observed_at": "2026-12-13T09:00:00Z",
+      "derived_from": []
+    }
+  ]
+}

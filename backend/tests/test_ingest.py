@@ -1,0 +1,205 @@
+"""#4: ingester merge rules (unit) and stack round trip (integration)."""
+
+import json
+import os
+from pathlib import Path
+
+import pytest
+
+from app.layer2_graph.neo4j_client import plan_merge, to_neo4j_value
+from app.schemas import NodeLabel, Observation, ObservationBatch, content_hash
+
+from .conftest import TEST_DATABASE_URL
+
+SMOKE = Path(__file__).resolve().parents[2] / "demo_twin" / "smoke_batch.json"
+
+
+def obs(status="Observed", source="dns", confidence=0.9, props=None, payload="a"):
+    extra = {"derived_from": ["e1"]} if source in ("rule", "ml", "llm") else {}
+    return Observation.model_validate(dict(
+        scan_id="s", source=source, kind="node", label="Subdomain", key="x.finbank-demo.internal",
+        properties=props if props is not None else {"resolves": True}, confidence=confidence,
+        evidence_status=status, observed_at="2026-12-13T00:00:00Z",
+        raw_evidence={"type": "dns_record" if source == "dns" else "model_output", "payload": payload}, **extra,
+    ))
+
+
+def test_new_node_takes_all_properties():
+    o = obs()
+    plan = plan_merge(None, o, o.properties)
+    assert plan.set_props == {"resolves": True}
+    assert plan.prop_ranks == {"resolves": 1}
+    assert (plan.evidence_status, plan.confidence, plan.evidence_ids) == ("Observed", 0.9, [o.evidence_id])
+    assert plan.content_hash == content_hash({"resolves": True})
+
+
+def existing_after(o):
+    plan = plan_merge(None, o, o.properties)
+    return {**plan.set_props, "prop_ranks": json.dumps(plan.prop_ranks), "prop_seen": json.dumps(plan.prop_seen),
+            "evidence_status": plan.evidence_status, "confidence": plan.confidence,
+            "evidence_ids": plan.evidence_ids, "last_seen": plan.last_seen, "last_scan_id": plan.last_scan_id}
+
+
+def test_inferred_cannot_overwrite_observed_but_can_add():
+    observed = existing_after(obs())
+    inferred = obs("Inferred", "rule", props={"resolves": False, "environment": "UAT"}, payload="b")
+    plan = plan_merge(observed, inferred, inferred.properties)
+    assert plan.set_props == {"environment": "UAT"}
+    assert plan.evidence_status == "Observed"  # strongest observation still wins
+    assert len(plan.evidence_ids) == 2
+
+
+def test_verified_overwrites_observed():
+    observed = existing_after(obs())
+    verified = obs("Verified", "analyst", props={"resolves": False}, payload="c")
+    plan = plan_merge(observed, verified, verified.properties)
+    assert plan.set_props == {"resolves": False}
+    assert plan.evidence_status == "Verified"
+
+
+def test_replay_is_stable():
+    o = obs()
+    first = existing_after(o)
+    plan = plan_merge(first, o, o.properties)
+    assert plan.evidence_ids == first["evidence_ids"]
+    assert plan.content_hash == content_hash({"resolves": True})
+
+
+def obs_at(day, scan, props=None, payload="a"):
+    from datetime import datetime
+    return obs(props=props, payload=payload).model_copy(
+        update={"observed_at": datetime.fromisoformat(f"2026-12-{day}T00:00:00+00:00"), "scan_id": scan})
+
+
+def apply(state, o):
+    plan = plan_merge(state, o, o.properties)
+    return {**(state or {}), **plan.set_props, "prop_ranks": json.dumps(plan.prop_ranks),
+            "prop_seen": json.dumps(plan.prop_seen), "evidence_status": plan.evidence_status,
+            "confidence": plan.confidence, "evidence_ids": plan.evidence_ids, "last_seen": plan.last_seen,
+            "last_scan_id": plan.last_scan_id}
+
+
+def test_older_equal_rank_observation_does_not_overwrite_newer_value():
+    t1 = obs_at(13, "scan-t1", {"resolves": True})
+    t2 = obs_at(14, "scan-t2", {"resolves": False}, payload="t2")
+    state = apply(apply(None, t1), t2)
+    replayed = apply(state, t1)  # T1 replayed after T2
+    assert replayed["resolves"] is False
+    assert (replayed["last_scan_id"], replayed["last_seen"].day) == ("scan-t2", 14)
+
+
+def test_last_scan_id_advances_with_last_seen():
+    state = apply(apply(None, obs_at(13, "scan-t1")), obs_at(14, "scan-t2", payload="b"))
+    assert (state["last_scan_id"], state["last_seen"].day) == ("scan-t2", 14)
+
+
+def test_reserved_property_names_rejected():
+    o = obs()
+    with pytest.raises(ValueError):
+        plan_merge(None, o, {"last_seen": "x"})
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [(1, 1), ("a", "a"), (["a", "b"], ["a", "b"]), ({"k": 1}, '{"k":1}'), ([1, "a"], '[1,"a"]'),
+     ([{"k": 1}], '[{"k":1}]')],
+)
+def test_neo4j_value_encoding(value, expected):
+    assert to_neo4j_value(value) == expected
+
+
+def test_smoke_snapshot_is_valid():
+    batch = ObservationBatch.model_validate_json(SMOKE.read_text(encoding="utf-8"))
+    assert batch.scan_id == "scan-smoke-0001"
+
+
+# --- integration: needs `make up` -------------------------------------------
+
+integration = pytest.mark.skipif(os.environ.get("VIGIL_INTEGRATION") != "1", reason="set VIGIL_INTEGRATION=1")
+
+
+@pytest.mark.integration
+@integration
+def test_seed_twice_preserves_identities_and_hashes(test_stack):
+    from app.layer1_osint.worker import load_batch, read_snapshot
+
+    graph, store, manifest_id = test_stack
+    batch = read_snapshot(SMOKE)
+    first = load_batch(batch, graph, store, manifest_id=manifest_id)
+    node1 = graph.node(NodeLabel.SUBDOMAIN, "uat-api.finbank-demo.internal")
+    second = load_batch(batch, graph, store, manifest_id=manifest_id)
+    node2 = graph.node(NodeLabel.SUBDOMAIN, "uat-api.finbank-demo.internal")
+
+    assert first.graph == second.graph == {"nodes": 6, "edges": 5}
+    assert (first.new_evidence, first.new_observations) == (8, 11)
+    assert (second.new_evidence, second.new_observations) == (0, 0)
+    assert node1["content_hash"] == node2["content_hash"]
+    assert node1["evidence_ids"] == node2["evidence_ids"]
+    assert node1["first_seen"] == node2["first_seen"]
+    # The rule's "resolves: False" did not overwrite the observed DNS fact; its environment was added.
+    assert node2["resolves"] is True and node2["environment"] == "UAT"
+    assert node2["evidence_status"] == "Observed"
+    counts = store.counts()
+    assert (counts["evidence"], counts["observations"], counts["scans"]) == (8, 11, 1)
+    record = store.get_evidence(node2["evidence_ids"][0])
+    assert record and record[0].raw_evidence.content_hash == node2["evidence_ids"][0]
+
+
+@pytest.mark.integration
+@integration
+def test_evidence_is_append_only(test_stack):
+    import psycopg
+
+    from app.layer1_osint.worker import load_batch, read_snapshot
+
+    graph, store, manifest_id = test_stack
+    load_batch(read_snapshot(SMOKE), graph, store, manifest_id=manifest_id)
+    with psycopg.connect(TEST_DATABASE_URL) as conn:
+        with pytest.raises(psycopg.errors.RaiseException):
+            conn.execute("UPDATE evidence SET evidence_type = 'tampered'")
+
+
+@pytest.mark.integration
+@integration
+def test_reused_observation_id_with_other_content_is_rejected_before_graph(test_stack):
+    from app.layer1_osint.worker import load_batch, read_snapshot
+    from app.layer2_graph.evidence_store import ObservationConflictError
+
+    graph, store, manifest_id = test_stack
+    batch = read_snapshot(SMOKE)
+    load_batch(batch, graph, store, manifest_id=manifest_id)
+    before = graph.counts(), store.counts()
+    tampered = batch.observations[2].model_copy(update={"properties": {"resolves": False}})
+    bad = batch.model_copy(update={"observations": [tampered]})
+    with pytest.raises(ObservationConflictError):
+        load_batch(bad, graph, store, manifest_id=manifest_id)
+    assert graph.node(NodeLabel.SUBDOMAIN, "uat-api.finbank-demo.internal")["resolves"] is True
+    assert (graph.counts(), store.counts()["observations"]) == (before[0], before[1]["observations"])
+
+
+@pytest.mark.integration
+@integration
+def test_replaying_t1_after_t2_keeps_t2_state(test_stack):
+    from datetime import timedelta
+
+    from app.layer1_osint.worker import load_batch, read_snapshot
+
+    graph, store, manifest_id = test_stack
+    t1 = read_snapshot(SMOKE)
+    later = t1.taken_at + timedelta(days=1)
+
+    def to_t2(o):
+        update = {"scan_id": "scan-smoke-t2", "observed_at": later, "observation_id": o.observation_id + "-t2"}
+        if o.kind == "node" and o.label is NodeLabel.SUBDOMAIN and o.source == "crt_sh":
+            update["properties"] = {"resolves": False}  # T2: the host stopped resolving
+        return o.model_copy(update=update)
+
+    t2 = t1.model_copy(update={"scan_id": "scan-smoke-t2", "snapshot_id": "smoke-t2", "taken_at": later,
+                               "observations": [to_t2(o) for o in t1.observations]})
+    load_batch(t1, graph, store, manifest_id=manifest_id)
+    load_batch(t2, graph, store, manifest_id=manifest_id)
+    load_batch(t1, graph, store, manifest_id=manifest_id)  # replay the older scan
+    node = graph.node(NodeLabel.SUBDOMAIN, "uat-api.finbank-demo.internal")
+    assert node["resolves"] is False
+    assert node["last_scan_id"] == "scan-smoke-t2"
+    assert node["last_seen"].to_native() == later
