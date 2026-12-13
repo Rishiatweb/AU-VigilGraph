@@ -48,6 +48,8 @@ services:
       MANIFEST_TRUSTED_KEYS: ${MANIFEST_TRUSTED_KEYS:-}
       TWIN_DIR: /app/demo_twin
       CONSTRAINTS_FILE: /app/infra/neo4j/constraints.cypher
+      # Set to a folder under /app/demo_twin/recordings to make API passive scans replay offline.
+      PASSIVE_REPLAY_DIR: ${PASSIVE_REPLAY_DIR:-}
     ports:
       - "127.0.0.1:8000:8000"
     volumes:

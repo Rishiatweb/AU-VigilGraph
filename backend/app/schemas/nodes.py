@@ -411,6 +411,7 @@ class VulnerabilityProps(NodeProperties):
 
 class TLSCertificateProps(NodeProperties):
     subject_cn: str | None = None
+    subject_org: str | None = Field(default=None, description="Subject O; meaningful only for OV/EV certificates.")
     sans: list[str] = Field(default_factory=list)
     issuer: str | None = None
     issuer_tier: CertIssuerTier = CertIssuerTier.UNKNOWN

@@ -27,6 +27,9 @@ class Settings(BaseSettings):
     )
     twin_dir: Path = Field(default=_REPO_ROOT / "demo_twin", description="Folder holding twin snapshot files.")
     constraints_file: Path = _REPO_ROOT / "infra" / "neo4j" / "constraints.cypher"
+    passive_replay_dir: Path | None = Field(
+        default=None, description="If set, API passive scans replay this recording instead of using the network."
+    )
 
     @property
     def trusted_keys(self) -> list[str]:
