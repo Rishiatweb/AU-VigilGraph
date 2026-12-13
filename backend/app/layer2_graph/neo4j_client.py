@@ -4,10 +4,12 @@ Merging rules (one transaction per batch):
 
 * Nodes are MERGEd on (label, canonical key); edges on (type, from node, to node).
 * ``first_seen``/``valid_from`` are set once; ``last_seen`` only moves forward.
-* Each property remembers the evidence-status rank of the observation that set it
-  (Verified 2 > Observed 1 > Inferred 0). A lower-ranked observation never
-  overwrites a value set by a higher-ranked one, so an LLM or rule conclusion
-  cannot replace a collected fact.
+* Each property remembers the evidence-status rank and the observation time of
+  the observation that set it (Verified 2 > Observed 1 > Inferred 0). A
+  lower-ranked observation never overwrites a higher-ranked value, so an LLM or
+  rule conclusion cannot replace a collected fact; at equal rank, an older
+  observation (e.g. replaying T1 after T2) never overwrites a newer value.
+* ``last_seen`` and ``last_scan_id`` move together, and only forward.
 * The element's ``evidence_status``/``confidence`` are those of its strongest
   observation; ``evidence_ids`` lists every evidence record that touched it.
 * ``content_hash`` is the SHA-256 of the element's domain properties.
@@ -22,7 +24,7 @@ from __future__ import annotations
 import json
 from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import timezone
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -36,7 +38,7 @@ _RANK_STATUS = {v: k for k, v in STATUS_RANK.items()}
 #: Bookkeeping properties managed by the ingester (never treated as domain properties).
 META_KEYS = frozenset(
     {"key", "first_seen", "last_seen", "valid_from", "valid_to", "content_hash", "evidence_status",
-     "confidence", "evidence_ids", "prop_ranks", "first_scan_id", "last_scan_id"}
+     "confidence", "evidence_ids", "prop_ranks", "prop_seen", "first_scan_id", "last_scan_id"}
 )
 
 
@@ -59,6 +61,9 @@ def to_neo4j_value(value: Any) -> Any:
 class MergePlan:
     set_props: dict[str, Any]
     prop_ranks: dict[str, int]
+    prop_seen: dict[str, str]
+    last_seen: datetime
+    last_scan_id: str
     evidence_status: str
     confidence: float
     evidence_ids: list[str]
@@ -69,15 +74,27 @@ def plan_merge(existing: dict[str, Any] | None, obs: Observation, properties: di
     """Decide what one observation changes on an existing element (``None`` if new)."""
     existing = existing or {}
     ranks: dict[str, int] = json.loads(existing.get("prop_ranks") or "{}")
+    seen: dict[str, str] = json.loads(existing.get("prop_seen") or "{}")
     rank = STATUS_RANK[obs.evidence_status]
+    at = obs.observed_at.astimezone(timezone.utc)
+    at_iso = at.isoformat()
 
     set_props: dict[str, Any] = {}
     for name, value in properties.items():
         if name in META_KEYS:
             raise ValueError(f"property name {name!r} is reserved")
-        if ranks.get(name, -1) <= rank:
+        old_rank = ranks.get(name, -1)
+        newer = name not in seen or at >= datetime.fromisoformat(seen[name])
+        if rank > old_rank or (rank == old_rank and newer):
             set_props[name] = to_neo4j_value(value)
             ranks[name] = rank
+            seen[name] = at_iso
+
+    previous = _as_datetime(existing.get("last_seen"))
+    if previous is None or at >= previous:
+        last_seen, last_scan_id = at, obs.scan_id
+    else:
+        last_seen, last_scan_id = previous, str(existing.get("last_scan_id") or obs.scan_id)
 
     old_rank = STATUS_RANK.get(EvidenceStatus(existing["evidence_status"]), -1) if existing.get("evidence_status") else -1
     if rank > old_rank:
@@ -96,11 +113,22 @@ def plan_merge(existing: dict[str, Any] | None, obs: Observation, properties: di
     return MergePlan(
         set_props=set_props,
         prop_ranks=ranks,
+        prop_seen=seen,
+        last_seen=last_seen,
+        last_scan_id=last_scan_id,
         evidence_status=str(status),
         confidence=confidence,
         evidence_ids=evidence_ids,
         content_hash=content_hash(domain),
     )
+
+
+def _as_datetime(value: Any) -> datetime | None:
+    """Neo4j DateTime or Python datetime -> aware UTC datetime."""
+    if value is None:
+        return None
+    native = value.to_native() if hasattr(value, "to_native") else value
+    return native.astimezone(timezone.utc)
 
 
 # ---------------------------------------------------------------------------
@@ -122,6 +150,9 @@ def _apply_plan_params(obs: Observation, plan: MergePlan) -> dict[str, Any]:
         "scan": obs.scan_id,
         "props": plan.set_props,
         "ranks": json.dumps(plan.prop_ranks, sort_keys=True),
+        "seen": json.dumps(plan.prop_seen, sort_keys=True),
+        "last_seen": plan.last_seen,
+        "last_scan": plan.last_scan_id,
         "status": plan.evidence_status,
         "confidence": plan.confidence,
         "evidence_ids": plan.evidence_ids,
@@ -130,10 +161,11 @@ def _apply_plan_params(obs: Observation, plan: MergePlan) -> dict[str, Any]:
 
 
 _TOUCH = """
-SET {v}.last_seen = CASE WHEN {v}.last_seen IS NULL OR $t > {v}.last_seen THEN $t ELSE {v}.last_seen END,
-    {v}.last_scan_id = $scan,
+SET {v}.last_seen = $last_seen,
+    {v}.last_scan_id = $last_scan,
     {v} += $props,
     {v}.prop_ranks = $ranks,
+    {v}.prop_seen = $seen,
     {v}.evidence_status = $status,
     {v}.confidence = $confidence,
     {v}.evidence_ids = $evidence_ids,
@@ -183,7 +215,7 @@ def _ingest_edge(tx: ManagedTransaction, obs: Observation) -> None:
     endpoint = (
         "ON CREATE SET {v}.first_seen = $t, {v}.valid_from = $t, {v}.last_seen = $t, {v}.first_scan_id = $scan, "
         "{v}.evidence_status = $status, {v}.confidence = $confidence, {v}.evidence_ids = $evidence_ids, "
-        "{v}.prop_ranks = '{{}}', {v}.content_hash = $empty_hash"
+        "{v}.prop_ranks = '{{}}', {v}.prop_seen = '{{}}', {v}.last_scan_id = $scan, {v}.content_hash = $empty_hash"
     )
     tx.run(
         f"MERGE (a:{a} {{key: $a}}) {endpoint.format(v='a')} "

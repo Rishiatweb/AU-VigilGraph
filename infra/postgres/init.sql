@@ -49,6 +49,8 @@ CREATE TABLE IF NOT EXISTS observations (
     evidence_status TEXT        NOT NULL CHECK (evidence_status IN ('Observed', 'Inferred', 'Verified')),
     observed_at     TIMESTAMPTZ NOT NULL,
     derived_from    TEXT[]      NOT NULL DEFAULT '{}',
+    -- SHA-256 of the full observation; a reused observation_id with other content is rejected.
+    observation_hash CHAR(64),
     recorded_at     TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS observations_node_idx ON observations (label, key);

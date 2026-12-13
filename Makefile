@@ -36,5 +36,6 @@ reseed: reset seed  ## Wipe, then load SNAPSHOT
 test:            ## Unit tests (no databases needed)
 	cd backend && python -m pytest -q
 
-test-integration: ## Integration tests against the running stack
+test-integration: ## Integration tests against throwaway test databases (never the app's data)
+	$(COMPOSE) --profile test up -d --wait neo4j-test postgres-test
 	cd backend && VIGIL_INTEGRATION=1 python -m pytest -q -m integration

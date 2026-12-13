@@ -61,6 +61,41 @@ services:
       postgres:
         condition: service_healthy
 
+  # Throwaway databases for integration tests (`make test-integration`). Never the app's data:
+  # no volumes, separate ports, started only with `--profile test`.
+  neo4j-test:
+    profiles: ["test"]
+    image: neo4j:5-community-ubi9
+    environment:
+      NEO4J_AUTH: neo4j/vigilgraph-test
+      NEO4J_server_memory_heap_max__size: 512M
+      NEO4J_server_memory_pagecache_size: 128M
+    ports:
+      - "127.0.0.1:7688:7687"
+    healthcheck:
+      test: ["CMD-SHELL", "cypher-shell -u neo4j -p vigilgraph-test 'RETURN 1' || exit 1"]
+      interval: 5s
+      timeout: 10s
+      retries: 30
+      start_period: 20s
+
+  postgres-test:
+    profiles: ["test"]
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: vigil_test
+      POSTGRES_PASSWORD: vigil-test
+      POSTGRES_DB: vigilgraph_test
+    ports:
+      - "127.0.0.1:5434:5432"
+    volumes:
+      - ./infra/postgres/init.sql:/docker-entrypoint-initdb.d/001_init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U vigil_test -d vigilgraph_test"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
 volumes:
   neo4j-data:
   postgres-data:
