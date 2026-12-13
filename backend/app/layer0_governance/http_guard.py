@@ -1,0 +1,211 @@
+"""Manifest-gated, read-only HTTP client (Layer 0).
+
+Every outbound HTTP request from a collector goes through ``HttpGuard.fetch``.
+It enforces, before every request and every redirect hop:
+
+* the Control Room halt flag;
+* method is GET or HEAD (and in the manifest's ``allowed_methods``);
+* scheme is http or https, with no credentials in the URL;
+* the host is authorised for verification by the signed manifest;
+* a per-host rate limit (``max_requests_per_host_per_minute``).
+
+Redirects are never followed automatically. Each ``Location`` is resolved and
+re-checked; an out-of-scope hop stops the chain before any connection is made.
+Response bodies are capped. No cookies, credentials or request bodies are sent.
+"""
+
+from __future__ import annotations
+
+import time
+from collections import defaultdict, deque
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass, field
+from typing import Any
+from urllib.parse import urljoin, urlsplit
+
+import anyio
+import httpx
+
+from .control_room import ControlRoom
+from .manifest import Scope
+
+USER_AGENT = "AU-VigilGraph-verifier/0.1 (authorised non-intrusive verification)"
+MAX_REDIRECTS = 5
+MAX_BODY_BYTES = 2 * 1024 * 1024
+TIMEOUT_SECONDS = 10.0
+_REDIRECT_CODES = {301, 302, 303, 307, 308}
+
+
+class GuardError(Exception):
+    """Base class: the request was refused before any connection was made."""
+
+
+class MethodNotAllowedError(GuardError):
+    pass
+
+
+class OutOfScopeError(GuardError):
+    pass
+
+
+class OutOfScopeRedirectError(OutOfScopeError):
+    pass
+
+
+class TooManyRedirectsError(GuardError):
+    pass
+
+
+@dataclass(frozen=True)
+class GuardEvent:
+    """Audit record for every allowed or refused request."""
+
+    action: str  # "allowed" | "refused" | "throttled"
+    method: str
+    url: str
+    reason: str | None = None
+
+
+@dataclass
+class GuardedResponse:
+    url: str  # final URL after redirects
+    status_code: int
+    headers: dict[str, str]
+    body: bytes
+    truncated: bool
+    redirect_chain: list[str] = field(default_factory=list)
+
+
+class HostRateLimiter:
+    """Sliding one-minute window per host. ``acquire`` waits until a slot is free."""
+
+    def __init__(
+        self,
+        per_minute: int,
+        *,
+        clock: Callable[[], float] = time.monotonic,
+        sleep: Callable[[float], Awaitable[Any]] = anyio.sleep,
+    ) -> None:
+        self.per_minute = per_minute
+        self._clock = clock
+        self._sleep = sleep
+        self._hits: dict[str, deque[float]] = defaultdict(deque)
+
+    def wait_time(self, host: str) -> float:
+        now = self._clock()
+        hits = self._hits[host]
+        while hits and now - hits[0] >= 60.0:
+            hits.popleft()
+        return 0.0 if len(hits) < self.per_minute else 60.0 - (now - hits[0])
+
+    async def acquire(self, host: str) -> float:
+        waited = 0.0
+        while (delay := self.wait_time(host)) > 0:
+            await self._sleep(delay)
+            waited += delay
+        self._hits[host].append(self._clock())
+        return waited
+
+
+class HttpGuard:
+    def __init__(
+        self,
+        scope: Scope,
+        control_room: ControlRoom,
+        *,
+        transport: httpx.AsyncBaseTransport | None = None,
+        rate_limiter: HostRateLimiter | None = None,
+        on_event: Callable[[GuardEvent], None] | None = None,
+    ) -> None:
+        self.scope = scope
+        self.control_room = control_room
+        self.rate_limiter = rate_limiter or HostRateLimiter(scope.manifest.max_requests_per_host_per_minute)
+        self._on_event = on_event or (lambda _e: None)
+        self._client = httpx.AsyncClient(
+            transport=transport,
+            follow_redirects=False,
+            timeout=TIMEOUT_SECONDS,
+            headers={"User-Agent": USER_AGENT, "Accept": "*/*"},
+            trust_env=False,  # never pick up proxy credentials or netrc from the environment
+        )
+
+    async def aclose(self) -> None:
+        await self._client.aclose()
+
+    async def __aenter__(self) -> HttpGuard:
+        return self
+
+    async def __aexit__(self, *exc: object) -> None:
+        await self.aclose()
+
+    # -- checks ------------------------------------------------------------
+
+    def _refuse(self, exc: GuardError, method: str, url: str) -> GuardError:
+        self._on_event(GuardEvent("refused", method, url, str(exc)))
+        return exc
+
+    def _check(self, method: str, url: str, *, redirect: bool) -> str:
+        """Validate one hop. Returns the host. Raises GuardError (or HaltedError)."""
+        self.control_room.check()
+        if method not in ("GET", "HEAD") or not self.scope.allows_method(method):
+            raise self._refuse(MethodNotAllowedError(f"method {method} is not allowed"), method, url)
+        parts = urlsplit(url)
+        if parts.scheme not in ("http", "https"):
+            raise self._refuse(OutOfScopeError(f"scheme {parts.scheme!r} is not allowed"), method, url)
+        if parts.username or parts.password:
+            raise self._refuse(OutOfScopeError("credentials in URL are not allowed"), method, url)
+        host = parts.hostname or ""
+        if not self.scope.allows_verification(host):
+            error_type = OutOfScopeRedirectError if redirect else OutOfScopeError
+            what = "redirect target" if redirect else "host"
+            raise self._refuse(error_type(f"{what} {host!r} is not in the signed manifest"), method, url)
+        return host
+
+    # -- request -----------------------------------------------------------
+
+    async def fetch(self, url: str, method: str = "GET") -> GuardedResponse:
+        method = method.upper()
+        chain: list[str] = []
+        current = url
+        for hop in range(MAX_REDIRECTS + 1):
+            host = self._check(method, current, redirect=hop > 0)
+            waited = await self.rate_limiter.acquire(host)
+            if waited:
+                self._on_event(GuardEvent("throttled", method, current, f"waited {waited:.1f}s"))
+            self.control_room.check()  # a halt may have arrived while throttled
+            self._on_event(GuardEvent("allowed", method, current))
+
+            body, truncated, response = await self._send(method, current)
+            location = response.headers.get("location")
+            if response.status_code in _REDIRECT_CODES and location:
+                chain.append(current)
+                current = urljoin(current, location)
+                continue
+            return GuardedResponse(
+                url=current,
+                status_code=response.status_code,
+                headers=dict(response.headers),
+                body=body,
+                truncated=truncated,
+                redirect_chain=chain,
+            )
+        raise self._refuse(TooManyRedirectsError(f"more than {MAX_REDIRECTS} redirects"), method, current)
+
+    async def _send(self, method: str, url: str) -> tuple[bytes, bool, httpx.Response]:
+        request = self._client.build_request(method, url)
+        response = await self._client.send(request, stream=True)
+        try:
+            chunks: list[bytes] = []
+            size = 0
+            truncated = False
+            if method != "HEAD":
+                async for chunk in response.aiter_bytes():
+                    size += len(chunk)
+                    if size > MAX_BODY_BYTES:
+                        chunks.append(chunk[: MAX_BODY_BYTES - (size - len(chunk))])
+                        truncated = True
+                        break
+                    chunks.append(chunk)
+            return b"".join(chunks), truncated, response
+        finally:
+            await response.aclose()

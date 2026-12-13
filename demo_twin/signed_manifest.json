@@ -1,0 +1,31 @@
+{
+  "manifest": {
+    "manifest_id": "manifest-finbank-demo-2026-12",
+    "organisation": "FinBank Demo (Synthetic Banking Twin)",
+    "root_domains": [
+      "finbank-demo.internal"
+    ],
+    "cidrs": [
+      "203.0.113.0/24"
+    ],
+    "asns": [
+      "AS64500"
+    ],
+    "verification_hosts": [],
+    "verification_domains": [
+      "finbank-demo.internal"
+    ],
+    "allowed_methods": [
+      "GET",
+      "HEAD"
+    ],
+    "max_requests_per_host_per_minute": 30,
+    "authorised_by": "AU-VigilGraph team (synthetic fixture data; no real hosts)",
+    "authorisation_reference": "demo-twin",
+    "issued_at": "2026-12-10T00:00:00Z",
+    "expires_at": "2027-01-31T00:00:00Z"
+  },
+  "algorithm": "ed25519",
+  "public_key": "J9MG8ePJOll3w8a1+0XxWpT01Hebj28k05wJvGGeAxA=",
+  "signature": "OQRVcNF8u+gTdm6j82wJ6GO/KeSOyOXdKMYjt5elC9dt9ACsvFsZZv/RKcxgDf8xXFm8wAWdgdiAVRCLBg+VDQ=="
+}
