@@ -23,7 +23,9 @@ What it emits (all ``Observed``):
 
 Sources run in three modes, so every scan can be replayed offline:
 ``live`` (network), ``record`` (network, raw answers saved to a folder) and
-``replay`` (folder only, no network).
+``replay`` (folder only, no network). A recording stores its collection time in
+``recording.json``; replays reuse it, so replaying a scan reproduces the same
+observations, timestamps included.
 """
 
 from __future__ import annotations
@@ -540,13 +542,15 @@ class PassiveCtDnsCollector:
         f: ObservationFactory, out: list[Observation],
     ) -> None:
         target_a = self._query(target, "A")
-        target_aaaa = self._query(target, "AAAA") if not target_a.records else DnsAnswer("nodata")
+        target_aaaa = self._query(target, "AAAA") if not target_a.records else None
         dangling = target_a.status == "nxdomain"
-        resolves = bool(target_a.records or target_aaaa.records)
-        evidence = {"type": "dns_record", "payload": "\n".join([
-            self._dns_evidence(name, "CNAME", cname)["payload"],
-            self._dns_evidence(target, "A", target_a)["payload"],
-        ])}
+        resolves = bool(target_a.records or (target_aaaa and target_aaaa.records))
+        # The evidence holds every answer the resolves/dangling conclusion rests on, AAAA included.
+        lines = [self._dns_evidence(name, "CNAME", cname)["payload"],
+                 self._dns_evidence(target, "A", target_a)["payload"]]
+        if target_aaaa is not None:
+            lines.append(self._dns_evidence(target, "AAAA", target_aaaa)["payload"])
+        evidence = {"type": "dns_record", "payload": "\n".join(lines)}
         if label is NodeLabel.SUBDOMAIN:
             out.append(f.node(Source.DNS, label, name, {"resolves": resolves}, evidence, CONF_DNS))
         props: dict[str, Any] = {"target": target, "dangling": dangling}
@@ -569,8 +573,35 @@ def _dedupe(observations: list[Observation]) -> list[Observation]:
     return list(seen.values())
 
 
+RECORDING_META = "recording.json"
+
+
+def write_recording_meta(folder: Path, collected_at: datetime) -> None:
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / RECORDING_META).write_text(
+        json.dumps({"collected_at": collected_at.isoformat()}, indent=2) + "\n", encoding="utf-8"
+    )
+
+
+def read_recording_time(folder: Path) -> datetime:
+    path = folder / RECORDING_META
+    if not path.is_file():
+        raise ReplayMissError(f"not recorded: {RECORDING_META} (collection time) in {folder}")
+    return datetime.fromisoformat(json.loads(path.read_text(encoding="utf-8"))["collected_at"])
+
+
 def build_collector(
     scope: Scope, mode: SourceMode = SourceMode.LIVE, folder: Path | None = None, **kwargs: Any
 ) -> PassiveCtDnsCollector:
+    """Live scans use the clock; recordings save their start time; replays reuse the saved time."""
+    if mode is SourceMode.REPLAY:
+        assert folder is not None
+        recorded = read_recording_time(folder)
+        kwargs.setdefault("now", lambda: recorded)
+    elif mode is SourceMode.RECORD:
+        assert folder is not None
+        started = utcnow()
+        write_recording_meta(folder, started)
+        kwargs.setdefault("now", lambda: started)
     return PassiveCtDnsCollector(scope, CrtShSource(mode, folder), DnsSource(mode, folder), **kwargs)
 

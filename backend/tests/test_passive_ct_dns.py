@@ -15,6 +15,7 @@ from app.layer1_osint.passive_ct_dns import (
     DnsSource,
     PassiveCtDnsCollector,
     ReplayMissError,
+    build_collector,
     SourceMode,
     dmarc_policy,
     parse_certificate,
@@ -152,6 +153,47 @@ def test_replay_is_deterministic():
     assert len({o.observation_id for o in a.observations}) == len(a.observations)
 
 
+def test_build_collector_replays_with_recorded_time():
+    c = build_collector(SCOPE, SourceMode.REPLAY, RECORDING, room=ControlRoom())
+    batch = c.collect("scan-a")
+    assert batch.taken_at == NOW
+    assert {o.observed_at for o in batch.observations} == {NOW}
+    again = build_collector(SCOPE, SourceMode.REPLAY, RECORDING, room=ControlRoom()).collect("scan-a")
+    assert batch.observations == again.observations
+
+
+def test_replay_without_recording_time_fails(tmp_path):
+    with pytest.raises(ReplayMissError, match="recording.json"):
+        build_collector(SCOPE, SourceMode.REPLAY, tmp_path)
+
+
+def test_ipv6_only_cname_target_keeps_aaaa_answer_in_evidence(tmp_path):
+    import json
+
+    def dns_file(name, rtype, data):
+        path = tmp_path / "dns" / f"{name}_{rtype}.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(data), encoding="utf-8")
+
+    (tmp_path / "crtsh").mkdir()
+    (tmp_path / "crtsh" / f"search_{ROOT}.json").write_text(json.dumps([{
+        "id": 1, "name_value": f"v6.{ROOT}", "not_before": "2026-12-01T00:00:00", "not_after": "2027-03-01T00:00:00",
+    }]), encoding="utf-8")
+    (tmp_path / "crtsh" / "cert_1.pem").write_text((RECORDING / "crtsh" / "cert_9100002.pem").read_text(), "utf-8")
+    nodata = {"status": "nodata"}
+    for rtype in ("NS", "MX", "TXT", "CNAME", "A", "AAAA"):
+        dns_file(ROOT, rtype, nodata)
+    dns_file(f"_dmarc.{ROOT}", "TXT", nodata)
+    dns_file(f"v6.{ROOT}", "CNAME", {"status": "ok", "ttl": 60, "records": ["edge.cdn-v6.example."]})
+    dns_file("edge.cdn-v6.example", "A", nodata)
+    dns_file("edge.cdn-v6.example", "AAAA", {"status": "ok", "ttl": 60, "records": ["2001:db8::64"]})
+
+    batch = collector(folder=tmp_path).collect("scan-v6")
+    node = next(o for o in batch.observations if o.kind == "node" and o.key == f"v6.{ROOT}" and o.source == "dns")
+    assert node.properties["resolves"] is True
+    assert "IN AAAA 2001:db8::64" in node.raw_evidence.payload
+
+
 def test_replay_of_missing_recording_fails_loudly(tmp_path):
     with pytest.raises(ReplayMissError):
         collector(folder=tmp_path).collect("scan-y")
@@ -209,28 +251,21 @@ integration = pytest.mark.skipif(os.environ.get("VIGIL_INTEGRATION") != "1", rea
 
 @pytest.mark.integration
 @integration
-def test_replayed_scan_survives_ingestion_and_is_idempotent():
-    from app.config import get_settings
-    from app.layer1_osint.worker import clients, register_manifest, run_passive_scan
+def test_replayed_scan_survives_ingestion_and_is_idempotent(test_stack):
+    from app.layer1_osint.worker import run_passive_scan
 
-    settings = get_settings()
-    graph, store = clients(settings)
-    try:
-        graph.wipe()
-        store.wipe()
-        register_manifest(settings.twin_dir / "signed_manifest.json", store, settings.trusted_keys)
-        signed = store.get_manifest("manifest-finbank-demo-2026-12")
-        scope = Scope(signed.manifest)
-        first, stats = run_passive_scan(scope, graph, store, scan_id="scan-replay-1",
-                                        source_mode=SourceMode.REPLAY, folder=RECORDING)
-        second, _ = run_passive_scan(scope, graph, store, scan_id="scan-replay-1",
-                                     source_mode=SourceMode.REPLAY, folder=RECORDING)
-        assert stats.certificates == 5 and not stats.skipped
-        assert second.new_observations == 0 and second.new_evidence == 0
-        assert first.graph == second.graph
-        status = graph.node(NodeLabel.SUBDOMAIN, f"status.{ROOT}")
-        assert status["resolves"] is False
-        cert_count = graph.counts()
-        assert cert_count["nodes"] > 0
-    finally:
-        graph.close()
+    graph, store, manifest_id = test_stack
+    scope = Scope(store.get_manifest(manifest_id).manifest)
+    first, stats = run_passive_scan(scope, graph, store, scan_id="scan-replay-1",
+                                    source_mode=SourceMode.REPLAY, folder=RECORDING)
+    status_first = graph.node(NodeLabel.SUBDOMAIN, f"status.{ROOT}")
+    second, _ = run_passive_scan(scope, graph, store, scan_id="scan-replay-1",
+                                 source_mode=SourceMode.REPLAY, folder=RECORDING)
+    status_second = graph.node(NodeLabel.SUBDOMAIN, f"status.{ROOT}")
+    assert stats.certificates == 5 and not stats.skipped
+    assert second.new_observations == 0 and second.new_evidence == 0
+    assert first.graph == second.graph
+    assert status_second["resolves"] is False
+    # Replay reuses the recording time, so Neo4j and PostgreSQL agree and last_seen does not move.
+    assert status_first["last_seen"] == status_second["last_seen"]
+    assert status_second["last_seen"].to_native() == NOW

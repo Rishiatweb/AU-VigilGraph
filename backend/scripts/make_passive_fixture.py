@@ -32,7 +32,13 @@ from cryptography.hazmat.primitives.asymmetric import ec, rsa
 from cryptography.x509.oid import NameOID
 
 from app.layer0_governance.manifest import Scope
-from app.layer1_osint.passive_ct_dns import CrtShSource, DnsSource, PassiveCtDnsCollector, SourceMode
+from app.layer1_osint.passive_ct_dns import (
+    CrtShSource,
+    DnsSource,
+    PassiveCtDnsCollector,
+    SourceMode,
+    write_recording_meta,
+)
 from app.schemas import ScopeManifest
 
 ROOT = "finbank-demo.internal"
@@ -156,6 +162,7 @@ def main(argv: list[str] | None = None) -> int:
         now=lambda: COLLECTED_AT,
     )
     batch = collector.collect("scan-passive-fixture")
+    write_recording_meta(args.out, COLLECTED_AT)
     (args.out / "README.md").write_text(
         "Synthetic CT + DNS recording for finbank-demo.internal, made by "
         "`backend/scripts/make_passive_fixture.py`. Replay with "
