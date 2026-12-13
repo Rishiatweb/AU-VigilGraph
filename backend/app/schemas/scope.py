@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ipaddress
+from datetime import datetime
 from enum import StrEnum
 from typing import Literal
 
@@ -14,13 +15,17 @@ from .nodes import normalise_asn, normalise_hostname
 
 class ScopeManifest(Contract):
     """Authorised scope. Passive collection may cover ``root_domains``, ``cidrs`` and ``asns``;
-    active non-intrusive verification (TLS handshake, GET/HEAD) is limited to ``verification_hosts``
-    and to hosts under ``verification_domains``."""
+    active non-intrusive verification (TLS handshake, GET/HEAD) is limited to ``verification_hosts``,
+    hosts under ``verification_domains``, and IP literals inside ``verification_cidrs``. Passive
+    ``cidrs`` never authorise active contact on their own."""
 
     manifest_id: str
     organisation: str
     root_domains: list[str] = Field(min_length=1)
-    cidrs: list[str] = Field(default_factory=list)
+    cidrs: list[str] = Field(default_factory=list, description="Passive scope only.")
+    verification_cidrs: list[str] = Field(
+        default_factory=list, description="IP ranges allowed for GET/HEAD/TLS by IP literal; must lie within cidrs."
+    )
     asns: list[str] = Field(default_factory=list)
     verification_hosts: list[str] = Field(default_factory=list, description="Exact hosts allowed for GET/HEAD/TLS.")
     verification_domains: list[str] = Field(
@@ -46,7 +51,7 @@ class ScopeManifest(Contract):
             raise ValueError(f"wildcards are not allowed in scope entries: {wildcards}")
         return sorted({normalise_hostname(str(v)) for v in values})
 
-    @field_validator("cidrs")
+    @field_validator("cidrs", "verification_cidrs")
     @classmethod
     def _cidrs(cls, values: list[str]) -> list[str]:
         # strict=True rejects host bits (e.g. 192.0.2.17/24) so a typo cannot widen scope;
@@ -62,7 +67,15 @@ class ScopeManifest(Contract):
     def _window(self) -> ScopeManifest:
         if self.expires_at <= self.issued_at:
             raise ValueError("expires_at must be after issued_at")
+        passive = [ipaddress.ip_network(c) for c in self.cidrs]
+        for c in self.verification_cidrs:
+            net = ipaddress.ip_network(c)
+            if not any(net.version == p.version and net.subnet_of(p) for p in passive):  # type: ignore[arg-type]
+                raise ValueError(f"verification CIDR {c} is not inside the passive cidrs")
         return self
+
+    def is_valid_at(self, moment: datetime) -> bool:
+        return self.issued_at <= moment < self.expires_at
 
     def signing_payload(self) -> bytes:
         """Canonical bytes that the Ed25519 signature covers."""
