@@ -32,6 +32,7 @@ from neo4j import Driver, GraphDatabase, ManagedTransaction
 
 from app.schemas import EdgeType, EvidenceStatus, NodeLabel, Observation, ObservationBatch, content_hash
 
+ATTRIBUTES = "attributes"
 STATUS_RANK = {EvidenceStatus.INFERRED: 0, EvidenceStatus.OBSERVED: 1, EvidenceStatus.VERIFIED: 2}
 _RANK_STATUS = {v: k for k, v in STATUS_RANK.items()}
 
@@ -79,16 +80,34 @@ def plan_merge(existing: dict[str, Any] | None, obs: Observation, properties: di
     at = obs.observed_at.astimezone(timezone.utc)
     at_iso = at.isoformat()
 
+    def wins(slot: str) -> bool:
+        old_rank = ranks.get(slot, -1)
+        newer = slot not in seen or at >= datetime.fromisoformat(seen[slot])
+        if rank > old_rank or (rank == old_rank and newer):
+            ranks[slot], seen[slot] = rank, at_iso
+            return True
+        return False
+
     set_props: dict[str, Any] = {}
     for name, value in properties.items():
         if name in META_KEYS:
             raise ValueError(f"property name {name!r} is reserved")
-        old_rank = ranks.get(name, -1)
-        newer = name not in seen or at >= datetime.fromisoformat(seen[name])
-        if rank > old_rank or (rank == old_rank and newer):
+        if name == ATTRIBUTES and isinstance(value, dict):
+            continue
+        if wins(name):
             set_props[name] = to_neo4j_value(value)
-            ranks[name] = rank
-            seen[name] = at_iso
+
+    # ``attributes`` is a map filled by several sources (DNS sets dmarc_policy, RDAP sets
+    # rdap_status, ...). Merge it key by key, each key ranked like a top-level property.
+    incoming = properties.get(ATTRIBUTES)
+    if isinstance(incoming, dict):
+        attrs = _decode_attributes(existing.get(ATTRIBUTES))
+        changed = False
+        for k, v in incoming.items():
+            if wins(f"{ATTRIBUTES}.{k}"):
+                attrs[k], changed = v, True
+        if changed or ATTRIBUTES not in existing:
+            set_props[ATTRIBUTES] = to_neo4j_value(attrs)
 
     previous = _as_datetime(existing.get("last_seen"))
     if previous is None or at >= previous:
@@ -121,6 +140,19 @@ def plan_merge(existing: dict[str, Any] | None, obs: Observation, properties: di
         evidence_ids=evidence_ids,
         content_hash=content_hash(domain),
     )
+
+
+def _decode_attributes(stored: Any) -> dict[str, Any]:
+    """The stored ``attributes`` value (JSON text in Neo4j, or a dict) as a dict."""
+    if isinstance(stored, dict):
+        return dict(stored)
+    if isinstance(stored, str) and stored:
+        try:
+            decoded = json.loads(stored)
+        except json.JSONDecodeError:
+            return {}
+        return decoded if isinstance(decoded, dict) else {}
+    return {}
 
 
 def _as_datetime(value: Any) -> datetime | None:

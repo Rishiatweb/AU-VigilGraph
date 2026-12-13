@@ -1,6 +1,7 @@
 """#8 (part 2): RDAP, ASN and cloud-range enrichment, replayed from the committed recording."""
 
 import datetime as dt
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -94,6 +95,16 @@ def test_cloud_and_cdn_ranges(batches):
     assert props(new, NodeLabel.IP_ADDRESS, "203.0.113.10", "cloud_prefix") == {}
 
 
+def test_cloud_evidence_is_reproducible(batches):
+    uat = next(o for o in added(batches) if o.source == "cloud_prefix" and o.key == "203.0.113.20")
+    payload = uat.raw_evidence.payload
+    aws_text = (RECORDING / "cloud" / "aws.json").read_text(encoding="utf-8")
+    assert payload["snapshot"]["sha256"] == hashlib.sha256(aws_text.encode("utf-8")).hexdigest()
+    assert payload["snapshot"]["source"] == uat.raw_evidence.source_url
+    assert payload["record"] in json.loads(aws_text)["prefixes"]  # the provider's entry, as published
+    assert payload["matched_prefix"] == payload["record"]["ip_prefix"]
+
+
 def test_longest_prefix_wins(tmp_path):
     folder = tmp_path / "cloud"
     folder.mkdir()
@@ -116,14 +127,19 @@ def test_missing_provider_list_is_skipped_not_fatal(tmp_path):
     ("provider", "data", "expected"),
     [
         ("gcp", {"prefixes": [{"ipv4Prefix": "34.0.0.0/15", "service": "Google Cloud", "scope": "asia-south1"}]},
-         [("34.0.0.0/15", "Google Cloud", "asia-south1")]),
+         [("34.0.0.0/15", "Google Cloud", "asia-south1",
+           {"ipv4Prefix": "34.0.0.0/15", "service": "Google Cloud", "scope": "asia-south1"})]),
         ("oracle", {"regions": [{"region": "ap-mumbai-1", "cidrs": [{"cidr": "129.0.0.0/16", "tags": ["OCI"]}]}]},
-         [("129.0.0.0/16", "OCI", "ap-mumbai-1")]),
+         [("129.0.0.0/16", "OCI", "ap-mumbai-1",
+           {"region": "ap-mumbai-1", "cidr": {"cidr": "129.0.0.0/16", "tags": ["OCI"]}})]),
         ("fastly", {"addresses": ["151.101.0.0/16"], "ipv6_addresses": ["2a04:4e40::/32"]},
-         [("151.101.0.0/16", "CDN", None), ("2a04:4e40::/32", "CDN", None)]),
+         [("151.101.0.0/16", "CDN", None, {"list": "addresses", "value": "151.101.0.0/16"}),
+          ("2a04:4e40::/32", "CDN", None, {"list": "ipv6_addresses", "value": "2a04:4e40::/32"})]),
         ("azure", {"values": [{"name": "AzureCloud.centralindia", "properties": {
             "region": "centralindia", "systemService": "", "addressPrefixes": ["20.0.0.0/16"]}}]},
-         [("20.0.0.0/16", "AzureCloud.centralindia", "centralindia")]),
+         [("20.0.0.0/16", "AzureCloud.centralindia", "centralindia",
+           {"name": "AzureCloud.centralindia", "properties": {"region": "centralindia", "systemService": ""},
+            "addressPrefix": "20.0.0.0/16"})]),
     ],
 )
 def test_provider_list_formats(provider, data, expected):
@@ -141,8 +157,21 @@ def test_unrecorded_lookups_are_reported_not_fatal(tmp_path, batches):
     (tmp_path / "recording.json").write_text(json.dumps({"collected_at": NOW.isoformat()}), encoding="utf-8")
     enricher = build_enricher(SCOPE, SourceMode.REPLAY, tmp_path, room=ControlRoom())
     enriched = enricher.enrich(batches[0])
-    assert len(enriched.observations) > len(batches[0].observations)  # IPs still get version-only facts
+    assert len(enriched.observations) == len(batches[0].observations)  # a failed lookup asserts nothing
     assert any("rdap" in s for s in enricher.stats.skipped) and any("ripestat" in s for s in enricher.stats.skipped)
+
+
+def test_failed_routing_lookup_still_applies_cloud_ranges(tmp_path, batches):
+    import shutil
+    shutil.copytree(RECORDING, tmp_path / "rec")
+    (tmp_path / "rec" / "ripestat" / "network_203.0.113.20.json").unlink()
+    enricher = build_enricher(SCOPE, SourceMode.REPLAY, tmp_path / "rec", room=ControlRoom())
+    new = [o for o in enricher.enrich(batches[0]).observations
+           if o.observation_id not in {b.observation_id for b in batches[0].observations}]
+    assert any("ripestat 203.0.113.20" in s for s in enricher.stats.skipped)
+    assert props(new, NodeLabel.IP_ADDRESS, "203.0.113.20", "bgp_asn") == {}
+    assert not [e for e in new if e.kind == "edge" and e.edge.from_key == "203.0.113.20"]
+    assert props(new, NodeLabel.IP_ADDRESS, "203.0.113.20", "cloud_prefix")["cloud_provider"] == "aws"
 
 
 def test_http_get_text_does_not_retry_plain_4xx():
@@ -191,5 +220,7 @@ def test_enriched_scan_lands_in_graph(test_stack):
     assert (uat_ip["asn"], uat_ip["cloud_provider"], uat_ip["cloud_region"]) == ("AS64500", "aws", "ap-south-1")
     root = graph.node(NodeLabel.ROOT_DOMAIN, ROOT)
     assert root["registrant_org"] == "FinBank Demo Limited"
+    attributes = json.loads(root["attributes"])  # DNS and RDAP keys side by side
+    assert {"spf_present", "dmarc_policy", "registrant_redacted", "rdap_status"} <= attributes.keys()
     assert graph.node(NodeLabel.ASN, "AS64500")["name"].startswith("FINBANK-DEMO-AS")
     assert "ReplayMissError" not in str(stats)

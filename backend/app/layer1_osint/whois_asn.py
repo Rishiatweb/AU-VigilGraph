@@ -22,6 +22,7 @@ collector, and replay reuses the recording's collection time.
 
 from __future__ import annotations
 
+import hashlib
 import ipaddress
 import json
 import re
@@ -85,10 +86,12 @@ class _JsonSource:
         )
         self._sleep = sleep
 
-    def _fetch(self, name: str, url: str, params: dict[str, str] | None = None) -> Any:
+    def _fetch_text(self, name: str, url: str, params: dict[str, str] | None = None) -> str:
         kwargs = {"sleep": self._sleep} if self._sleep else {}
-        text = self._recorder.get(name, lambda: http_get_text(self._client, url, params, **kwargs))
-        return json.loads(text)
+        return self._recorder.get(name, lambda: http_get_text(self._client, url, params, **kwargs))
+
+    def _fetch(self, name: str, url: str, params: dict[str, str] | None = None) -> Any:
+        return json.loads(self._fetch_text(name, url, params))
 
 
 class RdapSource(_JsonSource):
@@ -120,6 +123,29 @@ class RangeEntry:
     kind: str  # "cloud" | "cdn"
     service: str | None = None
     region: str | None = None
+    #: The provider's own entry that produced this range, as published.
+    record: Any = None
+
+
+#: Version fields providers put at the top of their range lists.
+_SNAPSHOT_FIELDS = ("syncToken", "createDate", "creationTime", "last_updated_timestamp", "changeNumber", "cloud")
+
+
+@dataclass(frozen=True)
+class RangeSnapshot:
+    """Which copy of a provider list was used: where from, its SHA-256 and the provider's version fields."""
+
+    source: str
+    sha256: str
+    version: dict[str, Any]
+
+    def as_evidence(self) -> dict[str, Any]:
+        return {"source": self.source, "sha256": self.sha256, **({"version": self.version} if self.version else {})}
+
+
+def _snapshot(source: str, text: str, data: Any) -> RangeSnapshot:
+    version = {k: data[k] for k in _SNAPSHOT_FIELDS if isinstance(data, dict) and k in data}
+    return RangeSnapshot(source, hashlib.sha256(text.encode("utf-8")).hexdigest(), version)
 
 
 class CloudRangeSource(_JsonSource):
@@ -132,7 +158,7 @@ class CloudRangeSource(_JsonSource):
         self._providers = list(providers) if providers is not None else list(RANGE_LISTS)
         self._azure_file = azure_file
         self._entries: list[RangeEntry] | None = None
-        self.loaded: dict[str, str] = {}  # provider -> source URL, for evidence
+        self.loaded: dict[str, RangeSnapshot] = {}  # provider -> list snapshot, for evidence
         self.skipped: list[str] = []
 
     def _load(self) -> list[RangeEntry]:
@@ -140,19 +166,21 @@ class CloudRangeSource(_JsonSource):
         for provider in self._providers:
             url, kind = RANGE_LISTS[provider]
             try:
-                data = self._fetch(f"{provider}.json", url)
+                text = self._fetch_text(f"{provider}.json", url)
+                data = json.loads(text)
             except (ReplayMissError, RuntimeError, json.JSONDecodeError) as exc:
                 self.skipped.append(f"{provider}: {exc}")
                 continue
-            entries += [RangeEntry(ipaddress.ip_network(p, strict=False), provider, kind, s, r)
-                        for p, s, r in _parse_ranges(provider, data)]
-            self.loaded[provider] = url
+            entries += [RangeEntry(ipaddress.ip_network(p, strict=False), provider, kind, s, r, rec)
+                        for p, s, r, rec in _parse_ranges(provider, data)]
+            self.loaded[provider] = _snapshot(url, text, data)
         azure = self._azure_file or (self._recorder.folder / "azure.json" if self._recorder.folder else None)
         if azure is not None and azure.is_file():
-            data = json.loads(azure.read_text(encoding="utf-8"))
-            entries += [RangeEntry(ipaddress.ip_network(p, strict=False), "azure", "cloud", s, r)
-                        for p, s, r in _parse_ranges("azure", data)]
-            self.loaded["azure"] = str(azure.name)
+            text = azure.read_text(encoding="utf-8")
+            data = json.loads(text)
+            entries += [RangeEntry(ipaddress.ip_network(p, strict=False), "azure", "cloud", s, r, rec)
+                        for p, s, r, rec in _parse_ranges("azure", data)]
+            self.loaded["azure"] = _snapshot(azure.name, text, data)
         return entries
 
     def match(self, ip: str) -> RangeEntry | None:
@@ -163,35 +191,48 @@ class CloudRangeSource(_JsonSource):
         return max(hits, key=lambda e: e.network.prefixlen) if hits else None
 
 
-def _parse_ranges(provider: str, data: Any) -> list[tuple[str, str | None, str | None]]:
-    """Normalise each provider's JSON to (prefix, service, region) tuples."""
-    out: list[tuple[str, str | None, str | None]] = []
+RangeRow = tuple[str, str | None, str | None, Any]
+
+
+def _parse_ranges(provider: str, data: Any) -> list[RangeRow]:
+    """Normalise each provider's JSON to (prefix, service, region, original record) rows.
+
+    The record is the provider's entry as published, so a reviewer can find it in the
+    list snapshot. For list-of-prefix formats it names the list field the prefix came from;
+    for Azure it is the service tag without its (very long) prefix list.
+    """
+    out: list[RangeRow] = []
     if provider == "aws":
         for p in data.get("prefixes", []):
-            out.append((p["ip_prefix"], p.get("service"), p.get("region")))
+            out.append((p["ip_prefix"], p.get("service"), p.get("region"), p))
         for p in data.get("ipv6_prefixes", []):
-            out.append((p["ipv6_prefix"], p.get("service"), p.get("region")))
+            out.append((p["ipv6_prefix"], p.get("service"), p.get("region"), p))
     elif provider == "gcp":
         for p in data.get("prefixes", []):
             prefix = p.get("ipv4Prefix") or p.get("ipv6Prefix")
             if prefix:
-                out.append((prefix, p.get("service"), p.get("scope")))
+                out.append((prefix, p.get("service"), p.get("scope"), p))
     elif provider == "oracle":
         for region in data.get("regions", []):
             for c in region.get("cidrs", []):
-                out.append((c["cidr"], ",".join(c.get("tags", [])) or None, region.get("region")))
+                out.append((c["cidr"], ",".join(c.get("tags", [])) or None, region.get("region"),
+                            {"region": region.get("region"), "cidr": c}))
     elif provider == "cloudflare":
         result = data.get("result", data)
-        for prefix in result.get("ipv4_cidrs", []) + result.get("ipv6_cidrs", []):
-            out.append((prefix, "CDN", None))
+        for list_name in ("ipv4_cidrs", "ipv6_cidrs"):
+            for prefix in result.get(list_name, []):
+                out.append((prefix, "CDN", None, {"list": f"result.{list_name}", "value": prefix}))
     elif provider == "fastly":
-        for prefix in data.get("addresses", []) + data.get("ipv6_addresses", []):
-            out.append((prefix, "CDN", None))
+        for list_name in ("addresses", "ipv6_addresses"):
+            for prefix in data.get(list_name, []):
+                out.append((prefix, "CDN", None, {"list": list_name, "value": prefix}))
     elif provider == "azure":
         for value in data.get("values", []):
             props = value.get("properties", {})
+            tag = {**value, "properties": {k: v for k, v in props.items() if k != "addressPrefixes"}}
             for prefix in props.get("addressPrefixes", []):
-                out.append((prefix, props.get("systemService") or value.get("name"), props.get("region") or None))
+                out.append((prefix, props.get("systemService") or value.get("name"), props.get("region") or None,
+                            {**tag, "addressPrefix": prefix}))
     return out
 
 
@@ -319,8 +360,15 @@ class RegistryRoutingCollector:
         try:
             info = self.ripestat.network_info(ip).get("data", {})
         except (ReplayMissError, RuntimeError, json.JSONDecodeError) as exc:
+            # No routing record was obtained: report it and emit nothing for routing.
+            # Cloud ranges are an independent source and still apply.
             self.stats.skipped.append(f"ripestat {ip}: {exc}")
-            info = {}
+        else:
+            self._routing(ip, info, f, out, as_names)
+        self._hosting(ip, f, out)
+
+    def _routing(self, ip: str, info: dict[str, Any], f: ObservationFactory, out: list[Observation],
+                 as_names: dict[str, dict[str, Any]]) -> None:
         asns = [_norm_asn(a) for a in info.get("asns", []) if str(a).strip()]
         prefix = info.get("prefix")
         ip_props: dict[str, Any] = {"version": ipaddress.ip_address(ip).version}
@@ -332,31 +380,35 @@ class RegistryRoutingCollector:
                 ip_props["attributes"] = {"origin_asns": asns}
         for asn in asns:
             if asn not in as_names:
+                self.stats.asns += 1
                 try:
                     as_names[asn] = self.ripestat.as_overview(asn).get("data", {})
                 except (ReplayMissError, RuntimeError, json.JSONDecodeError) as exc:
+                    # The ASN itself is known from network-info; only its holder name is missing.
                     self.stats.skipped.append(f"ripestat {asn}: {exc}")
                     as_names[asn] = {}
-                overview = as_names[asn]
-                as_props: dict[str, Any] = {}
-                if overview.get("holder"):
-                    as_props["name"] = overview["holder"]
-                self.stats.asns += 1
-                out.append(f.node(Source.BGP_ASN, NodeLabel.ASN, asn, as_props,
-                                  {"type": "bgp_record", "payload": {"asn": asn, "as_overview": overview},
-                                   "source_url": f"{RIPESTAT_AS}?resource={asn}"}, CONF_ROUTING))
+                    out.append(f.node(Source.BGP_ASN, NodeLabel.ASN, asn, {}, routing_evidence, CONF_ROUTING))
+                else:
+                    overview = as_names[asn]
+                    as_props: dict[str, Any] = {"name": overview["holder"]} if overview.get("holder") else {}
+                    out.append(f.node(Source.BGP_ASN, NodeLabel.ASN, asn, as_props,
+                                      {"type": "bgp_record", "payload": {"asn": asn, "as_overview": overview},
+                                       "source_url": f"{RIPESTAT_AS}?resource={asn}"}, CONF_ROUTING))
             out.append(f.edge(Source.BGP_ASN, EdgeType.ANNOUNCED_BY, NodeLabel.IP_ADDRESS, ip, NodeLabel.ASN, asn,
                               {"attributes": {"prefix": prefix}} if prefix else {}, routing_evidence,
                               CONF_ROUTING if len(asns) == 1 else CONF_ROUTING * 0.8))
         out.append(f.node(Source.BGP_ASN, NodeLabel.IP_ADDRESS, ip, ip_props, routing_evidence, CONF_ROUTING))
 
+    def _hosting(self, ip: str, f: ObservationFactory, out: list[Observation]) -> None:
         hit = self.ranges.match(ip)
         if hit is None:
             return
         self.stats.cloud_matches += 1
-        evidence = {"type": "cloud_prefix", "source_url": self.ranges.loaded.get(hit.provider),
-                    "payload": {"ip": ip, "provider": hit.provider, "prefix": str(hit.network),
-                                "service": hit.service, "region": hit.region}}
+        snapshot = self.ranges.loaded[hit.provider]
+        evidence = {"type": "cloud_prefix",
+                    "source_url": snapshot.source if snapshot.source.startswith("https://") else None,
+                    "payload": {"ip": ip, "provider": hit.provider, "matched_prefix": str(hit.network),
+                                "record": hit.record, "snapshot": snapshot.as_evidence()}}
         if hit.kind == "cdn":
             props = {"cdn_provider": hit.provider}
             out.append(f.node(Source.CLOUD_PREFIX, NodeLabel.IP_ADDRESS, ip, props, evidence, CONF_RANGES))

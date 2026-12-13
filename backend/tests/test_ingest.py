@@ -93,6 +93,20 @@ def test_last_scan_id_advances_with_last_seen():
     assert (state["last_scan_id"], state["last_seen"].day) == ("scan-t2", 14)
 
 
+def test_attributes_merge_by_key_across_sources():
+    dns = obs_at(13, "s", {"attributes": {"spf_present": True, "dmarc_policy": "reject"}})
+    rdap = obs_at(13, "s", {"resolves": True, "attributes": {"rdap_status": ["active"]}}, payload="rdap")
+    state = apply(apply(None, dns), rdap)
+    assert json.loads(state["attributes"]) == {"spf_present": True, "dmarc_policy": "reject", "rdap_status": ["active"]}
+    # A newer value for one key replaces only that key.
+    later = obs_at(14, "s2", {"attributes": {"dmarc_policy": "none"}}, payload="later")
+    state = apply(state, later)
+    assert json.loads(state["attributes"])["dmarc_policy"] == "none"
+    assert json.loads(state["attributes"])["spf_present"] is True
+    # An older replay of the same key does not roll it back.
+    assert json.loads(apply(state, dns)["attributes"])["dmarc_policy"] == "none"
+
+
 def test_reserved_property_names_rejected():
     o = obs()
     with pytest.raises(ValueError):
