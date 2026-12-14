@@ -1,0 +1,2173 @@
+{
+  "snapshot_id": "e94487b8-b5de-5754-a25e-78b3fbb8feb1",
+  "scan_id": "4d4f97cb-8e94-52a9-aa89-c4bde417422d",
+  "organisation": "FinBank Demo",
+  "taken_at": "2026-12-12T10:00:00Z",
+  "description": "Synthetic T1 inventory. Expected CMDB omissions are archive, preview and sandbox-cards. Evaluation labels live separately in labels_t1.json.",
+  "observations": [
+    {
+      "observation_id": "1a7da02a-c5ad-5d1c-9142-9b4282bb2bd1",
+      "scan_id": "4d4f97cb-8e94-52a9-aa89-c4bde417422d",
+      "source": "twin",
+      "observed_at": "2026-12-12T10:00:00Z",
+      "confidence": 1.0,
+      "evidence_status": "Observed",
+      "raw_evidence": {
+        "type": "twin_fixture",
+        "payload": {
+          "synthetic": true,
+          "kind": "node",
+          "label": "Organisation",
+          "key": "finbank demo",
+          "properties": {
+            "name": "FinBank Demo",
+            "is_root_org": true
+          }
+        }
+      },
+      "kind": "node",
+      "label": "Organisation",
+      "key": "finbank demo",
+      "properties": {
+        "name": "FinBank Demo",
+        "is_root_org": true
+      }
+    },
+    {
+      "observation_id": "134957aa-5f0a-5c2f-9186-16a5eb12ca7d",
+      "scan_id": "4d4f97cb-8e94-52a9-aa89-c4bde417422d",
+      "source": "twin",
+      "observed_at": "2026-12-12T10:00:00Z",
+      "confidence": 1.0,
+      "evidence_status": "Observed",
+      "raw_evidence": {
+        "type": "twin_fixture",
+        "payload": {
+          "synthetic": true,
+          "kind": "node",
+          "label": "RootDomain",
+          "key": "finbank-demo.internal",
+          "properties": {}
+        }
+      },
+      "kind": "node",
+      "label": "RootDomain",
+      "key": "finbank-demo.internal",
+      "properties": {}
+    },
+    {
+      "observation_id": "967fdd27-3d03-5f1a-a0d8-ef977940accc",
+      "scan_id": "4d4f97cb-8e94-52a9-aa89-c4bde417422d",
+      "source": "twin",
+      "observed_at": "2026-12-12T10:00:00Z",
+      "confidence": 1.0,
+      "evidence_status": "Observed",
+      "raw_evidence": {
+        "type": "twin_fixture",
+        "payload": {
+          "synthetic": true,
+          "kind": "edge",
+          "edge": {
+            "type": "OWNS",
+            "from_label": "Organisation",
+            "from_key": "finbank demo",
+            "to_label": "RootDomain",
+            "to_key": "finbank-demo.internal"
+          },
+          "properties": {}
+        }
+      },
+      "kind": "edge",
+      "edge": {
+        "type": "OWNS",
+        "from_label": "Organisation",
+        "from_key": "finbank demo",
+        "to_label": "RootDomain",
+        "to_key": "finbank-demo.internal"
+      },
+      "properties": {}
+    },
+    {
+      "observation_id": "f2f363c0-5f36-5867-b821-57506a76a5f5",
+      "scan_id": "4d4f97cb-8e94-52a9-aa89-c4bde417422d",
+      "source": "twin",
+      "observed_at": "2026-12-12T10:00:00Z",
+      "confidence": 1.0,
+      "evidence_status": "Observed",
+      "raw_evidence": {
+        "type": "twin_fixture",
+        "payload": {
+          "synthetic": true,
+          "kind": "node",
+          "label": "Subdomain",
+          "key": "www.finbank-demo.internal",
+          "properties": {
+            "page_title": "FinBank Demo | Www",
+            "is_login_portal": false
+          }
+        }
+      },
+      "kind": "node",
+      "label": "Subdomain",
+      "key": "www.finbank-demo.internal",
+      "properties": {
+        "page_title": "FinBank Demo | Www",
+        "is_login_portal": false
+      }
+    },
+    {
+      "observation_id": "ba7392fa-9460-507f-b070-d6e591768bbc",
+      "scan_id": "4d4f97cb-8e94-52a9-aa89-c4bde417422d",
+      "source": "twin",
+      "observed_at": "2026-12-12T10:00:00Z",
+      "confidence": 1.0,
+      "evidence_status": "Observed",
+      "raw_evidence": {
+        "type": "twin_fixture",
+        "payload": {
+          "synthetic": true,
+          "kind": "edge",
+          "edge": {
+            "type": "OWNS",
+            "from_label": "RootDomain",
+            "from_key": "finbank-demo.internal",
+            "to_label": "Subdomain",
+            "to_key": "www.finbank-demo.internal"
+          },
+          "properties": {}
+        }
+      },
+      "kind": "edge",
+      "edge": {
+        "type": "OWNS",
+        "from_label": "RootDomain",
+        "from_key": "finbank-demo.internal",
+        "to_label": "Subdomain",
+        "to_key": "www.finbank-demo.internal"
+      },
+      "properties": {}
+    },
+    {
+      "observation_id": "6fe42f25-2c42-5b6a-94a2-3fb8408076c2",
+      "scan_id": "4d4f97cb-8e94-52a9-aa89-c4bde417422d",
+      "source": "twin",
+      "observed_at": "2026-12-12T10:00:00Z",
+      "confidence": 1.0,
+      "evidence_status": "Observed",
+      "raw_evidence": {
+        "type": "twin_fixture",
+        "payload": {
+          "synthetic": true,
+          "kind": "node",
+          "label": "Subdomain",
+          "key": "login.finbank-demo.internal",
+          "properties": {
+            "page_title": "FinBank Demo | Login",
+            "is_login_portal": true
+          }
+        }
+      },
+      "kind": "node",
+      "label": "Subdomain",
+      "key": "login.finbank-demo.internal",
+      "properties": {
+        "page_title": "FinBank Demo | Login",
+        "is_login_portal": true
+      }
+    },
+    {
+      "observation_id": "f444379a-c9fa-5453-8d98-d74a343daf53",
+      "scan_id": "4d4f97cb-8e94-52a9-aa89-c4bde417422d",
+      "source": "twin",
+      "observed_at": "2026-12-12T10:00:00Z",
+      "confidence": 1.0,
+      "evidence_status": "Observed",
+      "raw_evidence": {
+        "type": "twin_fixture",
+        "payload": {
+          "synthetic": true,
+          "kind": "edge",
+          "edge": {
+            "type": "OWNS",
+            "from_label": "RootDomain",
+            "from_key": "finbank-demo.internal",
+            "to_label": "Subdomain",
+            "to_key": "login.finbank-demo.internal"
+          },
+          "properties": {}
+        }
+      },
+      "kind": "edge",
+      "edge": {
+        "type": "OWNS",
+        "from_label": "RootDomain",
+        "from_key": "finbank-demo.internal",
+        "to_label": "Subdomain",
+        "to_key": "login.finbank-demo.internal"
+      },
+      "properties": {}
+    },
+    {
+      "observation_id": "f170a81f-1773-5431-8d67-0f5109bb18c1",
+      "scan_id": "4d4f97cb-8e94-52a9-aa89-c4bde417422d",
+      "source": "twin",
+      "observed_at": "2026-12-12T10:00:00Z",
+      "confidence": 1.0,
+      "evidence_status": "Observed",
+      "raw_evidence": {
+        "type": "twin_fixture",
+        "payload": {
+          "synthetic": true,
+          "kind": "node",
+          "label": "Subdomain",
+          "key": "accounts.finbank-demo.internal",
+          "properties": {
+            "page_title": "FinBank Demo | Accounts",
+            "is_login_portal": false
+          }
+        }
+      },
+      "kind": "node",
+      "label": "Subdomain",
+      "key": "accounts.finbank-demo.internal",
+      "properties": {
+        "page_title": "FinBank Demo | Accounts",
+        "is_login_portal": false
+      }
+    },
+    {
+      "observation_id": "91cbcfc8-7ac6-5be5-a2fb-cfb6865b91d7",
+      "scan_id": "4d4f97cb-8e94-52a9-aa89-c4bde417422d",
+      "source": "twin",
+      "observed_at": "2026-12-12T10:00:00Z",
+      "confidence": 1.0,
+      "evidence_status": "Observed",
+      "raw_evidence": {
+        "type": "twin_fixture",
+        "payload": {
+          "synthetic": true,
+          "kind": "edge",
+          "edge": {
+            "type": "OWNS",
+            "from_label": "RootDomain",
+            "from_key": "finbank-demo.internal",
+            "to_label": "Subdomain",
+            "to_key": "accounts.finbank-demo.internal"
+          },
+          "properties": {}
+        }
+      },
+      "kind": "edge",
+      "edge": {
+        "type": "OWNS",
+        "from_label": "RootDomain",
+        "from_key": "finbank-demo.internal",
+        "to_label": "Subdomain",
+        "to_key": "accounts.finbank-demo.internal"
+      },
+      "properties": {}
+    },
+    {
+      "observation_id": "141fb018-49cf-5b05-ada1-23be406d001f",
+      "scan_id": "4d4f97cb-8e94-52a9-aa89-c4bde417422d",
+      "source": "twin",
+      "observed_at": "2026-12-12T10:00:00Z",
+      "confidence": 1.0,
+      "evidence_status": "Observed",
+      "raw_evidence": {
+        "type": "twin_fixture",
+        "payload": {
+          "synthetic": true,
+          "kind": "node",
+          "label": "Subdomain",
+          "key": "cards.finbank-demo.internal",
+          "properties": {
+            "page_title": "FinBank Demo | Cards",
+            "is_login_portal": false
+          }
+        }
+      },
+      "kind": "node",
+      "label": "Subdomain",
+      "key": "cards.finbank-demo.internal",
+      "properties": {
+        "page_title": "FinBank Demo | Cards",
+        "is_login_portal": false
+      }
+    },
+    {
+      "observation_id": "c0f5b496-29ac-5a4b-a3cb-2d8361a9d0b0",
+      "scan_id": "4d4f97cb-8e94-52a9-aa89-c4bde417422d",
+      "source": "twin",
+      "observed_at": "2026-12-12T10:00:00Z",
+      "confidence": 1.0,
+      "evidence_status": "Observed",
+      "raw_evidence": {
+        "type": "twin_fixture",
+        "payload": {
+          "synthetic": true,
+          "kind": "edge",
+          "edge": {
+            "type": "OWNS",
+            "from_label": "RootDomain",
+            "from_key": "finbank-demo.internal",
+            "to_label": "Subdomain",
+            "to_key": "cards.finbank-demo.internal"
+          },
+          "properties": {}
+        }
+      },
+      "kind": "edge",
+      "edge": {
+        "type": "OWNS",
+        "from_label": "RootDomain",
+        "from_key": "finbank-demo.internal",
+        "to_label": "Subdomain",
+        "to_key": "cards.finbank-demo.internal"
+      },
+      "properties": {}
+    },
+    {
+      "observation_id": "df29f9d8-1841-5217-b0b2-96c8fb93854f",
+      "scan_id": "4d4f97cb-8e94-52a9-aa89-c4bde417422d",
+      "source": "twin",
+      "observed_at": "2026-12-12T10:00:00Z",
+      "confidence": 1.0,
+      "evidence_status": "Observed",
+      "raw_evidence": {
+        "type": "twin_fixture",
+        "payload": {
+          "synthetic": true,
+          "kind": "node",
+          "label": "Subdomain",
+          "key": "payments.finbank-demo.internal",
+          "properties": {
+            "page_title": "FinBank Demo | Payments",
+            "is_login_portal": false
+          }
+        }
+      },
+      "kind": "node",
+      "label": "Subdomain",
+      "key": "payments.finbank-demo.internal",
+      "properties": {
+        "page_title": "FinBank Demo | Payments",
+        "is_login_portal": false
+      }
+    },
+    {
+      "observation_id": "3c16c97f-bcae-5dd9-88cd-b93101e7a276",
+      "scan_id": "4d4f97cb-8e94-52a9-aa89-c4bde417422d",
+      "source": "twin",
+      "observed_at": "2026-12-12T10:00:00Z",
+      "confidence": 1.0,
+      "evidence_status": "Observed",
+      "raw_evidence": {
+        "type": "twin_fixture",
+        "payload": {
+          "synthetic": true,
+          "kind": "edge",
+          "edge": {
+            "type": "OWNS",
+            "from_label": "RootDomain",
+            "from_key": "finbank-demo.internal",
+            "to_label": "Subdomain",
+            "to_key": "payments.finbank-demo.internal"
+          },
+          "properties": {}
+        }
+      },
+      "kind": "edge",
+      "edge": {
+        "type": "OWNS",
+        "from_label": "RootDomain",
+        "from_key": "finbank-demo.internal",
+        "to_label": "Subdomain",
+        "to_key": "payments.finbank-demo.internal"
+      },
+      "properties": {}
+    },
+    {
+      "observation_id": "28ae9c2e-9880-5cee-83bf-116a758c8590",
+      "scan_id": "4d4f97cb-8e94-52a9-aa89-c4bde417422d",
+      "source": "twin",
+      "observed_at": "2026-12-12T10:00:00Z",
+      "confidence": 1.0,
+      "evidence_status": "Observed",
+      "raw_evidence": {
+        "type": "twin_fixture",
+        "payload": {
+          "synthetic": true,
+          "kind": "node",
+          "label": "Subdomain",
+          "key": "loans.finbank-demo.internal",
+          "properties": {
+            "page_title": "FinBank Demo | Loans",
+            "is_login_portal": false
+          }
+        }
+      },
+      "kind": "node",
+      "label": "Subdomain",
+      "key": "loans.finbank-demo.internal",
+      "properties": {
+        "page_title": "FinBank Demo | Loans",
+        "is_login_portal": false
+      }
+    },
+    {
+      "observation_id": "0e333cde-061f-50a7-a920-a13f6c9cc4c8",
+      "scan_id": "4d4f97cb-8e94-52a9-aa89-c4bde417422d",
+      "source": "twin",
+      "observed_at": "2026-12-12T10:00:00Z",
+      "confidence": 1.0,
+      "evidence_status": "Observed",
+      "raw_evidence": {
+        "type": "twin_fixture",
+        "payload": {
+          "synthetic": true,
+          "kind": "edge",
+          "edge": {
+            "type": "OWNS",
+            "from_label": "RootDomain",
+            "from_key": "finbank-demo.internal",
+            "to_label": "Subdomain",
+            "to_key": "loans.finbank-demo.internal"
+          },
+          "properties": {}
+        }
+      },
+      "kind": "edge",
+      "edge": {
+        "type": "OWNS",
+        "from_label": "RootDomain",
+        "from_key": "finbank-demo.internal",
+        "to_label": "Subdomain",
+        "to_key": "loans.finbank-demo.internal"
+      },
+      "properties": {}
+    },
+    {
+      "observation_id": "0d83c359-ee9b-562e-a3c3-f04ada018096",
+      "scan_id": "4d4f97cb-8e94-52a9-aa89-c4bde417422d",
+      "source": "twin",
+      "observed_at": "2026-12-12T10:00:00Z",
+      "confidence": 1.0,
+      "evidence_status": "Observed",
+      "raw_evidence": {
+        "type": "twin_fixture",
+        "payload": {
+          "synthetic": true,
+          "kind": "node",
+          "label": "Subdomain",
+          "key": "help.finbank-demo.internal",
+          "properties": {
+            "page_title": "FinBank Demo | Help",
+            "is_login_portal": false
+          }
+        }
+      },
+      "kind": "node",
+      "label": "Subdomain",
+      "key": "help.finbank-demo.internal",
+      "properties": {
+        "page_title": "FinBank Demo | Help",
+        "is_login_portal": false
+      }
+    },
+    {
+      "observation_id": "3f6f7988-a8b6-500f-9b1b-9357ccf5f461",
+      "scan_id": "4d4f97cb-8e94-52a9-aa89-c4bde417422d",
+      "source": "twin",
+      "observed_at": "2026-12-12T10:00:00Z",
+      "confidence": 1.0,
+      "evidence_status": "Observed",
+      "raw_evidence": {
+        "type": "twin_fixture",
+        "payload": {
+          "synthetic": true,
+          "kind": "edge",
+          "edge": {
+            "type": "OWNS",
+            "from_label": "RootDomain",
+            "from_key": "finbank-demo.internal",
+            "to_label": "Subdomain",
+            "to_key": "help.finbank-demo.internal"
+          },
+          "properties": {}
+        }
+      },
+      "kind": "edge",
+      "edge": {
+        "type": "OWNS",
+        "from_label": "RootDomain",
+        "from_key": "finbank-demo.internal",
+        "to_label": "Subdomain",
+        "to_key": "help.finbank-demo.internal"
+      },
+      "properties": {}
+    },
+    {
+      "observation_id": "6bbd1ee8-4632-5cba-a7b1-caea7bd33650",
+      "scan_id": "4d4f97cb-8e94-52a9-aa89-c4bde417422d",
+      "source": "twin",
+      "observed_at": "2026-12-12T10:00:00Z",
+      "confidence": 1.0,
+      "evidence_status": "Observed",
+      "raw_evidence": {
+        "type": "twin_fixture",
+        "payload": {
+          "synthetic": true,
+          "kind": "node",
+          "label": "Subdomain",
+          "key": "status.finbank-demo.internal",
+          "properties": {
+            "page_title": "FinBank Demo | Status",
+            "is_login_portal": false
+          }
+        }
+      },
+      "kind": "node",
+      "label": "Subdomain",
+      "key": "status.finbank-demo.internal",
+      "properties": {
+        "page_title": "FinBank Demo | Status",
+        "is_login_portal": false
+      }
+    },
+    {
+      "observation_id": "3cf0dbfb-1ef9-56e1-99b7-e8b7f2796475",
+      "scan_id": "4d4f97cb-8e94-52a9-aa89-c4bde417422d",
+      "source": "twin",
+      "observed_at": "2026-12-12T10:00:00Z",
+      "confidence": 1.0,
+      "evidence_status": "Observed",
+      "raw_evidence": {
+        "type": "twin_fixture",
+        "payload": {
+          "synthetic": true,
+          "kind": "edge",
+          "edge": {
+            "type": "OWNS",
+            "from_label": "RootDomain",
+            "from_key": "finbank-demo.internal",
+            "to_label": "Subdomain",
+            "to_key": "status.finbank-demo.internal"
+          },
+          "properties": {}
+        }
+      },
+      "kind": "edge",
+      "edge": {
+        "type": "OWNS",
+        "from_label": "RootDomain",
+        "from_key": "finbank-demo.internal",
+        "to_label": "Subdomain",
+        "to_key": "status.finbank-demo.internal"
+      },
+      "properties": {}
+    },
+    {
+      "observation_id": "bb791735-49c9-5f27-adaa-c254dd68c340",
+      "scan_id": "4d4f97cb-8e94-52a9-aa89-c4bde417422d",
+      "source": "twin",
+      "observed_at": "2026-12-12T10:00:00Z",
+      "confidence": 1.0,
+      "evidence_status": "Observed",
+      "raw_evidence": {
+        "type": "twin_fixture",
+        "payload": {
+          "synthetic": true,
+          "kind": "node",
+          "label": "Subdomain",
+          "key": "mobile.finbank-demo.internal",
+          "properties": {
+            "page_title": "FinBank Demo | Mobile",
+            "is_login_portal": false
+          }
+        }
+      },
+      "kind": "node",
+      "label": "Subdomain",
+      "key": "mobile.finbank-demo.internal",
+      "properties": {
+        "page_title": "FinBank Demo | Mobile",
+        "is_login_portal": false
+      }
+    },
+    {
+      "observation_id": "2584eacc-6f32-546b-81a3-fa89da8a6c19",
+      "scan_id": "4d4f97cb-8e94-52a9-aa89-c4bde417422d",
+      "source": "twin",
+      "observed_at": "2026-12-12T10:00:00Z",
+      "confidence": 1.0,
+      "evidence_status": "Observed",
+      "raw_evidence": {
+        "type": "twin_fixture",
+        "payload": {
+          "synthetic": true,
+          "kind": "edge",
+          "edge": {
+            "type": "OWNS",
+            "from_label": "RootDomain",
+            "from_key": "finbank-demo.internal",
+            "to_label": "Subdomain",
+            "to_key": "mobile.finbank-demo.internal"
+          },
+          "properties": {}
+        }
+      },
+      "kind": "edge",
+      "edge": {
+        "type": "OWNS",
+        "from_label": "RootDomain",
+        "from_key": "finbank-demo.internal",
+        "to_label": "Subdomain",
+        "to_key": "mobile.finbank-demo.internal"
+      },
+      "properties": {}
+    },
+    {
+      "observation_id": "64b39776-de4d-5eda-9e7b-5d1a224daaf3",
+      "scan_id": "4d4f97cb-8e94-52a9-aa89-c4bde417422d",
+      "source": "twin",
+      "observed_at": "2026-12-12T10:00:00Z",
+      "confidence": 1.0,
+      "evidence_status": "Observed",
+      "raw_evidence": {
+        "type": "twin_fixture",
+        "payload": {
+          "synthetic": true,
+          "kind": "node",
+          "label": "Subdomain",
+          "key": "statements.finbank-demo.internal",
+          "properties": {
+            "page_title": "FinBank Demo | Statements",
+            "is_login_portal": false
+          }
+        }
+      },
+      "kind": "node",
+      "label": "Subdomain",
+      "key": "statements.finbank-demo.internal",
+      "properties": {
+        "page_title": "FinBank Demo | Statements",
+        "is_login_portal": false
+      }
+    },
+    {
+      "observation_id": "a56840b3-4663-5387-aac2-b0db58771fcf",
+      "scan_id": "4d4f97cb-8e94-52a9-aa89-c4bde417422d",
+      "source": "twin",
+      "observed_at": "2026-12-12T10:00:00Z",
+      "confidence": 1.0,
+      "evidence_status": "Observed",
+      "raw_evidence": {
+        "type": "twin_fixture",
+        "payload": {
+          "synthetic": true,
+          "kind": "edge",
+          "edge": {
+            "type": "OWNS",
+            "from_label": "RootDomain",
+            "from_key": "finbank-demo.internal",
+            "to_label": "Subdomain",
+            "to_key": "statements.finbank-demo.internal"
+          },
+          "properties": {}
+        }
+      },
+      "kind": "edge",
+      "edge": {
+        "type": "OWNS",
+        "from_label": "RootDomain",
+        "from_key": "finbank-demo.internal",
+        "to_label": "Subdomain",
+        "to_key": "statements.finbank-demo.internal"
+      },
+      "properties": {}
+    },
+    {
+      "observation_id": "8d218949-14ba-5a84-84c6-3860b1b05026",
+      "scan_id": "4d4f97cb-8e94-52a9-aa89-c4bde417422d",
+      "source": "twin",
+      "observed_at": "2026-12-12T10:00:00Z",
+      "confidence": 1.0,
+      "evidence_status": "Observed",
+      "raw_evidence": {
+        "type": "twin_fixture",
+        "payload": {
+          "synthetic": true,
+          "kind": "node",
+          "label": "Subdomain",
+          "key": "rewards.finbank-demo.internal",
+          "properties": {
+            "page_title": "FinBank Demo | Rewards",
+            "is_login_portal": false
+          }
+        }
+      },
+      "kind": "node",
+      "label": "Subdomain",
+      "key": "rewards.finbank-demo.internal",
+      "properties": {
+        "page_title": "FinBank Demo | Rewards",
+        "is_login_portal": false
+      }
+    },
+    {
+      "observation_id": "0c689351-72aa-5266-b607-467c13a4774c",
+      "scan_id": "4d4f97cb-8e94-52a9-aa89-c4bde417422d",
+      "source": "twin",
+      "observed_at": "2026-12-12T10:00:00Z",
+      "confidence": 1.0,
+      "evidence_status": "Observed",
+      "raw_evidence": {
+        "type": "twin_fixture",
+        "payload": {
+          "synthetic": true,
+          "kind": "edge",
+          "edge": {
+            "type": "OWNS",
+            "from_label": "RootDomain",
+            "from_key": "finbank-demo.internal",
+            "to_label": "Subdomain",
+            "to_key": "rewards.finbank-demo.internal"
+          },
+          "properties": {}
+        }
+      },
+      "kind": "edge",
+      "edge": {
+        "type": "OWNS",
+        "from_label": "RootDomain",
+        "from_key": "finbank-demo.internal",
+        "to_label": "Subdomain",
+        "to_key": "rewards.finbank-demo.internal"
+      },
+      "properties": {}
+    },
+    {
+      "observation_id": "99d644a4-555a-565a-b405-f3ab06ca1b42",
+      "scan_id": "4d4f97cb-8e94-52a9-aa89-c4bde417422d",
+      "source": "twin",
+      "observed_at": "2026-12-12T10:00:00Z",
+      "confidence": 1.0,
+      "evidence_status": "Observed",
+      "raw_evidence": {
+        "type": "twin_fixture",
+        "payload": {
+          "synthetic": true,
+          "kind": "node",
+          "label": "Subdomain",
+          "key": "branches.finbank-demo.internal",
+          "properties": {
+            "page_title": "FinBank Demo | Branches",
+            "is_login_portal": false
+          }
+        }
+      },
+      "kind": "node",
+      "label": "Subdomain",
+      "key": "branches.finbank-demo.internal",
+      "properties": {
+        "page_title": "FinBank Demo | Branches",
+        "is_login_portal": false
+      }
+    },
+    {
+      "observation_id": "2cd22f2f-f9ec-5767-ad3b-63b94e105999",
+      "scan_id": "4d4f97cb-8e94-52a9-aa89-c4bde417422d",
+      "source": "twin",
+      "observed_at": "2026-12-12T10:00:00Z",
+      "confidence": 1.0,
+      "evidence_status": "Observed",
+      "raw_evidence": {
+        "type": "twin_fixture",
+        "payload": {
+          "synthetic": true,
+          "kind": "edge",
+          "edge": {
+            "type": "OWNS",
+            "from_label": "RootDomain",
+            "from_key": "finbank-demo.internal",
+            "to_label": "Subdomain",
+            "to_key": "branches.finbank-demo.internal"
+          },
+          "properties": {}
+        }
+      },
+      "kind": "edge",
+      "edge": {
+        "type": "OWNS",
+        "from_label": "RootDomain",
+        "from_key": "finbank-demo.internal",
+        "to_label": "Subdomain",
+        "to_key": "branches.finbank-demo.internal"
+      },
+      "properties": {}
+    },
+    {
+      "observation_id": "c806994c-478e-5edd-b983-593568696dc6",
+      "scan_id": "4d4f97cb-8e94-52a9-aa89-c4bde417422d",
+      "source": "twin",
+      "observed_at": "2026-12-12T10:00:00Z",
+      "confidence": 1.0,
+      "evidence_status": "Observed",
+      "raw_evidence": {
+        "type": "twin_fixture",
+        "payload": {
+          "synthetic": true,
+          "kind": "node",
+          "label": "Subdomain",
+          "key": "archive.finbank-demo.internal",
+          "properties": {
+            "page_title": "FinBank Demo | Archive",
+            "is_login_portal": false
+          }
+        }
+      },
+      "kind": "node",
+      "label": "Subdomain",
+      "key": "archive.finbank-demo.internal",
+      "properties": {
+        "page_title": "FinBank Demo | Archive",
+        "is_login_portal": false
+      }
+    },
+    {
+      "observation_id": "44bcf1de-8607-5b5f-9ee1-bd6791038d0e",
+      "scan_id": "4d4f97cb-8e94-52a9-aa89-c4bde417422d",
+      "source": "twin",
+      "observed_at": "2026-12-12T10:00:00Z",
+      "confidence": 1.0,
+      "evidence_status": "Observed",
+      "raw_evidence": {
+        "type": "twin_fixture",
+        "payload": {
+          "synthetic": true,
+          "kind": "edge",
+          "edge": {
+            "type": "OWNS",
+            "from_label": "RootDomain",
+            "from_key": "finbank-demo.internal",
+            "to_label": "Subdomain",
+            "to_key": "archive.finbank-demo.internal"
+          },
+          "properties": {}
+        }
+      },
+      "kind": "edge",
+      "edge": {
+        "type": "OWNS",
+        "from_label": "RootDomain",
+        "from_key": "finbank-demo.internal",
+        "to_label": "Subdomain",
+        "to_key": "archive.finbank-demo.internal"
+      },
+      "properties": {}
+    },
+    {
+      "observation_id": "75abd1e1-413f-5fb3-8483-e2d80e404523",
+      "scan_id": "4d4f97cb-8e94-52a9-aa89-c4bde417422d",
+      "source": "twin",
+      "observed_at": "2026-12-12T10:00:00Z",
+      "confidence": 1.0,
+      "evidence_status": "Observed",
+      "raw_evidence": {
+        "type": "twin_fixture",
+        "payload": {
+          "synthetic": true,
+          "kind": "node",
+          "label": "Subdomain",
+          "key": "uat-login.finbank-demo.internal",
+          "properties": {
+            "page_title": "FinBank Demo | Uat Login",
+            "is_login_portal": true
+          }
+        }
+      },
+      "kind": "node",
+      "label": "Subdomain",
+      "key": "uat-login.finbank-demo.internal",
+      "properties": {
+        "page_title": "FinBank Demo | Uat Login",
+        "is_login_portal": true
+      }
+    },
+    {
+      "observation_id": "49152c5e-bfb8-5b13-8616-e356278c62a0",
+      "scan_id": "4d4f97cb-8e94-52a9-aa89-c4bde417422d",
+      "source": "twin",
+      "observed_at": "2026-12-12T10:00:00Z",
+      "confidence": 1.0,
+      "evidence_status": "Observed",
+      "raw_evidence": {
+        "type": "twin_fixture",
+        "payload": {
+          "synthetic": true,
+          "kind": "edge",
+          "edge": {
+            "type": "OWNS",
+            "from_label": "RootDomain",
+            "from_key": "finbank-demo.internal",
+            "to_label": "Subdomain",
+            "to_key": "uat-login.finbank-demo.internal"
+          },
+          "properties": {}
+        }
+      },
+      "kind": "edge",
+      "edge": {
+        "type": "OWNS",
+        "from_label": "RootDomain",
+        "from_key": "finbank-demo.internal",
+        "to_label": "Subdomain",
+        "to_key": "uat-login.finbank-demo.internal"
+      },
+      "properties": {}
+    },
+    {
+      "observation_id": "9e16a167-fbe5-50b6-9c5e-1d7f1efcc5c5",
+      "scan_id": "4d4f97cb-8e94-52a9-aa89-c4bde417422d",
+      "source": "twin",
+      "observed_at": "2026-12-12T10:00:00Z",
+      "confidence": 1.0,
+      "evidence_status": "Observed",
+      "raw_evidence": {
+        "type": "twin_fixture",
+        "payload": {
+          "synthetic": true,
+          "kind": "node",
+          "label": "Subdomain",
+          "key": "uat-cards.finbank-demo.internal",
+          "properties": {
+            "page_title": "FinBank Demo | Uat Cards",
+            "is_login_portal": false
+          }
+        }
+      },
+      "kind": "node",
+      "label": "Subdomain",
+      "key": "uat-cards.finbank-demo.internal",
+      "properties": {
+        "page_title": "FinBank Demo | Uat Cards",
+        "is_login_portal": false
+      }
+    },
+    {
+      "observation_id": "1d4ad77f-f369-5c1a-a2f4-30f86c5ccf72",
+      "scan_id": "4d4f97cb-8e94-52a9-aa89-c4bde417422d",
+      "source": "twin",
+      "observed_at": "2026-12-12T10:00:00Z",
+      "confidence": 1.0,
+      "evidence_status": "Observed",
+      "raw_evidence": {
+        "type": "twin_fixture",
+        "payload": {
+          "synthetic": true,
+          "kind": "edge",
+          "edge": {
+            "type": "OWNS",
+            "from_label": "RootDomain",
+            "from_key": "finbank-demo.internal",
+            "to_label": "Subdomain",
+            "to_key": "uat-cards.finbank-demo.internal"
+          },
+          "properties": {}
+        }
+      },
+      "kind": "edge",
+      "edge": {
+        "type": "OWNS",
+        "from_label": "RootDomain",
+        "from_key": "finbank-demo.internal",
+        "to_label": "Subdomain",
+        "to_key": "uat-cards.finbank-demo.internal"
+      },
+      "properties": {}
+    },
+    {
+      "observation_id": "593d4453-9a9e-5fcc-9e75-5736c5164ea3",
+      "scan_id": "4d4f97cb-8e94-52a9-aa89-c4bde417422d",
+      "source": "twin",
+      "observed_at": "2026-12-12T10:00:00Z",
+      "confidence": 1.0,
+      "evidence_status": "Observed",
+      "raw_evidence": {
+        "type": "twin_fixture",
+        "payload": {
+          "synthetic": true,
+          "kind": "node",
+          "label": "Subdomain",
+          "key": "uat-loans.finbank-demo.internal",
+          "properties": {
+            "page_title": "FinBank Demo | Uat Loans",
+            "is_login_portal": false
+          }
+        }
+      },
+      "kind": "node",
+      "label": "Subdomain",
+      "key": "uat-loans.finbank-demo.internal",
+      "properties": {
+        "page_title": "FinBank Demo | Uat Loans",
+        "is_login_portal": false
+      }
+    },
+    {
+      "observation_id": "ea1c878c-d70e-565f-9107-37aa752b168b",
+      "scan_id": "4d4f97cb-8e94-52a9-aa89-c4bde417422d",
+      "source": "twin",
+      "observed_at": "2026-12-12T10:00:00Z",
+      "confidence": 1.0,
+      "evidence_status": "Observed",
+      "raw_evidence": {
+        "type": "twin_fixture",
+        "payload": {
+          "synthetic": true,
+          "kind": "edge",
+          "edge": {
+            "type": "OWNS",
+            "from_label": "RootDomain",
+            "from_key": "finbank-demo.internal",
+            "to_label": "Subdomain",
+            "to_key": "uat-loans.finbank-demo.internal"
+          },
+          "properties": {}
+        }
+      },
+      "kind": "edge",
+      "edge": {
+        "type": "OWNS",
+        "from_label": "RootDomain",
+        "from_key": "finbank-demo.internal",
+        "to_label": "Subdomain",
+        "to_key": "uat-loans.finbank-demo.internal"
+      },
+      "properties": {}
+    },
+    {
+      "observation_id": "e2079abd-c979-5fd8-b1c0-d1b943e4ae8e",
+      "scan_id": "4d4f97cb-8e94-52a9-aa89-c4bde417422d",
+      "source": "twin",
+      "observed_at": "2026-12-12T10:00:00Z",
+      "confidence": 1.0,
+      "evidence_status": "Observed",
+      "raw_evidence": {
+        "type": "twin_fixture",
+        "payload": {
+          "synthetic": true,
+          "kind": "node",
+          "label": "Subdomain",
+          "key": "qa-login.finbank-demo.internal",
+          "properties": {
+            "page_title": "FinBank Demo | Qa Login",
+            "is_login_portal": true
+          }
+        }
+      },
+      "kind": "node",
+      "label": "Subdomain",
+      "key": "qa-login.finbank-demo.internal",
+      "properties": {
+        "page_title": "FinBank Demo | Qa Login",
+        "is_login_portal": true
+      }
+    },
+    {
+      "observation_id": "e14c29c0-79e9-5f9e-91cd-09925c85f1a3",
+      "scan_id": "4d4f97cb-8e94-52a9-aa89-c4bde417422d",
+      "source": "twin",
+      "observed_at": "2026-12-12T10:00:00Z",
+      "confidence": 1.0,
+      "evidence_status": "Observed",
+      "raw_evidence": {
+        "type": "twin_fixture",
+        "payload": {
+          "synthetic": true,
+          "kind": "edge",
+          "edge": {
+            "type": "OWNS",
+            "from_label": "RootDomain",
+            "from_key": "finbank-demo.internal",
+            "to_label": "Subdomain",
+            "to_key": "qa-login.finbank-demo.internal"
+          },
+          "properties": {}
+        }
+      },
+      "kind": "edge",
+      "edge": {
+        "type": "OWNS",
+        "from_label": "RootDomain",
+        "from_key": "finbank-demo.internal",
+        "to_label": "Subdomain",
+        "to_key": "qa-login.finbank-demo.internal"
+      },
+      "properties": {}
+    },
+    {
+      "observation_id": "8eb4f998-3fc3-5676-8dcc-1ef1a5dca852",
+      "scan_id": "4d4f97cb-8e94-52a9-aa89-c4bde417422d",
+      "source": "twin",
+      "observed_at": "2026-12-12T10:00:00Z",
+      "confidence": 1.0,
+      "evidence_status": "Observed",
+      "raw_evidence": {
+        "type": "twin_fixture",
+        "payload": {
+          "synthetic": true,
+          "kind": "node",
+          "label": "Subdomain",
+          "key": "qa-payments.finbank-demo.internal",
+          "properties": {
+            "page_title": "FinBank Demo | Qa Payments",
+            "is_login_portal": false
+          }
+        }
+      },
+      "kind": "node",
+      "label": "Subdomain",
+      "key": "qa-payments.finbank-demo.internal",
+      "properties": {
+        "page_title": "FinBank Demo | Qa Payments",
+        "is_login_portal": false
+      }
+    },
+    {
+      "observation_id": "2df0e7e0-87cc-593d-a67e-329287454af8",
+      "scan_id": "4d4f97cb-8e94-52a9-aa89-c4bde417422d",
+      "source": "twin",
+      "observed_at": "2026-12-12T10:00:00Z",
+      "confidence": 1.0,
+      "evidence_status": "Observed",
+      "raw_evidence": {
+        "type": "twin_fixture",
+        "payload": {
+          "synthetic": true,
+          "kind": "edge",
+          "edge": {
+            "type": "OWNS",
+            "from_label": "RootDomain",
+            "from_key": "finbank-demo.internal",
+            "to_label": "Subdomain",
+            "to_key": "qa-payments.finbank-demo.internal"
+          },
+          "properties": {}
+        }
+      },
+      "kind": "edge",
+      "edge": {
+        "type": "OWNS",
+        "from_label": "RootDomain",
+        "from_key": "finbank-demo.internal",
+        "to_label": "Subdomain",
+        "to_key": "qa-payments.finbank-demo.internal"
+      },
+      "properties": {}
+    },
+    {
+      "observation_id": "9916566f-e9b9-588b-b2ac-3388fb3b3fff",
+      "scan_id": "4d4f97cb-8e94-52a9-aa89-c4bde417422d",
+      "source": "twin",
+      "observed_at": "2026-12-12T10:00:00Z",
+      "confidence": 1.0,
+      "evidence_status": "Observed",
+      "raw_evidence": {
+        "type": "twin_fixture",
+        "payload": {
+          "synthetic": true,
+          "kind": "node",
+          "label": "Subdomain",
+          "key": "qa-mobile.finbank-demo.internal",
+          "properties": {
+            "page_title": "FinBank Demo | Qa Mobile",
+            "is_login_portal": false
+          }
+        }
+      },
+      "kind": "node",
+      "label": "Subdomain",
+      "key": "qa-mobile.finbank-demo.internal",
+      "properties": {
+        "page_title": "FinBank Demo | Qa Mobile",
+        "is_login_portal": false
+      }
+    },
+    {
+      "observation_id": "b0392f52-e4f7-5a19-b249-ae2e20e5b96a",
+      "scan_id": "4d4f97cb-8e94-52a9-aa89-c4bde417422d",
+      "source": "twin",
+      "observed_at": "2026-12-12T10:00:00Z",
+      "confidence": 1.0,
+      "evidence_status": "Observed",
+      "raw_evidence": {
+        "type": "twin_fixture",
+        "payload": {
+          "synthetic": true,
+          "kind": "edge",
+          "edge": {
+            "type": "OWNS",
+            "from_label": "RootDomain",
+            "from_key": "finbank-demo.internal",
+            "to_label": "Subdomain",
+            "to_key": "qa-mobile.finbank-demo.internal"
+          },
+          "properties": {}
+        }
+      },
+      "kind": "edge",
+      "edge": {
+        "type": "OWNS",
+        "from_label": "RootDomain",
+        "from_key": "finbank-demo.internal",
+        "to_label": "Subdomain",
+        "to_key": "qa-mobile.finbank-demo.internal"
+      },
+      "properties": {}
+    },
+    {
+      "observation_id": "3d2f8102-e1fd-5f73-9419-b29f69e153bf",
+      "scan_id": "4d4f97cb-8e94-52a9-aa89-c4bde417422d",
+      "source": "twin",
+      "observed_at": "2026-12-12T10:00:00Z",
+      "confidence": 1.0,
+      "evidence_status": "Observed",
+      "raw_evidence": {
+        "type": "twin_fixture",
+        "payload": {
+          "synthetic": true,
+          "kind": "node",
+          "label": "Subdomain",
+          "key": "dev-portal.finbank-demo.internal",
+          "properties": {
+            "page_title": "FinBank Demo | Dev Portal",
+            "is_login_portal": false
+          }
+        }
+      },
+      "kind": "node",
+      "label": "Subdomain",
+      "key": "dev-portal.finbank-demo.internal",
+      "properties": {
+        "page_title": "FinBank Demo | Dev Portal",
+        "is_login_portal": false
+      }
+    },
+    {
+      "observation_id": "572b43a1-5d5e-5b8e-bd6c-20ea357c366a",
+      "scan_id": "4d4f97cb-8e94-52a9-aa89-c4bde417422d",
+      "source": "twin",
+      "observed_at": "2026-12-12T10:00:00Z",
+      "confidence": 1.0,
+      "evidence_status": "Observed",
+      "raw_evidence": {
+        "type": "twin_fixture",
+        "payload": {
+          "synthetic": true,
+          "kind": "edge",
+          "edge": {
+            "type": "OWNS",
+            "from_label": "RootDomain",
+            "from_key": "finbank-demo.internal",
+            "to_label": "Subdomain",
+            "to_key": "dev-portal.finbank-demo.internal"
+          },
+          "properties": {}
+        }
+      },
+      "kind": "edge",
+      "edge": {
+        "type": "OWNS",
+        "from_label": "RootDomain",
+        "from_key": "finbank-demo.internal",
+        "to_label": "Subdomain",
+        "to_key": "dev-portal.finbank-demo.internal"
+      },
+      "properties": {}
+    },
+    {
+      "observation_id": "935ce616-cd0d-5bbf-b210-d156e9ff0c12",
+      "scan_id": "4d4f97cb-8e94-52a9-aa89-c4bde417422d",
+      "source": "twin",
+      "observed_at": "2026-12-12T10:00:00Z",
+      "confidence": 1.0,
+      "evidence_status": "Observed",
+      "raw_evidence": {
+        "type": "twin_fixture",
+        "payload": {
+          "synthetic": true,
+          "kind": "node",
+          "label": "Subdomain",
+          "key": "dev-rewards.finbank-demo.internal",
+          "properties": {
+            "page_title": "FinBank Demo | Dev Rewards",
+            "is_login_portal": false
+          }
+        }
+      },
+      "kind": "node",
+      "label": "Subdomain",
+      "key": "dev-rewards.finbank-demo.internal",
+      "properties": {
+        "page_title": "FinBank Demo | Dev Rewards",
+        "is_login_portal": false
+      }
+    },
+    {
+      "observation_id": "4a035f39-7a6d-5ebb-91d7-ca9434e02de5",
+      "scan_id": "4d4f97cb-8e94-52a9-aa89-c4bde417422d",
+      "source": "twin",
+      "observed_at": "2026-12-12T10:00:00Z",
+      "confidence": 1.0,
+      "evidence_status": "Observed",
+      "raw_evidence": {
+        "type": "twin_fixture",
+        "payload": {
+          "synthetic": true,
+          "kind": "edge",
+          "edge": {
+            "type": "OWNS",
+            "from_label": "RootDomain",
+            "from_key": "finbank-demo.internal",
+            "to_label": "Subdomain",
+            "to_key": "dev-rewards.finbank-demo.internal"
+          },
+          "properties": {}
+        }
+      },
+      "kind": "edge",
+      "edge": {
+        "type": "OWNS",
+        "from_label": "RootDomain",
+        "from_key": "finbank-demo.internal",
+        "to_label": "Subdomain",
+        "to_key": "dev-rewards.finbank-demo.internal"
+      },
+      "properties": {}
+    },
+    {
+      "observation_id": "bf16c865-c8d9-5b36-9148-730c128e25f6",
+      "scan_id": "4d4f97cb-8e94-52a9-aa89-c4bde417422d",
+      "source": "twin",
+      "observed_at": "2026-12-12T10:00:00Z",
+      "confidence": 1.0,
+      "evidence_status": "Observed",
+      "raw_evidence": {
+        "type": "twin_fixture",
+        "payload": {
+          "synthetic": true,
+          "kind": "node",
+          "label": "Subdomain",
+          "key": "preview.finbank-demo.internal",
+          "properties": {
+            "page_title": "FinBank Demo | Preview",
+            "is_login_portal": false
+          }
+        }
+      },
+      "kind": "node",
+      "label": "Subdomain",
+      "key": "preview.finbank-demo.internal",
+      "properties": {
+        "page_title": "FinBank Demo | Preview",
+        "is_login_portal": false
+      }
+    },
+    {
+      "observation_id": "77defb7d-d86a-5d86-8575-63d6698841b4",
+      "scan_id": "4d4f97cb-8e94-52a9-aa89-c4bde417422d",
+      "source": "twin",
+      "observed_at": "2026-12-12T10:00:00Z",
+      "confidence": 1.0,
+      "evidence_status": "Observed",
+      "raw_evidence": {
+        "type": "twin_fixture",
+        "payload": {
+          "synthetic": true,
+          "kind": "edge",
+          "edge": {
+            "type": "OWNS",
+            "from_label": "RootDomain",
+            "from_key": "finbank-demo.internal",
+            "to_label": "Subdomain",
+            "to_key": "preview.finbank-demo.internal"
+          },
+          "properties": {}
+        }
+      },
+      "kind": "edge",
+      "edge": {
+        "type": "OWNS",
+        "from_label": "RootDomain",
+        "from_key": "finbank-demo.internal",
+        "to_label": "Subdomain",
+        "to_key": "preview.finbank-demo.internal"
+      },
+      "properties": {}
+    },
+    {
+      "observation_id": "d889b013-983f-50e6-b39e-83e2b313967d",
+      "scan_id": "4d4f97cb-8e94-52a9-aa89-c4bde417422d",
+      "source": "twin",
+      "observed_at": "2026-12-12T10:00:00Z",
+      "confidence": 1.0,
+      "evidence_status": "Observed",
+      "raw_evidence": {
+        "type": "twin_fixture",
+        "payload": {
+          "synthetic": true,
+          "kind": "node",
+          "label": "Subdomain",
+          "key": "test-payments.finbank-demo.internal",
+          "properties": {
+            "page_title": "FinBank Demo | Test Payments",
+            "is_login_portal": false
+          }
+        }
+      },
+      "kind": "node",
+      "label": "Subdomain",
+      "key": "test-payments.finbank-demo.internal",
+      "properties": {
+        "page_title": "FinBank Demo | Test Payments",
+        "is_login_portal": false
+      }
+    },
+    {
+      "observation_id": "b0f779f0-bb86-5b31-9830-e38d2b5f8fa3",
+      "scan_id": "4d4f97cb-8e94-52a9-aa89-c4bde417422d",
+      "source": "twin",
+      "observed_at": "2026-12-12T10:00:00Z",
+      "confidence": 1.0,
+      "evidence_status": "Observed",
+      "raw_evidence": {
+        "type": "twin_fixture",
+        "payload": {
+          "synthetic": true,
+          "kind": "edge",
+          "edge": {
+            "type": "OWNS",
+            "from_label": "RootDomain",
+            "from_key": "finbank-demo.internal",
+            "to_label": "Subdomain",
+            "to_key": "test-payments.finbank-demo.internal"
+          },
+          "properties": {}
+        }
+      },
+      "kind": "edge",
+      "edge": {
+        "type": "OWNS",
+        "from_label": "RootDomain",
+        "from_key": "finbank-demo.internal",
+        "to_label": "Subdomain",
+        "to_key": "test-payments.finbank-demo.internal"
+      },
+      "properties": {}
+    },
+    {
+      "observation_id": "008a8dd4-050f-592f-9eb9-3547a6598438",
+      "scan_id": "4d4f97cb-8e94-52a9-aa89-c4bde417422d",
+      "source": "twin",
+      "observed_at": "2026-12-12T10:00:00Z",
+      "confidence": 1.0,
+      "evidence_status": "Observed",
+      "raw_evidence": {
+        "type": "twin_fixture",
+        "payload": {
+          "synthetic": true,
+          "kind": "node",
+          "label": "Subdomain",
+          "key": "test-loans.finbank-demo.internal",
+          "properties": {
+            "page_title": "FinBank Demo | Test Loans",
+            "is_login_portal": false
+          }
+        }
+      },
+      "kind": "node",
+      "label": "Subdomain",
+      "key": "test-loans.finbank-demo.internal",
+      "properties": {
+        "page_title": "FinBank Demo | Test Loans",
+        "is_login_portal": false
+      }
+    },
+    {
+      "observation_id": "da3ac7b1-0db1-5974-8fdc-c804bcfb7215",
+      "scan_id": "4d4f97cb-8e94-52a9-aa89-c4bde417422d",
+      "source": "twin",
+      "observed_at": "2026-12-12T10:00:00Z",
+      "confidence": 1.0,
+      "evidence_status": "Observed",
+      "raw_evidence": {
+        "type": "twin_fixture",
+        "payload": {
+          "synthetic": true,
+          "kind": "edge",
+          "edge": {
+            "type": "OWNS",
+            "from_label": "RootDomain",
+            "from_key": "finbank-demo.internal",
+            "to_label": "Subdomain",
+            "to_key": "test-loans.finbank-demo.internal"
+          },
+          "properties": {}
+        }
+      },
+      "kind": "edge",
+      "edge": {
+        "type": "OWNS",
+        "from_label": "RootDomain",
+        "from_key": "finbank-demo.internal",
+        "to_label": "Subdomain",
+        "to_key": "test-loans.finbank-demo.internal"
+      },
+      "properties": {}
+    },
+    {
+      "observation_id": "f83d2c52-6e74-5f77-8b7e-07b2f8b10c71",
+      "scan_id": "4d4f97cb-8e94-52a9-aa89-c4bde417422d",
+      "source": "twin",
+      "observed_at": "2026-12-12T10:00:00Z",
+      "confidence": 1.0,
+      "evidence_status": "Observed",
+      "raw_evidence": {
+        "type": "twin_fixture",
+        "payload": {
+          "synthetic": true,
+          "kind": "node",
+          "label": "Subdomain",
+          "key": "test-mobile.finbank-demo.internal",
+          "properties": {
+            "page_title": "FinBank Demo | Test Mobile",
+            "is_login_portal": false
+          }
+        }
+      },
+      "kind": "node",
+      "label": "Subdomain",
+      "key": "test-mobile.finbank-demo.internal",
+      "properties": {
+        "page_title": "FinBank Demo | Test Mobile",
+        "is_login_portal": false
+      }
+    },
+    {
+      "observation_id": "2a510143-0db3-50d9-92e1-9352da4197f6",
+      "scan_id": "4d4f97cb-8e94-52a9-aa89-c4bde417422d",
+      "source": "twin",
+      "observed_at": "2026-12-12T10:00:00Z",
+      "confidence": 1.0,
+      "evidence_status": "Observed",
+      "raw_evidence": {
+        "type": "twin_fixture",
+        "payload": {
+          "synthetic": true,
+          "kind": "edge",
+          "edge": {
+            "type": "OWNS",
+            "from_label": "RootDomain",
+            "from_key": "finbank-demo.internal",
+            "to_label": "Subdomain",
+            "to_key": "test-mobile.finbank-demo.internal"
+          },
+          "properties": {}
+        }
+      },
+      "kind": "edge",
+      "edge": {
+        "type": "OWNS",
+        "from_label": "RootDomain",
+        "from_key": "finbank-demo.internal",
+        "to_label": "Subdomain",
+        "to_key": "test-mobile.finbank-demo.internal"
+      },
+      "properties": {}
+    },
+    {
+      "observation_id": "f9a10384-a5b7-5fc8-a417-a610cb893379",
+      "scan_id": "4d4f97cb-8e94-52a9-aa89-c4bde417422d",
+      "source": "twin",
+      "observed_at": "2026-12-12T10:00:00Z",
+      "confidence": 1.0,
+      "evidence_status": "Observed",
+      "raw_evidence": {
+        "type": "twin_fixture",
+        "payload": {
+          "synthetic": true,
+          "kind": "node",
+          "label": "Subdomain",
+          "key": "sandbox-cards.finbank-demo.internal",
+          "properties": {
+            "page_title": "FinBank Demo | Sandbox Cards",
+            "is_login_portal": false
+          }
+        }
+      },
+      "kind": "node",
+      "label": "Subdomain",
+      "key": "sandbox-cards.finbank-demo.internal",
+      "properties": {
+        "page_title": "FinBank Demo | Sandbox Cards",
+        "is_login_portal": false
+      }
+    },
+    {
+      "observation_id": "d5bf83cd-5025-5993-b253-c6725dddbd24",
+      "scan_id": "4d4f97cb-8e94-52a9-aa89-c4bde417422d",
+      "source": "twin",
+      "observed_at": "2026-12-12T10:00:00Z",
+      "confidence": 1.0,
+      "evidence_status": "Observed",
+      "raw_evidence": {
+        "type": "twin_fixture",
+        "payload": {
+          "synthetic": true,
+          "kind": "edge",
+          "edge": {
+            "type": "OWNS",
+            "from_label": "RootDomain",
+            "from_key": "finbank-demo.internal",
+            "to_label": "Subdomain",
+            "to_key": "sandbox-cards.finbank-demo.internal"
+          },
+          "properties": {}
+        }
+      },
+      "kind": "edge",
+      "edge": {
+        "type": "OWNS",
+        "from_label": "RootDomain",
+        "from_key": "finbank-demo.internal",
+        "to_label": "Subdomain",
+        "to_key": "sandbox-cards.finbank-demo.internal"
+      },
+      "properties": {}
+    },
+    {
+      "observation_id": "c50376b9-7e87-513e-9dc0-fd4ed5cc6c22",
+      "scan_id": "4d4f97cb-8e94-52a9-aa89-c4bde417422d",
+      "source": "twin",
+      "observed_at": "2026-12-12T10:00:00Z",
+      "confidence": 1.0,
+      "evidence_status": "Observed",
+      "raw_evidence": {
+        "type": "twin_fixture",
+        "payload": {
+          "synthetic": true,
+          "kind": "node",
+          "label": "Subdomain",
+          "key": "sandbox-payments.finbank-demo.internal",
+          "properties": {
+            "page_title": "FinBank Demo | Sandbox Payments",
+            "is_login_portal": false
+          }
+        }
+      },
+      "kind": "node",
+      "label": "Subdomain",
+      "key": "sandbox-payments.finbank-demo.internal",
+      "properties": {
+        "page_title": "FinBank Demo | Sandbox Payments",
+        "is_login_portal": false
+      }
+    },
+    {
+      "observation_id": "128e7ce5-212f-506e-8f2e-2e0efbee2ec8",
+      "scan_id": "4d4f97cb-8e94-52a9-aa89-c4bde417422d",
+      "source": "twin",
+      "observed_at": "2026-12-12T10:00:00Z",
+      "confidence": 1.0,
+      "evidence_status": "Observed",
+      "raw_evidence": {
+        "type": "twin_fixture",
+        "payload": {
+          "synthetic": true,
+          "kind": "edge",
+          "edge": {
+            "type": "OWNS",
+            "from_label": "RootDomain",
+            "from_key": "finbank-demo.internal",
+            "to_label": "Subdomain",
+            "to_key": "sandbox-payments.finbank-demo.internal"
+          },
+          "properties": {}
+        }
+      },
+      "kind": "edge",
+      "edge": {
+        "type": "OWNS",
+        "from_label": "RootDomain",
+        "from_key": "finbank-demo.internal",
+        "to_label": "Subdomain",
+        "to_key": "sandbox-payments.finbank-demo.internal"
+      },
+      "properties": {}
+    },
+    {
+      "observation_id": "f4b2f945-3825-52d1-b054-4ea44b910af4",
+      "scan_id": "4d4f97cb-8e94-52a9-aa89-c4bde417422d",
+      "source": "twin",
+      "observed_at": "2026-12-12T10:00:00Z",
+      "confidence": 1.0,
+      "evidence_status": "Observed",
+      "raw_evidence": {
+        "type": "twin_fixture",
+        "payload": {
+          "synthetic": true,
+          "kind": "node",
+          "label": "Subdomain",
+          "key": "sandbox-partners.finbank-demo.internal",
+          "properties": {
+            "page_title": "FinBank Demo | Sandbox Partners",
+            "is_login_portal": false
+          }
+        }
+      },
+      "kind": "node",
+      "label": "Subdomain",
+      "key": "sandbox-partners.finbank-demo.internal",
+      "properties": {
+        "page_title": "FinBank Demo | Sandbox Partners",
+        "is_login_portal": false
+      }
+    },
+    {
+      "observation_id": "918968c6-b057-5294-827b-1b57dcce3c4d",
+      "scan_id": "4d4f97cb-8e94-52a9-aa89-c4bde417422d",
+      "source": "twin",
+      "observed_at": "2026-12-12T10:00:00Z",
+      "confidence": 1.0,
+      "evidence_status": "Observed",
+      "raw_evidence": {
+        "type": "twin_fixture",
+        "payload": {
+          "synthetic": true,
+          "kind": "edge",
+          "edge": {
+            "type": "OWNS",
+            "from_label": "RootDomain",
+            "from_key": "finbank-demo.internal",
+            "to_label": "Subdomain",
+            "to_key": "sandbox-partners.finbank-demo.internal"
+          },
+          "properties": {}
+        }
+      },
+      "kind": "edge",
+      "edge": {
+        "type": "OWNS",
+        "from_label": "RootDomain",
+        "from_key": "finbank-demo.internal",
+        "to_label": "Subdomain",
+        "to_key": "sandbox-partners.finbank-demo.internal"
+      },
+      "properties": {}
+    },
+    {
+      "observation_id": "88420f87-99f6-57f2-9403-8e87d810cb6c",
+      "scan_id": "4d4f97cb-8e94-52a9-aa89-c4bde417422d",
+      "source": "twin",
+      "observed_at": "2026-12-12T10:00:00Z",
+      "confidence": 1.0,
+      "evidence_status": "Observed",
+      "raw_evidence": {
+        "type": "twin_fixture",
+        "payload": {
+          "synthetic": true,
+          "kind": "node",
+          "label": "IPAddress",
+          "key": "192.0.2.42",
+          "properties": {
+            "version": 4
+          }
+        }
+      },
+      "kind": "node",
+      "label": "IPAddress",
+      "key": "192.0.2.42",
+      "properties": {
+        "version": 4
+      }
+    },
+    {
+      "observation_id": "f0af1634-328b-5203-bf13-9d01da74dfa0",
+      "scan_id": "4d4f97cb-8e94-52a9-aa89-c4bde417422d",
+      "source": "twin",
+      "observed_at": "2026-12-12T10:00:00Z",
+      "confidence": 1.0,
+      "evidence_status": "Observed",
+      "raw_evidence": {
+        "type": "twin_fixture",
+        "payload": {
+          "synthetic": true,
+          "kind": "node",
+          "label": "TLSCertificate",
+          "key": "1d668367a86e52d3b04b26462c7fb138127d6ec402b9970a8bcac1d1c2b382bf",
+          "properties": {
+            "subject_cn": "login.finbank-demo.internal",
+            "sans": [
+              "login.finbank-demo.internal"
+            ],
+            "not_after": "2027-04-01T00:00:00Z",
+            "pqc_status": "unknown"
+          }
+        }
+      },
+      "kind": "node",
+      "label": "TLSCertificate",
+      "key": "1d668367a86e52d3b04b26462c7fb138127d6ec402b9970a8bcac1d1c2b382bf",
+      "properties": {
+        "subject_cn": "login.finbank-demo.internal",
+        "sans": [
+          "login.finbank-demo.internal"
+        ],
+        "not_after": "2027-04-01T00:00:00Z",
+        "pqc_status": "unknown"
+      }
+    },
+    {
+      "observation_id": "b55d1fa1-d291-5315-90d6-4271fd6c62fb",
+      "scan_id": "4d4f97cb-8e94-52a9-aa89-c4bde417422d",
+      "source": "twin",
+      "observed_at": "2026-12-12T10:00:00Z",
+      "confidence": 1.0,
+      "evidence_status": "Observed",
+      "raw_evidence": {
+        "type": "twin_fixture",
+        "payload": {
+          "synthetic": true,
+          "kind": "node",
+          "label": "APIEndpoint",
+          "key": "https://login.finbank-demo.internal/api/v1/session",
+          "properties": {
+            "api_type": "REST",
+            "version": "v1",
+            "documented": true,
+            "auth_scheme": "OAuth2",
+            "discovered_via": [
+              "twin"
+            ]
+          }
+        }
+      },
+      "kind": "node",
+      "label": "APIEndpoint",
+      "key": "https://login.finbank-demo.internal/api/v1/session",
+      "properties": {
+        "api_type": "REST",
+        "version": "v1",
+        "documented": true,
+        "auth_scheme": "OAuth2",
+        "discovered_via": [
+          "twin"
+        ]
+      }
+    },
+    {
+      "observation_id": "9c5b69c5-7853-5e07-9f1f-3632079e4224",
+      "scan_id": "4d4f97cb-8e94-52a9-aa89-c4bde417422d",
+      "source": "twin",
+      "observed_at": "2026-12-12T10:00:00Z",
+      "confidence": 1.0,
+      "evidence_status": "Observed",
+      "raw_evidence": {
+        "type": "twin_fixture",
+        "payload": {
+          "synthetic": true,
+          "kind": "node",
+          "label": "ThirdPartyVendor",
+          "key": "identity.example",
+          "properties": {
+            "name": "Example Identity",
+            "category": "auth_sso"
+          }
+        }
+      },
+      "kind": "node",
+      "label": "ThirdPartyVendor",
+      "key": "identity.example",
+      "properties": {
+        "name": "Example Identity",
+        "category": "auth_sso"
+      }
+    },
+    {
+      "observation_id": "7658262a-4cfb-574c-9ab3-2bc2d0936a3d",
+      "scan_id": "4d4f97cb-8e94-52a9-aa89-c4bde417422d",
+      "source": "twin",
+      "observed_at": "2026-12-12T10:00:00Z",
+      "confidence": 1.0,
+      "evidence_status": "Observed",
+      "raw_evidence": {
+        "type": "twin_fixture",
+        "payload": {
+          "synthetic": true,
+          "kind": "node",
+          "label": "Technology",
+          "key": "cpe:2.3:a:finbank_demo:ui_components:1.0:*:*:*:*:*:*:*",
+          "properties": {
+            "vendor": "finbank_demo",
+            "product": "ui_components",
+            "version": "1.0",
+            "category": "js_library"
+          }
+        }
+      },
+      "kind": "node",
+      "label": "Technology",
+      "key": "cpe:2.3:a:finbank_demo:ui_components:1.0:*:*:*:*:*:*:*",
+      "properties": {
+        "vendor": "finbank_demo",
+        "product": "ui_components",
+        "version": "1.0",
+        "category": "js_library"
+      }
+    },
+    {
+      "observation_id": "b0f25714-0b42-54cf-a412-bc539e9ab03f",
+      "scan_id": "4d4f97cb-8e94-52a9-aa89-c4bde417422d",
+      "source": "twin",
+      "observed_at": "2026-12-12T10:00:00Z",
+      "confidence": 1.0,
+      "evidence_status": "Observed",
+      "raw_evidence": {
+        "type": "twin_fixture",
+        "payload": {
+          "synthetic": true,
+          "kind": "edge",
+          "edge": {
+            "type": "RESOLVES_TO",
+            "from_label": "Subdomain",
+            "from_key": "login.finbank-demo.internal",
+            "to_label": "IPAddress",
+            "to_key": "192.0.2.42"
+          },
+          "properties": {
+            "record_type": "A"
+          }
+        }
+      },
+      "kind": "edge",
+      "edge": {
+        "type": "RESOLVES_TO",
+        "from_label": "Subdomain",
+        "from_key": "login.finbank-demo.internal",
+        "to_label": "IPAddress",
+        "to_key": "192.0.2.42"
+      },
+      "properties": {
+        "record_type": "A"
+      }
+    },
+    {
+      "observation_id": "860123d4-c7c6-5c4e-9cfd-8e673466b0a2",
+      "scan_id": "4d4f97cb-8e94-52a9-aa89-c4bde417422d",
+      "source": "twin",
+      "observed_at": "2026-12-12T10:00:00Z",
+      "confidence": 1.0,
+      "evidence_status": "Observed",
+      "raw_evidence": {
+        "type": "twin_fixture",
+        "payload": {
+          "synthetic": true,
+          "kind": "edge",
+          "edge": {
+            "type": "PROTECTED_BY",
+            "from_label": "Subdomain",
+            "from_key": "login.finbank-demo.internal",
+            "to_label": "TLSCertificate",
+            "to_key": "1d668367a86e52d3b04b26462c7fb138127d6ec402b9970a8bcac1d1c2b382bf"
+          },
+          "properties": {
+            "protection_type": "tls"
+          }
+        }
+      },
+      "kind": "edge",
+      "edge": {
+        "type": "PROTECTED_BY",
+        "from_label": "Subdomain",
+        "from_key": "login.finbank-demo.internal",
+        "to_label": "TLSCertificate",
+        "to_key": "1d668367a86e52d3b04b26462c7fb138127d6ec402b9970a8bcac1d1c2b382bf"
+      },
+      "properties": {
+        "protection_type": "tls"
+      }
+    },
+    {
+      "observation_id": "686f5551-ba83-5356-8802-d6e5e0b0ea34",
+      "scan_id": "4d4f97cb-8e94-52a9-aa89-c4bde417422d",
+      "source": "twin",
+      "observed_at": "2026-12-12T10:00:00Z",
+      "confidence": 1.0,
+      "evidence_status": "Observed",
+      "raw_evidence": {
+        "type": "twin_fixture",
+        "payload": {
+          "synthetic": true,
+          "kind": "edge",
+          "edge": {
+            "type": "EXPOSES_API",
+            "from_label": "Subdomain",
+            "from_key": "login.finbank-demo.internal",
+            "to_label": "APIEndpoint",
+            "to_key": "https://login.finbank-demo.internal/api/v1/session"
+          },
+          "properties": {}
+        }
+      },
+      "kind": "edge",
+      "edge": {
+        "type": "EXPOSES_API",
+        "from_label": "Subdomain",
+        "from_key": "login.finbank-demo.internal",
+        "to_label": "APIEndpoint",
+        "to_key": "https://login.finbank-demo.internal/api/v1/session"
+      },
+      "properties": {}
+    },
+    {
+      "observation_id": "4e6c41ca-1e5d-579e-9410-c97200af6a9c",
+      "scan_id": "4d4f97cb-8e94-52a9-aa89-c4bde417422d",
+      "source": "twin",
+      "observed_at": "2026-12-12T10:00:00Z",
+      "confidence": 1.0,
+      "evidence_status": "Observed",
+      "raw_evidence": {
+        "type": "twin_fixture",
+        "payload": {
+          "synthetic": true,
+          "kind": "edge",
+          "edge": {
+            "type": "LOADS_SCRIPT",
+            "from_label": "Subdomain",
+            "from_key": "login.finbank-demo.internal",
+            "to_label": "Technology",
+            "to_key": "cpe:2.3:a:finbank_demo:ui_components:1.0:*:*:*:*:*:*:*"
+          },
+          "properties": {
+            "sri_present": true
+          }
+        }
+      },
+      "kind": "edge",
+      "edge": {
+        "type": "LOADS_SCRIPT",
+        "from_label": "Subdomain",
+        "from_key": "login.finbank-demo.internal",
+        "to_label": "Technology",
+        "to_key": "cpe:2.3:a:finbank_demo:ui_components:1.0:*:*:*:*:*:*:*"
+      },
+      "properties": {
+        "sri_present": true
+      }
+    },
+    {
+      "observation_id": "55960470-6b94-58d5-9526-4cf7359dac06",
+      "scan_id": "4d4f97cb-8e94-52a9-aa89-c4bde417422d",
+      "source": "twin",
+      "observed_at": "2026-12-12T10:00:00Z",
+      "confidence": 1.0,
+      "evidence_status": "Observed",
+      "raw_evidence": {
+        "type": "twin_fixture",
+        "payload": {
+          "synthetic": true,
+          "kind": "edge",
+          "edge": {
+            "type": "AUTHENTICATES_VIA",
+            "from_label": "Subdomain",
+            "from_key": "login.finbank-demo.internal",
+            "to_label": "ThirdPartyVendor",
+            "to_key": "identity.example"
+          },
+          "properties": {
+            "protocol": "oidc"
+          }
+        }
+      },
+      "kind": "edge",
+      "edge": {
+        "type": "AUTHENTICATES_VIA",
+        "from_label": "Subdomain",
+        "from_key": "login.finbank-demo.internal",
+        "to_label": "ThirdPartyVendor",
+        "to_key": "identity.example"
+      },
+      "properties": {
+        "protocol": "oidc"
+      }
+    },
+    {
+      "observation_id": "c1b94460-fe4a-539a-b6ed-13f7dff3709b",
+      "scan_id": "4d4f97cb-8e94-52a9-aa89-c4bde417422d",
+      "source": "twin",
+      "observed_at": "2026-12-12T10:00:00Z",
+      "confidence": 1.0,
+      "evidence_status": "Observed",
+      "raw_evidence": {
+        "type": "twin_fixture",
+        "payload": {
+          "synthetic": true,
+          "kind": "edge",
+          "edge": {
+            "type": "CNAME_DELEGATES",
+            "from_label": "Subdomain",
+            "from_key": "status.finbank-demo.internal",
+            "to_label": "ThirdPartyVendor",
+            "to_key": "status.example"
+          },
+          "properties": {
+            "target": "finbank.status.example",
+            "dangling": false
+          }
+        }
+      },
+      "kind": "edge",
+      "edge": {
+        "type": "CNAME_DELEGATES",
+        "from_label": "Subdomain",
+        "from_key": "status.finbank-demo.internal",
+        "to_label": "ThirdPartyVendor",
+        "to_key": "status.example"
+      },
+      "properties": {
+        "target": "finbank.status.example",
+        "dangling": false
+      }
+    },
+    {
+      "observation_id": "ae7c375a-0c61-5581-ac30-250fcd9a039b",
+      "scan_id": "4d4f97cb-8e94-52a9-aa89-c4bde417422d",
+      "source": "twin",
+      "observed_at": "2026-12-12T10:00:00Z",
+      "confidence": 1.0,
+      "evidence_status": "Observed",
+      "raw_evidence": {
+        "type": "twin_fixture",
+        "payload": {
+          "synthetic": true,
+          "kind": "node",
+          "label": "ThirdPartyVendor",
+          "key": "status.example",
+          "properties": {
+            "name": "Example Status",
+            "category": "monitoring"
+          }
+        }
+      },
+      "kind": "node",
+      "label": "ThirdPartyVendor",
+      "key": "status.example",
+      "properties": {
+        "name": "Example Status",
+        "category": "monitoring"
+      }
+    }
+  ]
+}
