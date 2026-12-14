@@ -217,3 +217,44 @@ def test_replaying_t1_after_t2_keeps_t2_state(test_stack):
     assert node["resolves"] is False
     assert node["last_scan_id"] == "scan-smoke-t2"
     assert node["last_seen"].to_native() == later
+
+
+# ---------------------------------------------------------------------------
+# Constraint setup on a fresh database
+# ---------------------------------------------------------------------------
+
+
+class _FlakySession:
+    """Fails the first ``failures`` runs with a deadlock, as two concurrent constraint loaders do."""
+
+    def __init__(self, failures: int) -> None:
+        self.failures, self.calls = failures, 0
+
+    def run(self, statement):
+        self.calls += 1
+        if self.calls <= self.failures:
+            from neo4j.exceptions import TransientError
+            raise TransientError("Neo.TransientError.Transaction.DeadlockDetected")
+        return self
+
+    def consume(self):
+        return None
+
+
+def test_schema_statement_retries_a_deadlock():
+    from app.layer2_graph.neo4j_client import _run_schema
+
+    session, waits = _FlakySession(failures=2), []
+    _run_schema(session, "CREATE CONSTRAINT x IF NOT EXISTS FOR (n:X) REQUIRE n.key IS UNIQUE", sleep=waits.append)
+    assert session.calls == 3 and len(waits) == 2
+
+
+def test_schema_statement_gives_up_after_the_retry_budget():
+    from neo4j.exceptions import TransientError
+
+    from app.layer2_graph.neo4j_client import SCHEMA_RETRIES, _run_schema
+
+    session = _FlakySession(failures=SCHEMA_RETRIES)
+    with pytest.raises(TransientError):
+        _run_schema(session, "CREATE INDEX y IF NOT EXISTS FOR (n:Y) ON (n.k)", sleep=lambda _: None)
+    assert session.calls == SCHEMA_RETRIES

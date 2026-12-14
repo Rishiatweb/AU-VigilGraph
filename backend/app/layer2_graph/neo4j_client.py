@@ -22,13 +22,15 @@ interpolated only from the ``NodeLabel``/``EdgeType`` enums.
 from __future__ import annotations
 
 import json
+import time
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from neo4j import Driver, GraphDatabase, ManagedTransaction
+from neo4j import Driver, GraphDatabase, ManagedTransaction, Session
+from neo4j.exceptions import TransientError
 
 from app.schemas import EdgeType, EvidenceStatus, NodeLabel, Observation, ObservationBatch, content_hash
 
@@ -267,6 +269,22 @@ def _ingest_all(tx: ManagedTransaction, observations: list[Observation]) -> None
             _ingest_edge(tx, obs)
 
 
+#: Schema statements can deadlock when two processes apply the constraints at the same time on an empty
+#: database (the API's startup and `make seed` straight after `make up`). They are idempotent, so retry.
+SCHEMA_RETRIES = 8
+
+
+def _run_schema(session: Session, statement: str, *, sleep=time.sleep) -> None:
+    for attempt in range(SCHEMA_RETRIES):
+        try:
+            session.run(statement).consume()
+            return
+        except TransientError:
+            if attempt == SCHEMA_RETRIES - 1:
+                raise
+            sleep(min(0.2 * 2 ** attempt, 5.0))
+
+
 # ---------------------------------------------------------------------------
 # Client
 # ---------------------------------------------------------------------------
@@ -294,7 +312,7 @@ class GraphClient:
         ]
         with self._driver.session() as session:
             for statement in statements:
-                session.run(statement).consume()
+                _run_schema(session, statement)
         return len(statements)
 
     def ingest(self, batch: ObservationBatch | Iterable[Observation]) -> int:
