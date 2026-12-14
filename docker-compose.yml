@@ -55,6 +55,14 @@ services:
     volumes:
       - ./demo_twin:/app/demo_twin:ro
       - ./infra:/app/infra:ro
+    # Healthy only once startup (constraints included) has finished, so `make up --wait` returns
+    # before `make seed` can race the API on a fresh database.
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3)"]
+      interval: 3s
+      timeout: 5s
+      retries: 40
+      start_period: 5s
     depends_on:
       neo4j:
         condition: service_healthy
