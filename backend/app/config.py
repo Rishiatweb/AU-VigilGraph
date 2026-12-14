@@ -30,6 +30,10 @@ class Settings(BaseSettings):
     passive_replay_dir: Path | None = Field(
         default=None, description="If set, API passive scans replay this recording instead of using the network."
     )
+    openssl_bin: str | None = Field(
+        default=None, description="OpenSSL 3.5+ binary for the PQC probe; default: 'openssl' on PATH."
+    )
+    verify_max_hosts: int = Field(default=100, gt=0, description="Upper bound on hosts contacted per verify scan.")
 
     @property
     def trusted_keys(self) -> list[str]:

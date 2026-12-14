@@ -11,7 +11,7 @@ import json
 import re
 import time
 import uuid
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from datetime import datetime
 from enum import StrEnum
 from pathlib import Path
@@ -122,11 +122,26 @@ class Recorder:
                 raise ReplayMissError(f"not recorded: {name}")
             return path.read_text(encoding="utf-8")
         text = fetch()
+        self._save(name, text)
+        return text
+
+    async def aget(self, name: str, fetch: Callable[[], Awaitable[str]]) -> str:
+        """``get`` for async fetchers (active probes). Replay never calls ``fetch``."""
+        if self.mode is SourceMode.REPLAY:
+            return self.get(name, _never)
+        text = await fetch()
+        self._save(name, text)
+        return text
+
+    def _save(self, name: str, text: str) -> None:
         if self.mode is SourceMode.RECORD:
             path = self._path(name)
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(text, encoding="utf-8")
-        return text
+
+
+def _never() -> str:
+    raise AssertionError("replay must not fetch")
 
 
 RECORDING_META = "recording.json"

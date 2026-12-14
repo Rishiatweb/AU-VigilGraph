@@ -4,6 +4,7 @@
     python -m app.layer1_osint.worker scan                      # passive CT + DNS, live
     python -m app.layer1_osint.worker scan --record DIR         # live, and save raw answers
     python -m app.layer1_osint.worker scan --replay DIR         # offline, from saved answers
+    python -m app.layer1_osint.worker scan --verify [...]       # plus TLS/PQC + HTTP checks on authorised hosts
     python -m app.layer1_osint.worker reset
 
 Every scan first verifies the signed manifest (default: <twin dir>/signed_manifest.json).
@@ -13,15 +14,20 @@ from __future__ import annotations
 
 import argparse
 import json
+from collections.abc import Callable
 import sys
 import uuid
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from pathlib import Path
+
+import anyio
 
 from app.config import Settings, get_settings
 from app.layer0_governance.control_room import ControlRoom, control_room
+from app.layer0_governance.http_guard import GuardEvent
 from app.layer0_governance.manifest import ManifestError, Scope, manifest_sha256, verify_manifest
 from app.layer1_osint.passive_ct_dns import CollectorStats, SourceMode, build_collector
+from app.layer1_osint.active_verify import VerificationStats, build_verifier
 from app.layer1_osint.whois_asn import EnrichmentStats, build_enricher
 from app.layer2_graph.evidence_store import EvidenceStore
 from app.layer2_graph.neo4j_client import GraphClient
@@ -32,6 +38,7 @@ from app.schemas import ObservationBatch, ScanMode, ScanRecord, ScanStatus, Sign
 class PassiveScanStats:
     ct_dns: CollectorStats
     enrichment: EnrichmentStats
+    verification: VerificationStats | None = None
 
 
 @dataclass
@@ -106,15 +113,39 @@ def run_passive_scan(
     scan_id: str | None = None,
     source_mode: SourceMode = SourceMode.LIVE,
     folder: Path | None = None,
+    verify: bool = False,
+    room: ControlRoom = control_room,
+    openssl: str | None = None,
+    max_verify_hosts: int = 100,
 ) -> tuple[LoadResult, PassiveScanStats]:
     """Passive scan under a verified scope: CT + DNS discovery, then RDAP, routing and
-    cloud-range enrichment of what was found, loaded as one batch."""
-    collector = build_collector(scope, source_mode, folder)
+    cloud-range enrichment of what was found. With ``verify``, the manifest-authorised
+    hosts then get the TLS / PQC audit and HTTP fingerprint. Loaded as one batch; every
+    contact (allowed, throttled or refused) goes to the audit log."""
+    collector = build_collector(scope, source_mode, folder, room=room)
     batch = collector.collect(scan_id or f"scan-passive-{uuid.uuid4()}")
-    enricher = build_enricher(scope, source_mode, folder)
+    enricher = build_enricher(scope, source_mode, folder, room=room)
     batch = enricher.enrich(batch)
-    result = load_batch(batch, graph, store, manifest_id=scope.manifest.manifest_id, mode=ScanMode.PASSIVE)
-    return result, PassiveScanStats(collector.stats, enricher.stats)
+    verification = None
+    if verify:
+        verifier = build_verifier(scope, source_mode, folder, room=room, on_event=_audit_contact(store),
+                                  openssl=openssl, max_hosts=max_verify_hosts)
+
+        async def run() -> ObservationBatch:
+            async with verifier:
+                return await verifier.verify(batch)
+
+        batch = anyio.run(run)
+        verification = verifier.stats
+    mode = ScanMode.PASSIVE_AND_VERIFY if verify else ScanMode.PASSIVE
+    result = load_batch(batch, graph, store, manifest_id=scope.manifest.manifest_id, mode=mode, room=room)
+    return result, PassiveScanStats(collector.stats, enricher.stats, verification)
+
+
+def _audit_contact(store: EvidenceStore) -> Callable[[GuardEvent], None]:
+    def record(event: GuardEvent) -> None:
+        store.audit("verifier", f"contact.{event.action}", event.url, {"method": event.method, "reason": event.reason})
+    return record
 
 
 def clients(settings: Settings) -> tuple[GraphClient, EvidenceStore]:
@@ -138,6 +169,8 @@ def main(argv: list[str] | None = None) -> int:
     group = scan.add_mutually_exclusive_group()
     group.add_argument("--record", type=Path, metavar="DIR", help="save raw crt.sh and DNS answers to DIR")
     group.add_argument("--replay", type=Path, metavar="DIR", help="read answers from DIR; no network")
+    scan.add_argument("--verify", action="store_true",
+                      help="also run the TLS/PQC audit and HTTP fingerprint on hosts the manifest authorises")
     sub.add_parser("reset", help="wipe the graph and the evidence store")
     args = parser.parse_args(argv)
 
@@ -165,9 +198,9 @@ def main(argv: list[str] | None = None) -> int:
                 else (SourceMode.LIVE, None)
             )
             result, stats = run_passive_scan(Scope(signed.manifest), graph, store, scan_id=args.scan_id,
-                                             source_mode=source_mode, folder=folder)
-            print(json.dumps({**result.__dict__, "ct_dns": stats.ct_dns.__dict__,
-                              "enrichment": stats.enrichment.__dict__}, indent=2))
+                                             source_mode=source_mode, folder=folder, verify=args.verify,
+                                             openssl=settings.openssl_bin, max_verify_hosts=settings.verify_max_hosts)
+            print(json.dumps({**result.__dict__, **asdict(stats)}, indent=2))
             return 0
         try:
             batch = read_snapshot(args.snapshot)

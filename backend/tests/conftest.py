@@ -44,3 +44,9 @@ def test_stack():
     manifest_id = register_manifest(settings.twin_dir / "signed_manifest.json", store, settings.trusted_keys)
     yield graph, store, manifest_id
     graph.close()
+
+
+@pytest.fixture
+def anyio_backend():
+    """Async tests run on asyncio only (the app does; trio is not a dependency)."""
+    return "asyncio"

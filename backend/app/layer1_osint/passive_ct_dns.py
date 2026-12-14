@@ -10,8 +10,9 @@ What it emits (all ``Observed``):
   seen dates and whether it currently resolves.
 * ``TLSCertificate`` for recent certificates (PEM downloaded from crt.sh):
   SHA-256 key, SANs, issuer tier (DV/OV/EV from policy OIDs), subject O,
-  validity, key type and size. ``pqc_status`` stays ``unknown``: CT shows
-  the certificate, not the negotiated key exchange (that is the TLS auditor's job).
+  validity, key type and size. ``pqc_status`` is not set: CT shows the
+  certificate, not the negotiated key exchange (that is the TLS auditor's job),
+  and asserting ``unknown`` here would overwrite a probed result on replay.
 * ``IPAddress`` + ``RESOLVES_TO`` for A/AAAA answers.
 * ``CNAME_DELEGATES`` to in-scope names or to a ``ThirdPartyVendor``; a CNAME
   whose target does not resolve is flagged ``dangling``.
@@ -226,7 +227,6 @@ def parse_certificate(pem: str) -> dict[str, Any]:
         "key_size": key_size,
         "signature_algorithm": getattr(cert.signature_algorithm_oid, "_name", None)
         or cert.signature_algorithm_oid.dotted_string,
-        "pqc_status": "unknown",
     }
     return {
         "fingerprint": cert.fingerprint(hashes.SHA256()).hex(),
