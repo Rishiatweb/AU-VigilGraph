@@ -16,6 +16,7 @@ from datetime import datetime
 from enum import StrEnum
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit, urlunsplit
 
 import httpx
 import tldextract
@@ -193,3 +194,29 @@ def http_get_text(
         if attempt < retries - 1:
             sleep(backoff_seconds * (2**attempt))
     raise RuntimeError(f"{url} unavailable: {last}")
+
+
+def safe_url(url: str | None) -> str | None:
+    """A URL fit for storage: query values replaced, credentials and fragment dropped.
+
+    Signed URLs carry tokens in the query (``?sig=...``, ``?token=...``); the parameter
+    names stay so the evidence still reads, valueless flags such as ``?wsdl`` are kept.
+    """
+    if not url:
+        return url
+    try:
+        parts = urlsplit(url)
+        netloc = parts.netloc.rsplit("@", 1)[-1]
+    except ValueError:
+        return "[unparseable url]"
+    query = "&".join(p if "=" not in p else p.split("=", 1)[0] + "=[redacted]"
+                     for p in parts.query.split("&") if p)
+    return urlunsplit((parts.scheme, netloc, parts.path, query, ""))
+
+
+_URL_IN_TEXT = re.compile(r"(?:https?|wss?)://[^\s'\"<>]+")
+
+
+def safe_text(text: str) -> str:
+    """``safe_url`` applied to every URL inside free text, such as an error message."""
+    return _URL_IN_TEXT.sub(lambda m: safe_url(m.group(0)) or "", text)

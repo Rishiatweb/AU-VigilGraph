@@ -279,7 +279,8 @@ async def test_identity_provider_redirect_is_recorded_not_followed():
     auth = edges(obs, EdgeType.AUTHENTICATES_VIA)
     assert auth == {(f"mail.{ROOT}", "microsoftonline.com"): {"protocol": "oidc",
                                                               "redirect_host": "login.microsoftonline.com"}}
-    assert node(obs, NodeLabel.SUBDOMAIN, f"mail.{ROOT}").properties["attributes"]["redirects_out_of_scope_to"] == target
+    assert node(obs, NodeLabel.SUBDOMAIN, f"mail.{ROOT}").properties["attributes"]["redirects_out_of_scope_to"] == (
+        "https://login.microsoftonline.com/tenant/oauth2/v2.0/authorize?client_id=[redacted]&scope=[redacted]")
     assert vendors == 1
 
 
@@ -333,3 +334,28 @@ async def test_record_then_replay(tmp_path):
     replayed = await HttpFingerprinter(SCOPE, None, SourceMode.REPLAY, tmp_path).fingerprint(f"netbanking.{ROOT}")
     assert replayed == recorded
     assert [o.observation_id for o in build(replayed)[0]] == [o.observation_id for o in build(recorded)[0]]
+
+
+@pytest.mark.anyio
+async def test_signed_url_values_never_reach_evidence():
+    """Query values in the final URL, redirect chain, Location header, script and favicon URLs are not stored."""
+    net = Net({
+        f"https://netbanking.{ROOT}/": httpx.Response(302, headers={
+            "location": f"https://netbanking.{ROOT}/login?state=STATE-TOKEN-1&sig=SIG-TOKEN-2"}),
+        f"https://netbanking.{ROOT}/login?state=STATE-TOKEN-1&sig=SIG-TOKEN-2": httpx.Response(200, text=(
+            "<title>Login</title><link rel=icon href='/fav.ico?v=ICON-TOKEN-3'>"
+            "<script src='https://code.jquery.com/jquery-1.12.4.min.js?token=SCRIPT-TOKEN-4'></script>"),
+            headers={"content-type": "text/html", "content-location": "/login?session=LOC-TOKEN-5"}),
+        f"https://netbanking.{ROOT}/fav.ico?v=ICON-TOKEN-3": httpx.Response(200, content=ICO),
+    })
+    target = "https://login.microsoftonline.com/t/oauth2/authorize?client_id=1&state=OUT-TOKEN-6"
+    mail = Net({f"https://mail.{ROOT}/": httpx.Response(302, headers={"location": target})})
+    records = [await fingerprinter(net).fingerprint(f"netbanking.{ROOT}"),
+               await fingerprinter(mail).fingerprint(f"mail.{ROOT}")]
+    text = json.dumps([o.model_dump(mode="json") for r in records for o in build(r)[0]])
+    for token in ("STATE-TOKEN-1", "SIG-TOKEN-2", "ICON-TOKEN-3", "SCRIPT-TOKEN-4", "LOC-TOKEN-5", "OUT-TOKEN-6"):
+        assert token not in text, token
+    assert f"https://netbanking.{ROOT}/login?state=[redacted]&sig=[redacted]" in text
+    obs, _, _ = build(records[0])  # detection still reads the raw URL: the version comes from the path
+    assert set(edges(obs, EdgeType.RUNS_TECH)) == {(f"netbanking.{ROOT}", "cpe:2.3:a:jquery:jquery:1.12.4:*:*:*:*:*:*:*")}
+

@@ -45,7 +45,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
-from urllib.parse import urljoin, urlsplit, urlunsplit
+from urllib.parse import urljoin, urlsplit
 
 import httpx
 
@@ -54,7 +54,7 @@ from app.layer0_governance.manifest import Scope
 from app.schemas import EdgeType, NodeLabel, Observation, Source, canonical_key
 from app.schemas.nodes import ApiDiscoveryMethod, ApiType, AuthScheme
 
-from .base import ObservationFactory, Recorder, ReplayMissError, SourceMode
+from .base import ObservationFactory, Recorder, ReplayMissError, SourceMode, safe_url
 from .http_fingerprint import (
     HttpObservationBuilder,
     _content_type,
@@ -157,24 +157,6 @@ def redact(text: str) -> str:
     text = _TOKEN_LITERAL.sub(token, text)
     text = _EDGE_TAIL.sub(lambda m: m.group(0) if readable(m.group(2)) else f"{m.group(1)}[redacted]", text)
     return _EDGE_HEAD.sub(lambda m: m.group(0) if readable(m.group(1)) else f"[redacted]{m.group(2)}", text)
-
-
-def safe_url(url: str | None) -> str | None:
-    """A URL fit for storage: query values replaced, credentials and fragment dropped.
-
-    Signed URLs carry tokens in the query (``?sig=...``, ``?token=...``); the parameter
-    names stay so the evidence still reads, valueless flags such as ``?wsdl`` are kept.
-    """
-    if not url:
-        return url
-    try:
-        parts = urlsplit(url)
-        netloc = parts.netloc.rsplit("@", 1)[-1]
-    except ValueError:
-        return "[unparseable url]"
-    query = "&".join(p if "=" not in p else p.split("=", 1)[0] + "=[redacted]"
-                     for p in parts.query.split("&") if p)
-    return urlunsplit((parts.scheme, netloc, parts.path, query, ""))
 
 
 @dataclass(frozen=True)

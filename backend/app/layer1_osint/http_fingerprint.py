@@ -54,7 +54,7 @@ from app.layer0_governance.http_guard import (
 from app.layer0_governance.manifest import Scope
 from app.schemas import EdgeType, NodeLabel, Observation, Source
 
-from .base import ObservationFactory, Recorder, SourceMode, registrable_domain
+from .base import ObservationFactory, Recorder, SourceMode, registrable_domain, safe_text, safe_url
 from .tech_signatures import detect
 
 MAX_SCRIPTS = 200
@@ -262,6 +262,20 @@ def redact_set_cookie(value: str) -> str:
     return f"{name}=<redacted>" + (f";{rest}" if rest else "")
 
 
+#: Response headers whose value is a URL that may carry tokens (OAuth state, signed links).
+_URL_HEADERS = frozenset({"location", "content-location", "refresh", "link"})
+
+
+_HEADER_QUERY_VALUE = re.compile(r"([?&][^=&\s;<>\"']+=)[^&\s;<>\"'#]+")
+
+
+def safe_headers(headers: list[list[str]]) -> list[list[str]]:
+    """Headers as stored in evidence: URL-valued headers (absolute or relative) lose their query values
+    and credentials."""
+    return [[k, _HEADER_QUERY_VALUE.sub(r"\1[redacted]", safe_text(v)) if k.lower() in _URL_HEADERS else v]
+            for k, v in headers]
+
+
 def cookie_flags(headers: list[list[str]]) -> list[dict[str, Any]]:
     flags = []
     for k, v in headers:
@@ -467,6 +481,7 @@ class HttpObservationBuilder:
         headers: list[list[str]] = page["headers"]
         body = base64.b64decode(page["body_b64"])
         final_url = page["url"]
+        shown = safe_url(final_url)  # every stored copy of a URL loses its query values
         final_host = (urlsplit(final_url).hostname or host).lower()
         subject = final_host if final_host != host and self.scope.allows_verification(final_host) else host
         content_type = _content_type(headers)
@@ -476,14 +491,15 @@ class HttpObservationBuilder:
             lower.setdefault(k.lower(), v)
 
         payload: dict[str, Any] = {
-            "requested_url": page.get("requested_url"), "final_url": final_url,
-            "status": page["status"], "headers": headers, "redirect_chain": page["redirect_chain"],
+            "requested_url": safe_url(page.get("requested_url")), "final_url": shown,
+            "status": page["status"], "headers": safe_headers(headers),
+            "redirect_chain": [safe_url(u) for u in page["redirect_chain"]],
             "truncated": page["truncated"], "body_sha256": hashlib.sha256(body).hexdigest(), "body_bytes": len(body),
         }
         props: dict[str, Any] = {"http_status": page["status"]}
-        attributes: dict[str, Any] = {"final_url": final_url, "content_type": content_type or None}
+        attributes: dict[str, Any] = {"final_url": shown, "content_type": content_type or None}
         if page["redirect_chain"]:
-            attributes["redirect_chain"] = page["redirect_chain"]
+            attributes["redirect_chain"] = [safe_url(u) for u in page["redirect_chain"]]
         if page["truncated"]:
             attributes["body_truncated"] = True
         present = {h: lower[h][:MAX_HEADER_VALUE] for h in (*SECURITY_HEADERS, *ENVIRONMENT_HEADERS) if h in lower}
@@ -506,14 +522,14 @@ class HttpObservationBuilder:
             data = base64.b64decode(fav["body_b64"])
             if looks_like_image(data):
                 props["favicon_mmh3"] = favicon_hash(data)
-                payload["favicon"] = {"url": fav["url"], "sha256": hashlib.sha256(data).hexdigest(),
+                payload["favicon"] = {"url": safe_url(fav["url"]), "sha256": hashlib.sha256(data).hexdigest(),
                                       "mmh3": props["favicon_mmh3"]}
         props["attributes"] = {k: v for k, v in attributes.items() if v is not None}
         props = {k: v for k, v in props.items() if v is not None}
-        evidence = {"type": "http_headers", "payload": payload, "source_url": final_url}
+        evidence = {"type": "http_headers", "payload": payload, "source_url": shown}
         out.append(self._host_node(subject, props, evidence))
         if subject != host:
-            out.append(self._host_node(host, {"attributes": {"redirects_to": final_url}}, evidence))
+            out.append(self._host_node(host, {"attributes": {"redirects_to": shown}}, evidence))
 
         subject_label = self.host_label(subject)
         techs = 0
@@ -522,9 +538,10 @@ class HttpObservationBuilder:
         cookie_names = [c["name"] for c in cookies]
         for match in detect(((k, v) for k, v in headers if k.lower() != "set-cookie"), cookie_names,
                             parsed.generator if parsed else None, [u for u, _ in scripts]):
-            ev = {"type": "html_snippet" if match.field == "script" else "http_headers", "source_url": final_url,
-                  "payload": {"page_url": final_url, "signature": match.name, "signature_set": "builtin/1",
-                              "field": match.field, "value": match.value}}
+            value = safe_url(match.value) if match.field == "script" else match.value
+            ev = {"type": "html_snippet" if match.field == "script" else "http_headers", "source_url": shown,
+                  "payload": {"page_url": shown, "signature": match.name, "signature_set": "builtin/1",
+                              "field": match.field, "value": value}}
             props_t = {"vendor": match.vendor, "product": match.product, "category": match.category.value}
             if match.version:
                 props_t["version"] = match.version
@@ -541,14 +558,14 @@ class HttpObservationBuilder:
             if key:
                 by_vendor.setdefault(key, []).append((url, sri))
         for vendor, items in sorted(by_vendor.items())[:MAX_VENDORS]:
-            urls = sorted({u for u, _ in items})
-            ev = {"type": "html_snippet", "source_url": final_url,
-                  "payload": {"page_url": final_url, "scripts": [{"src": u, "integrity": s} for u, s in items]}}
+            urls = sorted({safe_url(u) or u for u, _ in items})
+            ev = {"type": "html_snippet", "source_url": shown,
+                  "payload": {"page_url": shown, "scripts": [{"src": safe_url(u), "integrity": s} for u, s in items]}}
             out.append(self.f.node(Source.HTTP_FINGERPRINT, NodeLabel.THIRD_PARTY_VENDOR, vendor,
                                    _vendor_props(vendor, "script"), ev, CONF_VENDOR))
             out.append(self.f.edge(Source.HTTP_FINGERPRINT, EdgeType.LOADS_SCRIPT, subject_label, subject,
                                    NodeLabel.THIRD_PARTY_VENDOR, vendor,
-                                   {"script_url": urls[0], "page_url": final_url,
+                                   {"script_url": urls[0], "page_url": shown,
                                     "sri_present": all(s for _, s in items),
                                     "attributes": {"script_urls": urls}}, ev, CONF_VENDOR))
             vendors.add(vendor)
@@ -561,8 +578,8 @@ class HttpObservationBuilder:
                 if key:
                     by_csp.setdefault(key, set()).update(directives)
             for vendor, directives in sorted(by_csp.items())[:MAX_VENDORS]:
-                ev = {"type": "csp_header", "source_url": final_url,
-                      "payload": {"page_url": final_url, "content_security_policy": policy[:8192]}}
+                ev = {"type": "csp_header", "source_url": shown,
+                      "payload": {"page_url": shown, "content_security_policy": policy[:8192]}}
                 out.append(self.f.node(Source.HTTP_FINGERPRINT, NodeLabel.THIRD_PARTY_VENDOR, vendor,
                                        _vendor_props(vendor, "csp"), ev, CONF_CSP))
                 out.append(self.f.edge(Source.HTTP_FINGERPRINT, EdgeType.DEPENDS_ON, subject_label, subject,
@@ -572,8 +589,8 @@ class HttpObservationBuilder:
                 vendors.add(vendor)
 
         for vendor, kind in sorted(edge_vendors(headers).items()):
-            ev = {"type": "http_headers", "source_url": final_url,
-                  "payload": {"page_url": final_url,
+            ev = {"type": "http_headers", "source_url": shown,
+                  "payload": {"page_url": shown,
                               "headers": [[k, v] for k, v in headers if k.lower() != "set-cookie"]}}
             out.append(self.f.node(Source.HTTP_FINGERPRINT, NodeLabel.THIRD_PARTY_VENDOR, vendor,
                                    {"name": KNOWN_VENDORS[vendor][0], "category": KNOWN_VENDORS[vendor][1]},
@@ -587,10 +604,11 @@ class HttpObservationBuilder:
     def _external_redirect(self, host: str, page: dict[str, Any], out: list[Observation]) -> list[Observation]:
         target = page["target"]
         target_host = (urlsplit(target).hostname or "").lower()
-        evidence = {"type": "http_headers", "source_url": page["url"],
-                    "payload": {"requested_url": page["url"], "redirect_chain": page.get("chain", []),
-                                "blocked_target": target, "reason": page["message"]}}
-        out.append(self._host_node(host, {"attributes": {"redirects_out_of_scope_to": target}}, evidence))
+        evidence = {"type": "http_headers", "source_url": safe_url(page["url"]),
+                    "payload": {"requested_url": safe_url(page["url"]),
+                                "redirect_chain": [safe_url(u) for u in page.get("chain", [])],
+                                "blocked_target": safe_url(target), "reason": safe_text(page["message"])}}
+        out.append(self._host_node(host, {"attributes": {"redirects_out_of_scope_to": safe_url(target)}}, evidence))
         vendor = self._vendor_key(target_host)
         if vendor and vendor in IDENTITY_PROVIDERS:
             out.append(self.f.node(Source.HTTP_FINGERPRINT, NodeLabel.THIRD_PARTY_VENDOR, vendor,
