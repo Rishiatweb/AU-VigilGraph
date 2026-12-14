@@ -14,6 +14,7 @@ class RiskResult(Contract):
     inputs: RiskInputs
     evidence_ids: list[str] = Field(min_length=1)
     contributions: dict[str, float]
+    effective_vulnerability: float
     pre_floor: float
     floor: float
     risk_score: RiskScore
@@ -22,20 +23,23 @@ class RiskResult(Contract):
 
 def score_risk(inputs: RiskInputs, *, evidence_ids: Iterable[str]) -> RiskResult:
     """Return points after confidence weighting, with the KEV floor applied last."""
+    # A full JSON dump materializes the schema default V=0. When both raw
+    # metrics exist they take precedence over this default, even after replay.
     cvss, percentile = inputs.cvss_score, inputs.epss_percentile
     if cvss is not None and percentile is not None:
         v = cvss / 10 * percentile
-        if "vulnerability" in inputs.model_fields_set and not isclose(inputs.vulnerability, v):
+        if inputs.vulnerability != 0 and not isclose(inputs.vulnerability, v):
             raise ValueError("vulnerability disagrees with CVSS and EPSS percentile")
         inputs = inputs.model_copy(update={"vulnerability": v})
-    elif (cvss is not None or percentile is not None) and "vulnerability" not in inputs.model_fields_set:
-        raise ValueError("Provide both CVSS and EPSS percentile or explicit vulnerability")
+    elif (cvss is not None or percentile is not None) and inputs.vulnerability == 0:
+        raise ValueError("Provide both CVSS and EPSS percentile or a nonzero precomputed vulnerability")
 
     q = inputs.confidence
+    effective = max(inputs.vulnerability, inputs.kev_floor)
     points = {
         "exposure": 25 * q * inputs.exposure,
         "criticality": 25 * q * inputs.criticality,
-        "vulnerability": 30 * q * max(inputs.vulnerability, inputs.kev_floor),
+        "vulnerability": 30 * q * effective,
         "blast_radius": 20 * q * inputs.blast_radius,
     }
     pre_floor = fsum(points.values())
@@ -43,6 +47,7 @@ def score_risk(inputs: RiskInputs, *, evidence_ids: Iterable[str]) -> RiskResult
     score = max(pre_floor, floor)
     return RiskResult(
         inputs=inputs, evidence_ids=sorted(set(evidence_ids)), contributions=points,
+        effective_vulnerability=effective,
         pre_floor=pre_floor, floor=floor, risk_score=score, severity=severity_for(score),
     )
 
