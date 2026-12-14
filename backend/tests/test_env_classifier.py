@@ -72,3 +72,24 @@ def test_production_fallback_requires_scope_and_direct_evidence():
 def test_default_never_overrides_conflicts():
     asset, obs = fixture("qa.example", page_title="Production")
     assert classify_environment(asset, [obs], in_scope=True).environment == Environment.UNKNOWN
+
+
+@pytest.mark.parametrize("attributes,expected", [
+    ({"security_headers": {"X-Environment": "UAT"}}, "UAT"),
+    ({"page_title": "QA portal"}, "QA"),
+    ({"page_title": "QA", "security_headers": {"x-app-environment": "UAT"}}, "Unknown"),
+    ({"environment": "QA"}, "Production"),
+    ({"page_title": 42, "security_headers": []}, "Production"),
+])
+def test_root_page_evidence(attributes, expected):
+    asset = NodeRef(label="RootDomain", key="bank.example")
+    obs = Observation(
+        scan_id="t1", source="http_fingerprint", kind="node", label=asset.label, key=asset.key,
+        confidence=1, evidence_status="Observed", properties={"attributes": attributes},
+        raw_evidence={"type": "http_headers", "payload": attributes},
+    )
+    result = classify_environment(asset, [obs], in_scope=True)
+    assert result.environment == expected
+    assert result.evidence_ids == (obs.evidence_id,)
+    if expected == "Production":
+        assert classify_environment(asset, [obs]).environment == Environment.UNKNOWN
