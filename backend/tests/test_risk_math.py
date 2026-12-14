@@ -58,3 +58,19 @@ def test_distinct_degree():
     assert blast_radius(CyElements(nodes=nodes[:1], edges=[])) == {"a": 0}
     with pytest.raises(ValueError):
         blast_radius(CyElements(nodes=nodes[:1], edges=edges))
+
+
+def test_score_survives_full_json_round_trip():
+    data = inputs(cvss_score=8, epss_percentile=.7, kev_listed=True, kev_floor=.9)
+    replay = RiskInputs.model_validate_json(data.model_dump_json())
+    result = score_risk(replay, evidence_ids=["e1"])
+    assert result == score_risk(data, evidence_ids=["e1"])
+    assert result.inputs.vulnerability == pytest.approx(.56)
+    assert result.effective_vulnerability == .9
+    assert result.contributions["vulnerability"] == pytest.approx(5.4)
+
+
+def test_partial_metrics_stay_invalid_after_serialization():
+    replay = RiskInputs.model_validate_json(inputs(cvss_score=8).model_dump_json())
+    with pytest.raises(ValueError):
+        score_risk(replay, evidence_ids=["e1"])

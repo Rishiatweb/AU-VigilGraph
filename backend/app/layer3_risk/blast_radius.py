@@ -4,7 +4,11 @@ from app.schemas import CyElements
 
 
 def blast_radius(graph: CyElements) -> dict[str, float]:
-    """Count distinct neighbours in either direction, excluding self loops."""
+    """Count distinct neighbours in either direction, excluding self loops.
+
+    Degree is local to the snapshot. All leaves in a star receive 1/(N-1),
+    so this baseline cannot distinguish their downstream business impact.
+    """
     neighbours = {node.data.id: set() for node in graph.nodes}
     for edge in graph.edges:
         a, b = edge.data.source, edge.data.target
