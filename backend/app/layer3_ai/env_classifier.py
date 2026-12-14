@@ -25,7 +25,7 @@ class EnvironmentResult:
     matched_rules: tuple[str, ...]
     evidence_ids: tuple[str, ...]
     evidence_status: EvidenceStatus = EvidenceStatus.INFERRED
-    rule_version: str = "environment-rules/1.1"
+    rule_version: str = "environment-rules/1.2"
 
 
 def classify_environment(
@@ -50,14 +50,22 @@ def classify_environment(
             continue
 
         # Whitelist input fields to keep twin labels and previous predictions out.
-        fields = {"page_title": (obs.properties.get("page_title") or "", 0.7)}
+        page = obs.properties
+        if asset.label == NodeLabel.ROOT_DOMAIN:
+            # RootDomain has no top-level page fields in the observation contract.
+            page = page.get("attributes") or {}
+            if not isinstance(page, dict):
+                page = {}
+        title = page.get("page_title")
+        fields = {"page_title": (title if isinstance(title, str) else "", 0.7)}
         if asset.label in (NodeLabel.SUBDOMAIN, NodeLabel.ROOT_DOMAIN):
             fields["hostname"] = (asset.key, 0.9)
             if in_scope:
                 fallback[obs.evidence_id] = max(fallback.get(obs.evidence_id, 0.0), obs.confidence)
         elif asset.label == NodeLabel.API_ENDPOINT:
             fields["hostname"] = (urlsplit(asset.key).hostname or "", 0.9)
-        for name, value in (obs.properties.get("security_headers") or {}).items():
+        headers = page.get("security_headers")
+        for name, value in (headers.items() if isinstance(headers, dict) else ()):
             if isinstance(value, str) and name.lower() in {"x-environment", "x-app-environment"}:
                 fields[name.lower()] = (value, 0.8)
 
