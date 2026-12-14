@@ -99,7 +99,7 @@ def test_certificates_parsed_with_expiry_and_unknown_pqc(batch):
     assert ov.properties["subject_org"] == "FinBank Demo Limited"
     assert ov.properties["key_type"] == "RSA" and ov.properties["key_size"] == 2048
     assert ov.properties["not_after"].startswith("2027-06-01")
-    assert {c.properties["pqc_status"] for c in certs.values()} == {"unknown"}
+    assert not any("pqc_status" in c.properties for c in certs.values())  # CT cannot know key exchange
     assert all(c.evidence_id and c.raw_evidence.source_url.startswith("https://crt.sh/?d=") for c in certs.values())
 
 

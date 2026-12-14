@@ -1,0 +1,335 @@
+"""#8 (part 3): HTTP fingerprinting through the scope guard."""
+
+import base64
+import datetime as dt
+import json
+import socket
+
+import httpx
+import pytest
+
+from app.layer0_governance.control_room import ControlRoom
+from app.layer0_governance.http_guard import AddressPolicy, HostRateLimiter, HttpGuard
+from app.layer0_governance.manifest import Scope
+from app.layer1_osint.base import ObservationFactory, SourceMode
+from app.layer1_osint.http_fingerprint import (
+    HttpFingerprinter,
+    HttpObservationBuilder,
+    auth_protocol,
+    cookie_flags,
+    csp_hosts,
+    edge_vendors,
+    favicon_hash,
+    looks_like_image,
+    murmur3_32,
+    parse_page,
+    redact_set_cookie,
+)
+from app.layer1_osint.tech_signatures import detect
+from app.schemas import EdgeType, NodeLabel, ScopeManifest
+
+NOW = dt.datetime(2026, 12, 14, 6, 0, tzinfo=dt.timezone.utc)
+ROOT = "finbank-demo.internal"
+SCOPE = Scope(ScopeManifest(
+    manifest_id="m", organisation="FinBank Demo", root_domains=[ROOT], cidrs=["203.0.113.0/24"],
+    verification_domains=[ROOT], authorised_by="test",
+    issued_at=NOW - dt.timedelta(days=1), expires_at=NOW + dt.timedelta(days=30),
+))
+ICO = b"\x00\x00\x01\x00\x01\x00\x10\x10" + bytes(range(64))
+
+
+# --- pure helpers --------------------------------------------------------------------------
+
+
+def test_murmur3_matches_mmh3_reference_values():
+    assert murmur3_32(b"foo") == -156908512
+    assert murmur3_32(b"hello") == 613153351
+    assert murmur3_32(b"foo", seed=42) == -1322301282
+    assert murmur3_32(b"") == 0
+    assert favicon_hash(ICO) == murmur3_32(base64.encodebytes(ICO))
+
+
+def test_soft_404_is_not_an_icon():
+    assert looks_like_image(ICO) and looks_like_image(b"\x89PNG\r\n") and looks_like_image(b"<svg xmlns=...>")
+    assert not looks_like_image(b"<!doctype html><title>Not found</title>")
+
+
+def test_parser_tolerates_broken_html_and_extracts_signals():
+    html = (b"<html><head><title>  NetBanking &amp; Cards |\n Login </title>"
+            b"<meta name=Generator content='WordPress 6.4.2'><link rel='shortcut icon' href='/i.ico'>"
+            b"<script src='https://code.jquery.com/jquery-1.12.4.min.js'></script>"
+            b"<script src=/app.js integrity=sha384-abc></script><div><form><input TYPE=Password name=p>"
+            b"<script>var x = '<title>fake</title>';</script>")
+    page = parse_page(html, "text/html; charset=utf-8")
+    assert page.title == "NetBanking & Cards | Login"
+    assert page.password_input and page.generator == "WordPress 6.4.2" and page.icons == ["/i.ico"]
+    assert page.scripts == [("https://code.jquery.com/jquery-1.12.4.min.js", False), ("/app.js", True)]
+    assert parse_page(b'{"status": "ok"}', "application/json") is None
+
+
+def test_charset_from_header_and_meta():
+    assert parse_page("<title>Café</title>".encode("latin-1"), "text/html; charset=iso-8859-1").title == "Café"
+    body = b"<meta charset='windows-1252'><title>\x93quoted\x94</title>"
+    assert parse_page(body, "text/html").title == "“quoted”"
+    assert parse_page(b"<title>x</title>", "text/html; charset=bogus-charset").title == "x"
+
+
+def test_cookie_values_are_redacted_and_flags_kept():
+    assert redact_set_cookie("sid=s3cr3t; Path=/; Secure; HttpOnly") == "sid=<redacted>; Path=/; Secure; HttpOnly"
+    flags = cookie_flags([["set-cookie", "sid=<redacted>; Secure; HttpOnly; SameSite=Strict"],
+                          ["Set-Cookie", "pref=<redacted>"]])
+    assert flags == [{"name": "pref", "secure": False, "httponly": False, "samesite": None},
+                     {"name": "sid", "secure": True, "httponly": True, "samesite": "Strict"}]
+
+
+def test_csp_hosts():
+    policy = ("default-src 'self'; script-src 'self' 'nonce-abc' https://js.stripe.com *.googletagmanager.com "
+              "data: blob:; img-src *; connect-src https://api.razorpay.com wss://rt.example.net; "
+              "report-uri https://r.example.org")
+    assert csp_hosts(policy) == {"api.razorpay.com": ["connect-src"], "googletagmanager.com": ["script-src"],
+                                 "js.stripe.com": ["script-src"], "rt.example.net": ["connect-src"]}
+
+
+def test_edge_vendors_and_auth_protocol():
+    assert edge_vendors([["Server", "cloudflare"], ["CF-RAY", "1"]]) == {"cloudflare.com": "cdn"}
+    assert edge_vendors([["Server", "AkamaiGHost"], ["X-Iinfo", "1"]]) == {"akamai.com": "cdn", "imperva.com": "waf"}
+    assert auth_protocol("https://login.microsoftonline.com/t/oauth2/v2.0/authorize?client_id=x&scope=openid") == "oidc"
+    assert auth_protocol("https://idp.okta.com/app/sso/saml?SAMLRequest=abc") == "saml"
+    assert auth_protocol("https://idp.example/authorize?response_type=code") == "oauth2"
+
+
+@pytest.mark.parametrize(("headers", "scripts", "expected"), [
+    ([("Server", "nginx/1.18.0 (Ubuntu)")], [], {("f5", "nginx", "1.18.0")}),
+    ([("Server", "Apache/2.4.41 (Ubuntu) OpenSSL/1.1.1f")], [],
+     {("apache", "http_server", "2.4.41"), ("openssl", "openssl", "1.1.1f")}),
+    ([("Server", "Apache-Coyote/1.1")], [], {("apache", "tomcat", None)}),
+    ([("X-Powered-By", "Express")], [], {("expressjs", "express", None)}),
+    ([("X-Powered-By", "PHP/7.4.3"), ("X-AspNet-Version", "4.0.30319")], [],
+     {("php", "php", "7.4.3"), ("microsoft", "asp.net", "4.0.30319")}),
+    ([], ["https://code.jquery.com/jquery-1.12.4.min.js", "https://code.jquery.com/ui/1.12.1/jquery-ui.min.js"],
+     {("jquery", "jquery", "1.12.4"), ("jqueryui", "jquery_ui", None)}),
+    ([], ["https://cdnjs.cloudflare.com/ajax/libs/jquery/3.5.1/jquery.min.js",
+          "https://cdn.jsdelivr.net/npm/bootstrap@4.3.1/dist/js/bootstrap.bundle.min.js"],
+     {("jquery", "jquery", "3.5.1"), ("getbootstrap", "bootstrap", "4.3.1")}),
+    # The same product with and without a version on one page: keep only the versioned one.
+    ([], ["/static/jquery.min.js", "https://code.jquery.com/jquery-3.6.0.min.js"], {("jquery", "jquery", "3.6.0")}),
+    ([("Server", "nginx/1.18.0;rm -rf")], [], {("f5", "nginx", "1.18.0")}),
+    ([("Server", "SecretServer"), ("X-Powered-By", "Expressive")], ["/my-jquery-plugin.js"], set()),
+])
+def test_signatures(headers, scripts, expected):
+    found = {(m.vendor, m.product, m.version) for m in detect(headers, [], None, scripts)}
+    assert found == expected
+    for m in detect(headers, [], None, scripts):
+        assert m.cpe.startswith(f"cpe:2.3:a:{m.vendor}:{m.product}:") and m.cpe.count(":") == 12
+
+
+def test_cookie_and_generator_signals():
+    found = {(m.product, m.version, m.field) for m in detect([], ["PHPSESSID"], "WordPress 6.4.2", [])}
+    assert found == {("php", None, "cookie"), ("wordpress", "6.4.2", "meta:generator")}
+
+
+# --- live fetching through the guard (mock network) -----------------------------------------
+
+
+class Net:
+    def __init__(self, routes, fail=()):
+        self.routes, self.fail, self.seen = routes, set(fail), []
+
+    def __call__(self, request):
+        url = str(request.url)
+        self.seen.append(url)
+        assert "cookie" not in {k.lower() for k in request.headers}
+        if url in self.fail:
+            raise httpx.ConnectError("connection refused", request=request)
+        return self.routes.get(url, httpx.Response(404, text="<html><title>Not Found</title></html>",
+                                                   headers={"content-type": "text/html"}))
+
+
+def resolver(mapping):
+    async def resolve(host, port):
+        if host not in mapping:
+            raise socket.gaierror("nxdomain")
+        return mapping[host]
+    return resolve
+
+
+def fingerprinter(net, *, mapping=None, mode=SourceMode.LIVE, folder=None, events=None):
+    mapping = mapping or {h: ["203.0.113.10"] for h in (f"www.{ROOT}", ROOT, f"netbanking.{ROOT}",
+                                                         f"mail.{ROOT}", f"api.{ROOT}")}
+    guard = HttpGuard(SCOPE, ControlRoom(), transport=httpx.MockTransport(net), rate_limiter=HostRateLimiter(30),
+                      address_policy=AddressPolicy(SCOPE, resolver(mapping)), now=lambda: NOW,
+                      on_event=(events.append if events is not None else None))
+    return HttpFingerprinter(SCOPE, guard, mode, folder)
+
+
+LOGIN_PAGE = (
+    "<html><head><title>FinBank NetBanking | Login</title><link rel=icon href=/static/fav.ico>"
+    "<script src='https://code.jquery.com/jquery-1.12.4.min.js'></script>"
+    "<script src='https://www.googletagmanager.com/gtm.js?id=GTM-1' integrity='sha384-x'></script>"
+    "<script src='https://static.finbank-demo.internal/app.js'></script></head>"
+    "<body><form action=/session><input type=password name=pin></form></body></html>"
+)
+
+
+def login_routes():
+    return {
+        f"https://netbanking.{ROOT}/": httpx.Response(200, text=LOGIN_PAGE, headers=[
+            ("content-type", "text/html; charset=utf-8"), ("server", "nginx/1.18.0"),
+            ("strict-transport-security", "max-age=31536000"),
+            ("content-security-policy", "script-src 'self' code.jquery.com https://js.stripe.com"),
+            ("set-cookie", "sid=SECRET-SESSION; Secure; HttpOnly"), ("set-cookie", "lang=en"),
+            ("x-environment", "Production"),
+        ]),
+        f"https://netbanking.{ROOT}/static/fav.ico": httpx.Response(200, content=ICO,
+                                                                     headers={"content-type": "image/x-icon"}),
+    }
+
+
+def build(record, scope=SCOPE):
+    label = lambda h: NodeLabel.ROOT_DOMAIN if h == ROOT else NodeLabel.SUBDOMAIN  # noqa: E731
+    observations, techs, vendors = HttpObservationBuilder(ObservationFactory("s", NOW), scope, label).build(record)
+    return observations, techs, vendors
+
+
+def node(observations, label, key, source="http_fingerprint"):
+    return next(o for o in observations if o.kind == "node" and o.label is label and o.key == key
+                and o.source == source)
+
+
+def edges(observations, edge_type):
+    return {(o.edge.from_key, o.edge.to_key): o.properties for o in observations
+            if o.kind == "edge" and o.edge.type is edge_type}
+
+
+@pytest.mark.anyio
+async def test_login_page_fingerprint():
+    net = Net(login_routes())
+    record = await fingerprinter(net).fingerprint(f"netbanking.{ROOT}")
+    assert net.seen == [f"https://netbanking.{ROOT}/", f"https://netbanking.{ROOT}/static/fav.ico"]
+    assert "SECRET-SESSION" not in json.dumps(record)  # cookie values never recorded
+
+    obs, techs, vendors = build(record)
+    host = node(obs, NodeLabel.SUBDOMAIN, f"netbanking.{ROOT}").properties
+    assert host["http_status"] == 200 and host["page_title"] == "FinBank NetBanking | Login"
+    assert host["is_login_portal"] is True and host["is_admin_interface"] is False
+    assert host["favicon_mmh3"] == favicon_hash(ICO)
+    assert host["security_headers"]["x-environment"] == "Production"
+    assert set(host["attributes"]["missing_security_headers"]) == {"x-content-type-options", "x-frame-options",
+                                                                   "referrer-policy"}
+    assert [c["name"] for c in host["attributes"]["cookie_flags"]] == ["lang", "sid"]
+    assert "SECRET-SESSION" not in json.dumps([o.model_dump(mode="json") for o in obs])
+
+    runs = edges(obs, EdgeType.RUNS_TECH)
+    assert set(runs) == {(f"netbanking.{ROOT}", "cpe:2.3:a:f5:nginx:1.18.0:*:*:*:*:*:*:*"),
+                         (f"netbanking.{ROOT}", "cpe:2.3:a:jquery:jquery:1.12.4:*:*:*:*:*:*:*")}
+    loads = edges(obs, EdgeType.LOADS_SCRIPT)
+    assert set(loads) == {(f"netbanking.{ROOT}", "jquery.com"), (f"netbanking.{ROOT}", "googletagmanager.com")}
+    assert loads[(f"netbanking.{ROOT}", "jquery.com")]["sri_present"] is False
+    assert loads[(f"netbanking.{ROOT}", "googletagmanager.com")]["sri_present"] is True
+    csp = edges(obs, EdgeType.DEPENDS_ON)
+    assert set(csp) == {(f"netbanking.{ROOT}", "jquery.com"), (f"netbanking.{ROOT}", "stripe.com")}
+    assert (techs, vendors) == (2, 3)  # own static host is not a vendor
+
+
+@pytest.mark.anyio
+async def test_redirect_to_another_authorised_host_moves_page_facts():
+    net = Net({f"https://{ROOT}/": httpx.Response(301, headers={"location": f"https://www.{ROOT}/"}),
+               f"https://www.{ROOT}/": httpx.Response(200, text="<title>FinBank</title>",
+                                                      headers={"content-type": "text/html", "server": "AkamaiGHost"})})
+    record = await fingerprinter(net).fingerprint(ROOT)
+    obs, _, _ = build(record)
+    www = node(obs, NodeLabel.SUBDOMAIN, f"www.{ROOT}").properties
+    assert www["page_title"] == "FinBank" and www["attributes"]["redirect_chain"] == [f"https://{ROOT}/"]
+    apex = node(obs, NodeLabel.ROOT_DOMAIN, ROOT).properties  # RootDomain: no page fields, only attributes
+    assert apex == {"attributes": {"redirects_to": f"https://www.{ROOT}/"}}
+    assert set(edges(obs, EdgeType.PROTECTED_BY)) == {(f"www.{ROOT}", "akamai.com")}
+
+
+@pytest.mark.anyio
+async def test_root_domain_page_facts_fit_the_contract():
+    net = Net({f"https://{ROOT}/": httpx.Response(200, text="<title>Apex</title>", headers={"content-type": "text/html"})})
+    obs, _, _ = build(await fingerprinter(net).fingerprint(ROOT))
+    apex = node(obs, NodeLabel.ROOT_DOMAIN, ROOT).properties
+    assert set(apex) == {"attributes"} and apex["attributes"]["page_title"] == "Apex"
+
+
+@pytest.mark.anyio
+async def test_non_redirecting_apex_keeps_page_facts_nested_under_attributes():
+    """Schema guard for consumers (env classifier): a RootDomain that serves its own page carries
+    page_title and security_headers inside attributes, never as top-level properties."""
+    net = Net({f"https://{ROOT}/": httpx.Response(200, text="<title>FinBank UAT Portal</title>", headers=[
+        ("content-type", "text/html"), ("x-environment", "UAT"), ("strict-transport-security", "max-age=1")])})
+    obs, _, _ = build(await fingerprinter(net).fingerprint(ROOT))
+    apex = node(obs, NodeLabel.ROOT_DOMAIN, ROOT).properties
+    assert set(apex) == {"attributes"}
+    attrs = apex["attributes"]
+    assert "redirects_to" not in attrs and "redirect_chain" not in attrs
+    assert attrs["page_title"] == "FinBank UAT Portal"
+    assert attrs["security_headers"] == {"strict-transport-security": "max-age=1", "x-environment": "UAT"}
+    assert attrs["http_status"] == 200 and attrs["final_url"] == f"https://{ROOT}/"
+
+
+@pytest.mark.anyio
+async def test_identity_provider_redirect_is_recorded_not_followed():
+    target = "https://login.microsoftonline.com/tenant/oauth2/v2.0/authorize?client_id=1&scope=openid"
+    net = Net({f"https://mail.{ROOT}/": httpx.Response(302, headers={"location": target})})
+    record = await fingerprinter(net).fingerprint(f"mail.{ROOT}")
+    assert net.seen == [f"https://mail.{ROOT}/"]  # the IdP is never contacted
+    obs, _, vendors = build(record)
+    auth = edges(obs, EdgeType.AUTHENTICATES_VIA)
+    assert auth == {(f"mail.{ROOT}", "microsoftonline.com"): {"protocol": "oidc",
+                                                              "redirect_host": "login.microsoftonline.com"}}
+    assert node(obs, NodeLabel.SUBDOMAIN, f"mail.{ROOT}").properties["attributes"]["redirects_out_of_scope_to"] == target
+    assert vendors == 1
+
+
+@pytest.mark.anyio
+async def test_https_failure_falls_back_to_http_once():
+    net = Net({f"http://api.{ROOT}/": httpx.Response(200, json={"status": "ok"},
+                                                     headers={"x-powered-by": "Express"})},
+              fail={f"https://api.{ROOT}/"})
+    record = await fingerprinter(net).fingerprint(f"api.{ROOT}")
+    assert net.seen == [f"https://api.{ROOT}/", f"http://api.{ROOT}/"]
+    assert "favicon" not in record  # JSON, not a page: no favicon request
+    obs, techs, _ = build(record)
+    host = node(obs, NodeLabel.SUBDOMAIN, f"api.{ROOT}").properties
+    assert "page_title" not in host and "strict-transport-security" not in host["attributes"]["missing_security_headers"]
+    assert techs == 1
+
+
+@pytest.mark.anyio
+async def test_soft_404_favicon_is_ignored():
+    net = Net({f"https://www.{ROOT}/": httpx.Response(200, text="<title>x</title>", headers={"content-type": "text/html"})})
+    record = await fingerprinter(net).fingerprint(f"www.{ROOT}")
+    assert record["favicon"]["status"] == 404
+    obs, _, _ = build(record)
+    assert "favicon_mmh3" not in node(obs, NodeLabel.SUBDOMAIN, f"www.{ROOT}").properties
+
+
+@pytest.mark.anyio
+async def test_unsafe_or_unresolvable_hosts_are_not_contacted():
+    net, events = Net({}), []
+    fp = fingerprinter(net, mapping={f"www.{ROOT}": ["10.0.0.7"]}, events=events)
+    record = await fp.fingerprint(f"www.{ROOT}")
+    assert net.seen == [] and record["attempts"][-1]["type"] == "UnsafeAddressError"
+    assert events[-1].action == "refused"
+    record = await fp.fingerprint(f"mail.{ROOT}")
+    assert net.seen == [] and record["attempts"][-1]["type"] == "UnresolvableHostError"
+    assert len(fp.stats.skipped) == 2 and build(record)[0] == []
+
+
+@pytest.mark.anyio
+async def test_out_of_scope_host_is_not_fetched():
+    net = Net({})
+    assert await fingerprinter(net).fingerprint("www.other.example") is None
+    assert net.seen == []
+
+
+@pytest.mark.anyio
+async def test_record_then_replay(tmp_path):
+    net = Net(login_routes())
+    recorded = await fingerprinter(net, mode=SourceMode.RECORD, folder=tmp_path).fingerprint(f"netbanking.{ROOT}")
+    assert "SECRET-SESSION" not in (tmp_path / "http" / f"netbanking.{ROOT}.json").read_text(encoding="utf-8")
+    replayed = await HttpFingerprinter(SCOPE, None, SourceMode.REPLAY, tmp_path).fingerprint(f"netbanking.{ROOT}")
+    assert replayed == recorded
+    assert [o.observation_id for o in build(replayed)[0]] == [o.observation_id for o in build(recorded)[0]]
