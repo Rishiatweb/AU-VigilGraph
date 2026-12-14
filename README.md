@@ -2,9 +2,33 @@
 
 **Passive-first external attack surface and third-party supply-chain intelligence for AU Small Finance Bank.**
 
-AU-VigilGraph is a proposed security platform for building an evidence-backed view of an organisation’s internet-facing assets, vulnerabilities, dependencies, and changes over time. Its design combines passive OSINT, a temporal graph, reproducible risk scoring, and AI that can read collected evidence but cannot access the network.
+The prototype uses a fictional bank, FinBank Demo, to connect an inventory snapshot to graph evidence, attribution rules, environment classification and deterministic risk scoring. The repository includes FastAPI, Neo4j, PostgreSQL and offline fixtures. The dashboard, model gateway and full end-to-end workflow are still in development.
 
-> **Project status:** This repository currently contains an architectural scaffold. The application, configuration, infrastructure, test, and demo files are mostly empty placeholders. The proposal describes intended capabilities and targets; they should not be read as implemented or measured results. There is not yet a runnable application or setup procedure.
+## Run the offline checks
+
+With Python 3.12+ in an activated virtual environment, run these commands from the repository root. Dependency installation needs a package source. The tests below use local fixtures without a database.
+
+```sh
+cd backend
+python -m pip install -e ".[dev]"
+python -m pytest -q tests/test_t1_inventory.py tests/test_attribution_connector.py tests/test_attribution_ml.py tests/test_env_classifier.py tests/test_risk_math.py
+cd ..
+```
+
+## Local demo stack
+
+With Docker Compose and Make installed, run these targets from the repository root. Review [.env.example](.env.example) before starting. Use a disposable local environment.
+
+```sh
+make up
+make seed
+make ps
+make down
+```
+
+The seed target loads [T1](demo_twin/snapshot_t1_baseline.json) under the signed demo manifest. A valid manifest is required. Check service health at `http://localhost:8000/healthz` before shutdown. Volumes persist across `make down`. Final T1 replay and the joint integration check are tracked in [#4](https://github.com/Rishiatweb/AU-VigilGraph/issues/4) and [#11](https://github.com/Rishiatweb/AU-VigilGraph/issues/11).
+
+The [CMDB](demo_twin/cmdb_inventory.csv) deliberately omits three hosts. [Environment labels](demo_twin/labels_t1.json) are held out for evaluation. Keep them out of ingested evidence.
 
 ## Goals
 
@@ -39,7 +63,7 @@ The design maps to the six AUreka UC4 areas: asset discovery and attribution; en
 | Risk | Prioritization and change detection | Deterministic risk scorer, blast-radius analysis, drift engine |
 | Interface | Review and investigation | Executive dashboard, interactive graph, inventory views, evidence drawer |
 
-### Proposed risk model
+### Risk baseline
 
 The proposal defines a composite score from 0 to 100:
 
@@ -48,15 +72,15 @@ R = max(R_pre, 27 × K)
 R_pre = 100 × Q × [0.25 × E + 0.25 × C + 0.30 × max(V, K) + 0.20 × B]
 ```
 
-Here `Q` is evidence confidence; `E` is exposure; `C` is asset criticality; `V` combines CVSS severity and EPSS percentile; `K` represents CISA KEV status; and `B` represents graph blast radius. The KEV floor prevents confidence from discounting a known exploited vulnerability. The formula and inputs are design intent and have not yet been implemented or benchmarked in this repository.
+Here `Q` is evidence confidence; `E` is exposure; `C` is asset criticality; `V` combines CVSS severity and EPSS percentile; `K` represents CISA KEV status; and `B` represents graph blast radius. The KEV floor prevents confidence from discounting a known exploited vulnerability. The [scorer](backend/app/layer3_risk/risk_scorer.py) uses [normalized graph degree](backend/app/layer3_risk/blast_radius.py) for the blast-radius baseline. Benchmarking remains open.
 
 ## Repository layout
 
 ```text
-backend/       Planned FastAPI services, collectors, graph, risk, and AI modules
+backend/       FastAPI services, collectors, graph, risk, and AI modules
 frontend/      Planned React dashboard and graph interface
-infra/         Planned PostgreSQL, Neo4j, and egress-proxy configuration
-demo_twin/     Planned synthetic banking data for drift and kill-switch demos
+infra/         PostgreSQL initialization and Neo4j constraints
+demo_twin/     Synthetic inventory, held-out labels and offline recordings
 docs/          Technical proposal and AUreka UC4 pitch deck
 ```
 
@@ -69,9 +93,9 @@ The synthetic demo is intended to illustrate changes such as an exposed non-prod
 
 The proposal includes the architecture decisions, UC4 task mapping, AI containment controls, evaluation targets, deployment assumptions, and phased delivery plan. Metrics in it are targets, not achieved results.
 
-## Development
-
-There are no installation, run, or test commands yet: the backend package metadata, frontend package manifest, container definitions, compose file, Makefile, infrastructure scripts, and tests are currently empty. Add those as the implementation is built, then document verified commands here.
+- [Development plan and ownership](docs/DEVELOPMENT_PLAN.md)
+- [Graph-to-attribution contract](docs/adr/ADR-006-graph-to-attribution-handoff.md)
+- [Delivery tracker](https://github.com/Rishiatweb/AU-VigilGraph/issues/28)
 
 ## Authorization and safety
 
