@@ -45,7 +45,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import urljoin, urlsplit, urlunsplit
 
 import httpx
 
@@ -157,6 +157,24 @@ def redact(text: str) -> str:
     text = _TOKEN_LITERAL.sub(token, text)
     text = _EDGE_TAIL.sub(lambda m: m.group(0) if readable(m.group(2)) else f"{m.group(1)}[redacted]", text)
     return _EDGE_HEAD.sub(lambda m: m.group(0) if readable(m.group(1)) else f"[redacted]{m.group(2)}", text)
+
+
+def safe_url(url: str | None) -> str | None:
+    """A URL fit for storage: query values replaced, credentials and fragment dropped.
+
+    Signed URLs carry tokens in the query (``?sig=...``, ``?token=...``); the parameter
+    names stay so the evidence still reads, valueless flags such as ``?wsdl`` are kept.
+    """
+    if not url:
+        return url
+    try:
+        parts = urlsplit(url)
+        netloc = parts.netloc.rsplit("@", 1)[-1]
+    except ValueError:
+        return "[unparseable url]"
+    query = "&".join(p if "=" not in p else p.split("=", 1)[0] + "=[redacted]"
+                     for p in parts.query.split("&") if p)
+    return urlunsplit((parts.scheme, netloc, parts.path, query, ""))
 
 
 @dataclass(frozen=True)
@@ -533,13 +551,13 @@ class ApiExtractor:
     async def fetch(self, url: str) -> dict[str, Any] | None:
         host = (urlsplit(url).hostname or "").lower()
         if not self.scope.allows_verification(host):
-            self.stats.skipped.append(f"api {url}: host not authorised for verification; not fetched")
+            self.stats.skipped.append(f"api {safe_url(url)}: host not authorised for verification; not fetched")
             return None
         name = f"{host}__{hashlib.sha256(url.encode()).hexdigest()[:16]}.json"
         try:
             record = json.loads(await self.recorder.aget(name, lambda: self._live(url)))
         except ReplayMissError as exc:
-            self.stats.skipped.append(f"api {url}: {exc}")
+            self.stats.skipped.append(f"api {safe_url(url)}: {exc}")
             return None
         self.stats.requests += 1
         return record
@@ -556,12 +574,13 @@ class ApiExtractor:
             if key is None:
                 continue
             host = urlsplit(key).hostname or ""
-            evidence = {"type": "js_snippet", "source_url": script_url or page_url,
-                        "payload": {"page_url": page_url, "script_url": script_url, "script_sha256": sha,
+            evidence = {"type": "js_snippet", "source_url": safe_url(script_url or page_url),
+                        "payload": {"page_url": safe_url(page_url), "script_url": safe_url(script_url),
+                                    "script_sha256": sha,
                                     "match": hit.kind, "literal": redact(hit.raw), "snippet": hit.snippet}}
             if self.own(host):
                 if count >= MAX_ENDPOINTS_PER_SOURCE:
-                    self.stats.skipped.append(f"api {script_url or page_url}: over {MAX_ENDPOINTS_PER_SOURCE} "
+                    self.stats.skipped.append(f"api {safe_url(script_url or page_url)}: over {MAX_ENDPOINTS_PER_SOURCE} "
                                               "endpoints; rest ignored")
                     break
                 count += 1
@@ -606,7 +625,7 @@ class ApiExtractor:
                 if url in seen_bundles:
                     continue
                 if per_page >= MAX_BUNDLES_PER_PAGE or len(bundles) >= MAX_BUNDLES:
-                    self.stats.skipped.append(f"api {url}: over the bundle limit; not fetched")
+                    self.stats.skipped.append(f"api {safe_url(url)}: over the bundle limit; not fetched")
                     continue
                 seen_bundles.add(url)
                 bundles.append((url, page_url))
@@ -617,11 +636,11 @@ class ApiExtractor:
             if record is None:
                 continue
             if record.get("outcome") != "response" or record.get("status") != 200:
-                self.stats.skipped.append(f"api {script_url}: {record.get('status') or record.get('type')}")
+                self.stats.skipped.append(f"api {safe_url(script_url)}: {record.get('status') or record.get('type')}")
                 continue
             content_type = _content_type(record["headers"])
             if "html" in content_type:
-                self.stats.skipped.append(f"api {script_url}: served HTML, not JavaScript")
+                self.stats.skipped.append(f"api {safe_url(script_url)}: served HTML, not JavaScript")
                 continue
             self.stats.bundles += 1
             self._from_js(out, decode_body(_body(record), content_type), page_url, script_url)
@@ -641,25 +660,25 @@ class ApiExtractor:
         return out
 
     async def _documents_at(self, out: ApiCollection, origin: str) -> None:
+        """Probe the document paths in order. The origin counts as checked only when a document was
+        found or every path answered; any missing answer leaves its documentation status unknown."""
         for path in SPEC_PATHS:
             url = origin + path
             record = await self.fetch(url)
             if record is None:
-                return
-            if record.get("outcome") == "error" and record.get("type") not in ("OutOfScopeRedirectError",):
-                # The origin could not be reached: its documentation status stays unknown.
+                return  # not authorised, or missing from a replay: incomplete
+            if record.get("outcome") == "error" and record.get("type") != "OutOfScopeRedirectError":
                 self.stats.skipped.append(f"api {url}: {record.get('type')}")
-                return
-            out.checked_origins.add(origin)
+                return  # unreachable: incomplete
             if record.get("outcome") != "response" or record.get("status") != 200 or record.get("truncated"):
                 continue
             doc = parse_openapi(_body(record), record["url"])
             if doc is None:
                 continue
-            if record["url"] != url:  # redirected to another authorised host: that origin is covered too
-                out.checked_origins.add(_origin(record["url"]))
+            out.checked_origins.add(origin)
             self._add_document(out, doc)
             return
+        out.checked_origins.add(origin)
 
     async def _wsdl(self, out: ApiCollection) -> None:
         per_host: dict[str, int] = {}
@@ -671,19 +690,20 @@ class ApiExtractor:
             if not self.scope.allows_verification(host):
                 continue
             if fetched >= MAX_WSDL or per_host.get(host, 0) >= MAX_WSDL_PER_HOST:
-                self.stats.skipped.append(f"api {url}?wsdl: over the WSDL limit; not fetched")
+                self.stats.skipped.append(f"api {safe_url(url)}?wsdl: over the WSDL limit; not fetched")
                 continue
             per_host[host] = per_host.get(host, 0) + 1
             fetched += 1
             record = await self.fetch(url + "?wsdl")
             if record is None or record.get("outcome") != "response" or record.get("status") != 200:
                 continue
-            out.checked_origins.add(_origin(url))
+            # A WSDL documents its own service only; it says nothing about the origin's other endpoints.
             doc = parse_wsdl(_body(record), record["url"])
             if doc is not None:
                 self._add_document(out, doc)
 
     def _add_document(self, out: ApiCollection, doc: ApiDocument) -> None:
+        doc.url = safe_url(doc.url) or doc.url  # stored as doc_url and in evidence
         self.stats.documents += 1
         out.documents.append(doc)
         if doc.truncated_paths:

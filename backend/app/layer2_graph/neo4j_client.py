@@ -39,7 +39,8 @@ STATUS_RANK = {EvidenceStatus.INFERRED: 0, EvidenceStatus.OBSERVED: 1, EvidenceS
 _RANK_STATUS = {v: k for k, v in STATUS_RANK.items()}
 
 #: List properties that accumulate across observations instead of being replaced: how an element
-#: was found (DNS, CSP, JavaScript, an API document, ...) is a set every source adds to.
+#: was found (DNS, CSP, JavaScript, an API document, ...) is a set every source adds to. Each member
+#: keeps its own evidence rank in ``prop_ranks["<name>.<member>"]``.
 UNION_PROPS = frozenset({"discovered_via"})
 
 #: Bookkeeping properties managed by the ingester (never treated as domain properties).
@@ -101,10 +102,21 @@ def plan_merge(existing: dict[str, Any] | None, obs: Observation, properties: di
         if name == ATTRIBUTES and isinstance(value, dict):
             continue
         if name in UNION_PROPS and isinstance(value, list):
-            wins(name)  # keep the rank / seen bookkeeping; the value itself is a union
             old = existing.get(name)
-            old_list = old if isinstance(old, list) else []
-            merged = sorted({*map(str, old_list), *map(str, value)})
+            old_list = [str(v) for v in old] if isinstance(old, list) else []
+            # Each method keeps its own rank and time (slot "<name>.<method>"), so a method only an
+            # Inferred source reported never borrows an Observed rank. Methods stored before
+            # per-method slots existed take the list's old rank once.
+            for m in old_list:
+                if f"{name}.{m}" not in ranks and name in ranks:
+                    ranks[f"{name}.{m}"], seen[f"{name}.{m}"] = ranks[name], seen.get(name, at_iso)
+            for m in map(str, value):
+                wins(f"{name}.{m}")
+            method_slots = [k for k in ranks if k.startswith(f"{name}.")]
+            if method_slots:
+                ranks[name] = max(ranks[k] for k in method_slots)
+                seen[name] = max(seen[k] for k in method_slots)
+            merged = sorted({*old_list, *map(str, value)})
             if merged != old_list:
                 set_props[name] = merged
             continue

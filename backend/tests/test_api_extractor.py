@@ -369,3 +369,65 @@ def test_manifest_expiry_stops_the_scan():
 
     with pytest.raises(ManifestExpiredError):
         anyio.run(run)
+
+
+def test_signed_url_values_never_reach_evidence():
+    """[review] page, script and document URLs are stored without their query values."""
+    import base64
+
+    page = PAGE.replace('/static/app.js"', '/static/app.js?sig=SCRIPT-SIGNATURE-123"')
+    net = Net(routes(**{
+        f"{NB}/static/app.js?sig=SCRIPT-SIGNATURE-123": httpx.Response(
+            200, text=APP_JS, headers={"content-type": "application/javascript"}),
+        f"{NB}/openapi.json": httpx.Response(302, headers={"location": f"{NB}/docs/openapi.json?token=DOC-TOKEN-456"}),
+        f"{NB}/docs/openapi.json?token=DOC-TOKEN-456": httpx.Response(200, content=SPEC),
+    }))
+    record = {"host": f"netbanking.{ROOT}", "attempts": [{
+        "outcome": "response", "url": f"{NB}/?session=PAGE-TOKEN-789", "status": 200,
+        "headers": [["content-type", "text/html"]], "redirect_chain": [], "truncated": False,
+        "body_b64": base64.b64encode(page.encode()).decode()}]}
+
+    async def run():
+        g = guard(net)
+        api = ApiExtractor(SCOPE, g)
+        collection = await api.collect([record])
+        await g.aclose()
+        return collection, api
+
+    collection, api = anyio.run(run)
+    label = lambda h: NodeLabel.SUBDOMAIN  # noqa: E731
+    obs = ApiObservationBuilder(ObservationFactory("s", NOW), SCOPE, label).build(collection)
+    text = json.dumps([o.model_dump(mode="json") for o in obs]) + json.dumps(api.stats.skipped)
+    for token in ("SCRIPT-SIGNATURE-123", "DOC-TOKEN-456", "PAGE-TOKEN-789"):
+        assert token not in text
+    assert f"{NB}/static/app.js?sig=[redacted]" in text and f"{NB}/docs/openapi.json?token=[redacted]" in text
+    assert endpoints(obs)[f"{NB}/api/v1/accounts"]["doc_url"] == f"{NB}/docs/openapi.json?token=[redacted]"
+
+
+def test_incomplete_document_check_leaves_documented_unset(tmp_path):
+    """[review] a 404 followed by a missing replay record is not a completed check."""
+    import hashlib
+
+    live_routes = routes()
+    del live_routes[f"{NB}/openapi.json"]  # 404 for the first path
+    collect(Net(live_routes), mode=SourceMode.RECORD, folder=tmp_path)
+    url = f"{NB}/swagger.json"
+    (tmp_path / "api" / f"netbanking.{ROOT}__{hashlib.sha256(url.encode()).hexdigest()[:16]}.json").unlink()
+
+    obs, api, stats = collect(Net({}), mode=SourceMode.REPLAY, folder=tmp_path)
+    eps = endpoints(obs)
+    assert "documented" not in eps[f"{NB}/api/v1/accounts"] and "documented" not in eps[f"{NB}/api/v1/statements"]
+    # The WSDL documents its own service, and only that.
+    assert eps[f"{NB}/legacy/Svc.asmx"]["documented"] is True
+    assert any("not recorded" in s for s in api.stats.skipped)
+    assert stats.undocumented == 0
+
+
+def test_all_probes_answering_without_a_document_is_conclusive():
+    live_routes = routes()
+    del live_routes[f"{NB}/openapi.json"]
+    obs, _, stats = collect(Net(live_routes))
+    eps = endpoints(obs)
+    assert eps[f"{NB}/api/v1/accounts"]["documented"] is False
+    assert eps[f"{NB}/api/v1/accounts"]["attributes"]["documentation_checked"] == [
+        f"{NB}/openapi.json", f"{NB}/swagger.json", f"{NB}/v3/api-docs"]

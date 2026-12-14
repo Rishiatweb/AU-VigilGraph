@@ -126,6 +126,44 @@ def test_discovered_via_accumulates_across_sources():
     assert "discovered_via" not in plan_merge(state, csp, csp.properties).set_props
 
 
+def _vendor_obs(methods, status="Observed", source="http_fingerprint", payload="x"):
+    extra = {"derived_from": ["e1"]} if status == "Inferred" else {}
+    return Observation.model_validate(dict(
+        scan_id="s", source=source, kind="node", label="ThirdPartyVendor", key="chatassist-demo.example",
+        properties={"discovered_via": methods}, confidence=0.7, evidence_status=status,
+        observed_at="2026-12-13T00:00:00Z",
+        raw_evidence={"type": "model_output" if status == "Inferred" else "csp_header", "payload": payload}, **extra))
+
+
+@pytest.mark.parametrize("order", ["observed_first", "inferred_first"])
+def test_inferred_discovery_method_keeps_its_own_rank(order):
+    observed = _vendor_obs(["csp"])
+    inferred = _vendor_obs(["twin"], status="Inferred", source="rule", payload="y")
+    first, second = (observed, inferred) if order == "observed_first" else (inferred, observed)
+    state = apply(apply(None, first), second)
+    ranks = json.loads(state["prop_ranks"])
+    assert state["discovered_via"] == ["csp", "twin"]
+    assert (ranks["discovered_via.csp"], ranks["discovered_via.twin"]) == (1, 0)  # Observed, Inferred
+    assert ranks["discovered_via"] == 1  # the list's rank is that of its strongest member
+
+
+def test_both_arrival_orders_give_the_same_state():
+    observed, inferred = _vendor_obs(["csp"]), _vendor_obs(["twin"], status="Inferred", source="rule", payload="y")
+    a, b = apply(apply(None, observed), inferred), apply(apply(None, inferred), observed)
+    assert (a["discovered_via"], a["evidence_status"]) == (b["discovered_via"], b["evidence_status"])
+    assert json.loads(a["prop_ranks"]) == json.loads(b["prop_ranks"])
+    assert json.loads(a["prop_seen"]) == json.loads(b["prop_seen"])
+
+
+def test_methods_stored_before_per_method_ranks_take_the_old_list_rank():
+    legacy = {"discovered_via": ["csp"], "evidence_status": "Observed",
+              "prop_ranks": json.dumps({"discovered_via": 1}), "prop_seen": json.dumps({"discovered_via":
+                                                                                         "2026-12-12T00:00:00+00:00"})}
+    state = apply(legacy, _vendor_obs(["twin"], status="Inferred", source="rule", payload="y"))
+    ranks = json.loads(state["prop_ranks"])
+    assert (ranks["discovered_via.csp"], ranks["discovered_via.twin"], ranks["discovered_via"]) == (1, 0, 1)
+
+
 def test_reserved_property_names_rejected():
     o = obs()
     with pytest.raises(ValueError):
