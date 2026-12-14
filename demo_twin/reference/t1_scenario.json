@@ -1,0 +1,9 @@
+{
+  "advisory_id": "DEMO-UI-001",
+  "synthetic": true,
+  "as_of": "2026-12-12",
+  "technology_key": "cpe:2.3:a:finbank_demo:ui_components:1.0:*:*:*:*:*:*:*",
+  "cvss_score": 5.0,
+  "epss_percentile": 0.4,
+  "kev_listed": false
+}
