@@ -23,3 +23,18 @@ def test_t1_labels_are_separate():
     assert hosts - inventory == {
         f"{name}.finbank-demo.internal" for name in ("archive", "preview", "sandbox-cards")
     }
+
+
+def test_t1_graph_is_connected_and_replayable():
+    batch = ObservationBatch.model_validate_json((TWIN / "snapshot_t1_baseline.json").read_bytes())
+    nodes = {(o.label, o.key) for o in batch.observations if o.kind == "node"}
+    assert len({o.observation_id for o in batch.observations}) == len(batch.observations)
+    endpoints = set()
+    for obs in batch.observations:
+        if obs.edge:
+            endpoints.add((obs.edge.from_label, obs.edge.from_key))
+            endpoints.add((obs.edge.to_label, obs.edge.to_key))
+    assert endpoints == nodes
+    assert {"IPAddress", "APIEndpoint", "TLSCertificate", "ThirdPartyVendor", "Technology"} <= {
+        label for label, _ in nodes
+    }

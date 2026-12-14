@@ -25,3 +25,5 @@ Subdomain,test-loans.finbank-demo.internal,FinBank Demo
 Subdomain,test-mobile.finbank-demo.internal,FinBank Demo
 Subdomain,sandbox-payments.finbank-demo.internal,FinBank Demo
 Subdomain,sandbox-partners.finbank-demo.internal,FinBank Demo
+IPAddress,192.0.2.42,FinBank Demo
+APIEndpoint,https://login.finbank-demo.internal/api/v1/session,FinBank Demo
