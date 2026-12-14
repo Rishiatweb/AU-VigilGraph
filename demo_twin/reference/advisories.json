@@ -1,0 +1,50 @@
+{
+  "sources": {
+    "cisa": {
+      "url": "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json",
+      "retrieved_at": "2026-12-13T06:10:35.331570+00:00",
+      "response_sha256": "efe803f6ad8c0da7e5989c87c658b3ebc656f59d9b9bbc47e84506ddfc232c22",
+      "catalog_version": "2026.12.11",
+      "published": "2026-12-11T20:18:40.5654Z"
+    },
+    "first": {
+      "url": "https://api.first.org/data/v1/epss?cve=CVE-2021-44228,CVE-2021-45105",
+      "retrieved_at": "2026-12-13T06:10:35.540555+00:00",
+      "response_sha256": "bfdb40b5d00c51b633892db062bbf4d47102f7954359c27bc19b3e812e8c26d1"
+    },
+    "CVE-2021-44228": {
+      "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?cveId=CVE-2021-44228",
+      "retrieved_at": "2026-12-13T06:10:36.857806+00:00",
+      "response_sha256": "3fcd1a1041ca36507245302ee9f9f63139f92adbc1704ecd2e76425cddc17dda"
+    },
+    "CVE-2021-45105": {
+      "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?cveId=CVE-2021-45105",
+      "retrieved_at": "2026-12-13T06:10:37.990973+00:00",
+      "response_sha256": "4bb2690ee88ae2049f3b1f266708169dc30768a8c1632422a2ac7744c4e1b388"
+    }
+  },
+  "records": [
+    {
+      "cve_id": "CVE-2021-44228",
+      "nvd_modified": "2026-08-11T19:33:44.513",
+      "cvss_version": "3.1",
+      "cvss_score": 10.0,
+      "epss_date": "2026-12-12",
+      "epss_probability": 0.99999,
+      "epss_percentile": 1.0,
+      "kev_listed": true,
+      "kev_date_added": "2021-12-10"
+    },
+    {
+      "cve_id": "CVE-2021-45105",
+      "nvd_modified": "2026-08-25T16:28:27.310",
+      "cvss_version": "3.1",
+      "cvss_score": 5.9,
+      "epss_date": "2026-12-12",
+      "epss_probability": 0.99718,
+      "epss_percentile": 0.99959,
+      "kev_listed": false,
+      "kev_date_added": null
+    }
+  ]
+}
