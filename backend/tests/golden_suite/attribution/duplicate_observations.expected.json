@@ -14,7 +14,7 @@
   "decision": "Insufficient",
   "evidence_status": "Inferred",
   "score_model": {
-    "rule_set_version": "attribution-rules/1.2.0",
+    "rule_set_version": "attribution-rules/1.2.1",
     "model_version": null,
     "support_score": 0.6,
     "conflict_score": 0.0,

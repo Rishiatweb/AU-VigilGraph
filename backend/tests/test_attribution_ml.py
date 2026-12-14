@@ -602,3 +602,15 @@ def test_scalar_profile_fields_rejected(field, bad):
     req["candidate_organisation"][field] = bad
     with pytest.raises(AttributionContractError, match=field):
         attribute_asset(req)
+
+
+@pytest.mark.parametrize("candidate,observed,expected", [
+    ("Caf\u00e9 Bank", "Cafe\u0301 Bank Limited", "Owned"),
+    ("\u0915\u093e Bank", "\u0915\u093f Bank", "NotOwned"),
+    ("\u6771\u4eac Bank", "\u5927\u962a Bank", "NotOwned"),
+    ("\u6771\u4eac", "\u6771\u4eac", "Owned"),
+])
+def test_multilingual_identity(candidate, observed, expected):
+    req = request_with([observation("o1", "cmdb_entry", observed)])
+    req["candidate_organisation"] = {"org_id": "org:fixture", "name": candidate}
+    assert attribute_asset(req)["decision"] == expected

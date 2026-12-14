@@ -39,6 +39,7 @@ from __future__ import annotations
 
 import json
 import re
+import unicodedata
 from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
@@ -48,7 +49,7 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 INPUT_CONTRACT = "au-vigilgraph.osint-attribution-request/1.0"
 RESULT_CONTRACT = "au-vigilgraph.ml-attribution-result/1.0"
-RULE_SET_VERSION = "attribution-rules/1.2.0"
+RULE_SET_VERSION = "attribution-rules/1.2.1"
 MODEL_VERSION: Optional[str] = None  # no trained model in the baseline
 
 SUPPORTED_INPUT_MAJOR = 1
@@ -123,12 +124,15 @@ _REDACTION_MARKERS = (
     "contact privacy",
 )
 
-_NON_ALNUM = re.compile(r"[^a-z0-9]+")
-
 
 def _normalise_org(value: str) -> str:
     """Lowercase, strip punctuation and corporate suffixes, collapse spaces."""
-    tokens = [t for t in _NON_ALNUM.sub(" ", value.lower()).split() if t]
+    # Keep combining marks, including vowel signs used in Indic scripts.
+    folded = unicodedata.normalize("NFC", value.casefold())
+    tokens = "".join(
+        ch if ch.isalnum() or unicodedata.category(ch).startswith("M") else " "
+        for ch in folded
+    ).split()
     kept = [t for t in tokens if t not in _ORG_SUFFIXES]
     return " ".join(kept or tokens)
 
