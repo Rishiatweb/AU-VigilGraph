@@ -107,6 +107,25 @@ def test_attributes_merge_by_key_across_sources():
     assert json.loads(apply(state, dns)["attributes"])["dmarc_policy"] == "none"
 
 
+def test_discovered_via_accumulates_across_sources():
+    vendor = dict(label="ThirdPartyVendor", key="stripe.com")
+    csp = Observation.model_validate(dict(
+        scan_id="s", source="http_fingerprint", kind="node", **vendor, confidence=0.8, evidence_status="Observed",
+        properties={"name": "Stripe", "discovered_via": ["csp"]}, observed_at="2026-12-13T00:00:00Z",
+        raw_evidence={"type": "csp_header", "payload": "a"}))
+    js = csp.model_copy(update={"properties": {"discovered_via": ["js_api"]},
+                                "observed_at": csp.observed_at.replace(day=14),
+                                "raw_evidence": csp.raw_evidence.model_copy(update={"payload": "b"})})
+    first = plan_merge(None, csp, csp.properties)
+    state = {**first.set_props, "evidence_status": "Observed", "prop_ranks": json.dumps(first.prop_ranks),
+             "prop_seen": json.dumps(first.prop_seen)}
+    second = plan_merge(state, js, js.properties)
+    assert second.set_props["discovered_via"] == ["csp", "js_api"]
+    # An older replay adds nothing and removes nothing.
+    state["discovered_via"] = second.set_props["discovered_via"]
+    assert "discovered_via" not in plan_merge(state, csp, csp.properties).set_props
+
+
 def test_reserved_property_names_rejected():
     o = obs()
     with pytest.raises(ValueError):

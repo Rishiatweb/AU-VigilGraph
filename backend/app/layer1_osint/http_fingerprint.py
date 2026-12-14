@@ -58,6 +58,7 @@ from .base import ObservationFactory, Recorder, SourceMode, registrable_domain
 from .tech_signatures import detect
 
 MAX_SCRIPTS = 200
+MAX_INLINE_SCRIPT_CHARS = 256 * 1024  # inline <script> text kept for the API extractor
 MAX_VENDORS = 100
 MAX_TITLE = 300
 MAX_HEADER_VALUE = 1024
@@ -163,7 +164,8 @@ def looks_like_image(data: bytes) -> bool:
 
 
 class PageParser(HTMLParser):
-    """Collects title, scripts, icons, meta generator and password inputs. Tolerates broken HTML."""
+    """Collects title, scripts (external and inline), icons, meta generator and password inputs.
+    Tolerates broken HTML."""
 
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
@@ -174,13 +176,20 @@ class PageParser(HTMLParser):
         self.icons: list[str] = []
         self.generator: str | None = None
         self.password_input = False
+        self.inline_scripts: list[str] = []
+        self._in_inline_script = False
+        self._inline_chars = 0
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         a = {k.lower(): (v or "") for k, v in attrs}
         if tag == "title" and self.title is None:
             self._in_title = True
-        elif tag == "script" and a.get("src") and len(self.scripts) < MAX_SCRIPTS:
-            self.scripts.append((a["src"].strip(), bool(a.get("integrity", "").strip())))
+        elif tag == "script" and a.get("src"):
+            if len(self.scripts) < MAX_SCRIPTS:
+                self.scripts.append((a["src"].strip(), bool(a.get("integrity", "").strip())))
+        elif tag == "script":
+            self._in_inline_script = True
+            self.inline_scripts.append("")
         elif tag == "link" and "icon" in a.get("rel", "").lower().split() and a.get("href"):
             self.icons.append(a["href"].strip())
         elif tag == "meta" and a.get("name", "").lower() == "generator" and self.generator is None:
@@ -189,12 +198,18 @@ class PageParser(HTMLParser):
             self.password_input = True
 
     def handle_endtag(self, tag: str) -> None:
+        if tag == "script":
+            self._in_inline_script = False
         if tag == "title" and self._in_title:
             self._in_title = False
             text = " ".join(unescape("".join(self._title_parts)).split())
             self.title = text[:MAX_TITLE] or None
 
     def handle_data(self, data: str) -> None:
+        if self._in_inline_script and self._inline_chars < MAX_INLINE_SCRIPT_CHARS:
+            data_part = data[: MAX_INLINE_SCRIPT_CHARS - self._inline_chars]
+            self.inline_scripts[-1] += data_part
+            self._inline_chars += len(data_part)
         if self._in_title:
             self._title_parts.append(data)
 

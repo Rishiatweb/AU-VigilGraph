@@ -38,6 +38,10 @@ ATTRIBUTES = "attributes"
 STATUS_RANK = {EvidenceStatus.INFERRED: 0, EvidenceStatus.OBSERVED: 1, EvidenceStatus.VERIFIED: 2}
 _RANK_STATUS = {v: k for k, v in STATUS_RANK.items()}
 
+#: List properties that accumulate across observations instead of being replaced: how an element
+#: was found (DNS, CSP, JavaScript, an API document, ...) is a set every source adds to.
+UNION_PROPS = frozenset({"discovered_via"})
+
 #: Bookkeeping properties managed by the ingester (never treated as domain properties).
 META_KEYS = frozenset(
     {"key", "first_seen", "last_seen", "valid_from", "valid_to", "content_hash", "evidence_status",
@@ -95,6 +99,14 @@ def plan_merge(existing: dict[str, Any] | None, obs: Observation, properties: di
         if name in META_KEYS:
             raise ValueError(f"property name {name!r} is reserved")
         if name == ATTRIBUTES and isinstance(value, dict):
+            continue
+        if name in UNION_PROPS and isinstance(value, list):
+            wins(name)  # keep the rank / seen bookkeeping; the value itself is a union
+            old = existing.get(name)
+            old_list = old if isinstance(old, list) else []
+            merged = sorted({*map(str, old_list), *map(str, value)})
+            if merged != old_list:
+                set_props[name] = merged
             continue
         if wins(name):
             set_props[name] = to_neo4j_value(value)
