@@ -45,3 +45,30 @@ def test_conflicting_sources_are_explained():
     assert "conflicting_markers" in result.matched_rules
     assert set(result.evidence_ids) == {a.evidence_id, b.evidence_id}
     assert result == classify_environment(asset, [a, b])
+
+
+@pytest.mark.parametrize("name,expected", [
+    ("preview", "Development"), ("dev01", "Development"), ("uat2", "UAT"),
+    ("qa3", "QA"), ("staging1", "UAT"), ("test7", "Testing"),
+])
+def test_additional_markers(name, expected):
+    asset, obs = fixture(f"{name}.example")
+    assert classify_environment(asset, [obs], in_scope=True).environment == expected
+
+
+def test_production_fallback_requires_scope_and_direct_evidence():
+    asset, obs = fixture("www.example")
+    assert classify_environment(asset, [obs]).environment == Environment.UNKNOWN
+    assert classify_environment(asset, [], in_scope=True).environment == Environment.UNKNOWN
+    inferred = obs.model_copy(update={"evidence_status": EvidenceStatus.INFERRED})
+    assert classify_environment(asset, [inferred], in_scope=True).environment == Environment.UNKNOWN
+    result = classify_environment(asset, [obs], in_scope=True)
+    assert result.environment == Environment.PRODUCTION
+    assert result.confidence == pytest.approx(.3)
+    assert result.evidence_ids == (obs.evidence_id,)
+    assert result.matched_rules == ("in_scope_host_default",)
+
+
+def test_default_never_overrides_conflicts():
+    asset, obs = fixture("qa.example", page_title="Production")
+    assert classify_environment(asset, [obs], in_scope=True).environment == Environment.UNKNOWN
