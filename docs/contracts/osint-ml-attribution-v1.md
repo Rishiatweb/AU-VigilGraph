@@ -4,7 +4,7 @@
 **Input contract:** `au-vigilgraph.osint-attribution-request/1.0`
 **Result contract:** `au-vigilgraph.ml-attribution-result/1.0`
 **Reference implementation:** `backend/app/layer3_ai/attribution_ml.py` (`attribute_asset`)
-**Rule set:** `attribution-rules/1.2.0`
+**Rule set:** `attribution-rules/1.2.1`
 **Fixtures:** `backend/tests/golden_suite/attribution/`
 
 This contract covers one question only: *is this one asset owned by this one
@@ -135,7 +135,7 @@ field rather than as a `TypeError` further down.
 A missing required field raises `AttributionContractError`. That is deliberate:
 a silently dropped observation is worse than a failed request.
 
-## 3. Observation-type vocabulary (rule set 1.2.0)
+## 3. Observation-type vocabulary (rule set 1.2.1)
 
 Support and conflict carry **separate weights**. The two directions are not
 symmetric: a signal can be good evidence *for* ownership and poor evidence
@@ -408,6 +408,10 @@ The other three fixture pairs show the cases that are easy to get wrong:
 The wire contracts are still at `1.0` and nothing consumes them yet, so the
 tightenings below were applied in place rather than as a version bump. They
 are listed because each one *rejects* a payload the first draft accepted.
+
+### Rule set `1.2.1`
+
+Name comparison uses Unicode case folding and NFC normalization. Letters, digits and combining marks survive tokenization.
 
 ### Rule set `1.2.0`
 
