@@ -254,6 +254,22 @@ async def test_root_domain_page_facts_fit_the_contract():
 
 
 @pytest.mark.anyio
+async def test_non_redirecting_apex_keeps_page_facts_nested_under_attributes():
+    """Schema guard for consumers (env classifier): a RootDomain that serves its own page carries
+    page_title and security_headers inside attributes, never as top-level properties."""
+    net = Net({f"https://{ROOT}/": httpx.Response(200, text="<title>FinBank UAT Portal</title>", headers=[
+        ("content-type", "text/html"), ("x-environment", "UAT"), ("strict-transport-security", "max-age=1")])})
+    obs, _, _ = build(await fingerprinter(net).fingerprint(ROOT))
+    apex = node(obs, NodeLabel.ROOT_DOMAIN, ROOT).properties
+    assert set(apex) == {"attributes"}
+    attrs = apex["attributes"]
+    assert "redirects_to" not in attrs and "redirect_chain" not in attrs
+    assert attrs["page_title"] == "FinBank UAT Portal"
+    assert attrs["security_headers"] == {"strict-transport-security": "max-age=1", "x-environment": "UAT"}
+    assert attrs["http_status"] == 200 and attrs["final_url"] == f"https://{ROOT}/"
+
+
+@pytest.mark.anyio
 async def test_identity_provider_redirect_is_recorded_not_followed():
     target = "https://login.microsoftonline.com/tenant/oauth2/v2.0/authorize?client_id=1&scope=openid"
     net = Net({f"https://mail.{ROOT}/": httpx.Response(302, headers={"location": target})})
