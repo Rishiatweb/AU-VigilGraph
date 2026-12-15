@@ -21,7 +21,7 @@ This section takes precedence over the original estimates below. The Dec 14 chec
 
 | IST | Dev A | Dev B | Exit condition |
 | --- | --- | --- | --- |
-| Dec 15 | #12 and review feedback on #63 | #13 containment, #65 lead example, #56?60 regressions | Keep the model off if input controls are incomplete. |
+| Dec 15 | #12 and review feedback on #63 | #13 containment, #65 lead example, #56–#60 regressions | Keep the model off if input controls are incomplete. |
 | Dec 16 | #14 graph queries and T2 | #15 uncertainty, #16 fixture UI, #66 simulation, #61 coverage | #17 API examples, #62 edge semantics, #67 data approval boundary. |
 | Dec 17 | #18 halt and schedules | #20 model comparison, #21 inventory, #68 review priority | #19 connects one graph response and a traceable finding end to end. |
 | Dec 18 | #22 repeatable replay | #23 graph and evidence, #24 explanations | Show an observed relationship, an unverified lead and a simulated outcome separately. |
@@ -58,7 +58,7 @@ Record package versions, upstream licenses and attribution before redistribution
 
 ## 1. Guiding decisions
 
-1. **Demo twin first, live OSINT second.** The Synthetic Banking Twin (`demo_twin/`) is the backbone. It lets Dev B build scoring, AI and UI on Day 2 without waiting for real collectors. Real passive collectors run against an authorised seed for Part 1 of the demo.
+1. **Demo twin first, live OSINT second.** The Synthetic Banking Twin (`demo_twin/`) is the backbone. It lets Dev B build scoring, AI and UI on Day 2 without waiting for real collectors. Part 1 replays approved synthetic recordings offline. No live domain is authorised.
 2. **One observation format for everything.** Collectors and twin snapshots both emit the same `Observation` JSON. The graph ingester does not know or care which one produced it. This is the single most important contract in the project.
 3. **Contracts frozen on Day 1.** Pydantic schemas, graph node/edge names, and REST response shapes are agreed in the first half-day and changed only by mutual PR review.
 4. **Score by weight.** Evaluation weights: discovery 15%, attribution 10%, API inventory 10%, tech detection 10%, CVE mapping 10%, third-party 10%, risk 10%, AI/ML 10%, environment 5%, monitoring 5%, dashboard 5%. Every feature below lists its weight. Dashboard is only 5% but it is where every other score is *seen*, so it gets real time from Day 5.
@@ -165,13 +165,13 @@ Legend: weight tags in brackets show which evaluation line each item feeds.
 | `http_fingerprint.py` via `http_guard`: headers, cookies, meta generator, script srcs, favicon mmh3; Wappalyzer-format signatures from the open `enthec/webappanalyzer` repo (vendor the JSON). Emit Technology nodes with product, version, evidence snippet, confidence. [Tech 10%] | CPE 2.3 normaliser: map (product, version) → CPE; CPE → CVE list from cache; attach CVSS, EPSS percentile, KEV flag. [CVE 10%] |
 | `tls_pqc_auditor.py`: handshake to in-scope hosts, record protocol, cipher, key-exchange group (check for `X25519MLKEM768`), cert key type and expiry. Python's `ssl` will not expose the group; shell out to `openssl s_client -groups X25519MLKEM768:X25519` (OpenSSL 3.5+) or use a tiny Go helper. Timebox to 3 h; fall back to cert key type only. [Discovery, differentiator] | `attribution_ml.py` **rule baseline**: weighted signal score (WHOIS org match, SAN cluster overlap, favicon hash match, same ASN, brand-name string similarity). Shadow flag = attributed ≥ 0.75 and not in CMDB. [Attribution 10%] |
 
-**Integration checkpoint (end of Day 3, 30 min):** A runs real collectors on the authorised seed; B runs scorer + classifiers over that graph. Fix schema mismatches the same evening.
+**Integration checkpoint (end of Day 3, 30 min):** A replays approved synthetic recordings offline. B runs the scorer and classifiers over that graph. Fix schema mismatches the same evening.
 
 ### Day 4 — Tue 15 Dec · API inventory & third parties · LLM gateway
 
 | Dev A | Dev B |
 |---|---|
-| `api_extractor.py`: fetch in-scope JS bundles (GET only), parse with `esprima`/regex for `fetch`/`axios`/URL literals matching `/api/`, `/v1/`, `/graphql`, `.asmx`, `?wsdl`; probe *known* doc paths (`/swagger.json`, `/openapi.json`, `/v3/api-docs`, `?wsdl`) via GET; parse CSP `connect-src`. Emit APIEndpoint nodes: type (REST/SOAP/GraphQL), version, documented?, auth hint. Undocumented = seen in JS but not in any spec. [API 10%] | `llm_gateway.py`: one JSON-in/JSON-out interface; providers = Anthropic API and a local Ollama model, chosen by config; strict JSON Schema validation of output; retries; per-call audit log. |
+| `api_extractor.py`: fetch in-scope JS bundles (GET only), parse with `esprima`/regex for `fetch`/`axios`/URL literals matching `/api/`, `/v1/`, `/graphql`, `.asmx`, `?wsdl`; probe *known* doc paths (`/swagger.json`, `/openapi.json`, `/v3/api-docs`, `?wsdl`) via GET; parse CSP `connect-src`. Emit APIEndpoint nodes: type (REST/SOAP/GraphQL), version, documented?, auth hint. Undocumented = seen in JS but not in any spec. [API 10%] | `llm_gateway.py`: one JSON-in/JSON-out interface; proposed optional providers OpenRouter and Groq (#73), deterministic offline fallback; strict JSON Schema validation of output; retries; per-call audit log. |
 | Third-party extraction: CNAME targets, SPF `include:`, TXT verification tokens, CSP hosts, external `<script>`/`<iframe>` srcs, OAuth/SSO redirect hosts → ThirdPartyVendor nodes with category (CDN, payment, CRM, HR, analytics, auth, OSS lib) from a curated vendor-domain map (~150 entries). [Third-party 10%] | `honeytoken_guard.py`: canary set loaded from env; scan every prompt and every tool payload before inference; on hit, block call, write audit event, call Control Room halt. `test_honeytoken.py`. |
 | `worker.py`: orchestrates a scan job: manifest check → collectors → ingest → returns scan_id. `POST /scans/trigger`. | Prompt `cve_filter_v1.txt`: inputs = CVE preconditions + asset evidence JSON; output = `{verdict: applies/not_applies/uncertain, rationale, preconditions_checked[], confidence}`. HTML/JS stripped to metadata first (prompt-injection defence). |
 
@@ -187,7 +187,7 @@ Legend: weight tags in brackets show which evaluation line each item feeds.
 
 | Dev A | Dev B |
 |---|---|
-| `GET /graph/subgraph` returns Cytoscape elements JSON (pair with B on shape). `GET /findings/{id}/evidence` returns raw artifact + hash. | `attribution_ml.py` ML layer: LightGBM over the baseline features + Sentence-Transformer (`all-MiniLM-L6-v2`) brand-similarity feature. Train on twin assets + real seed assets labelled by hand (~150–300 rows). Report precision/recall honestly. [Attribution 10%, AI 10%] |
+| `GET /graph/subgraph` returns Cytoscape elements JSON (pair with B on shape). `GET /findings/{id}/evidence` returns raw artifact + hash. | `attribution_ml.py` ML layer: LightGBM over the baseline features + Sentence-Transformer (`all-MiniLM-L6-v2`) brand-similarity feature. Train on manually labelled synthetic training assets, keeping evaluation cases separate. Report precision/recall honestly. [Attribution 10%, AI 10%] |
 | `control_room.py` + `POST /control-room/halt`: set global halt flag checked by `http_guard`, worker loop and `llm_gateway`; revoke in-flight jobs; audit event. | `env_classifier.py` ML layer: LightGBM over hostname char n-grams + cert tier + header features; rules override when a rule is high-confidence. [Env 5%] |
 | Scheduled re-scan (APScheduler, e.g. every N minutes in demo mode) + CT-log poll for new certs. [Monitoring 5%] | `ExecutiveOverview.tsx`: aggregate score, Top-10 risks, PQC readiness gauge, 24 h drift feed. `InventoryTables.tsx`: Assets, APIs, Infrastructure, Vulnerabilities, Third Parties, Shadow Assets tabs with filters. [Dashboard 5%] |
 
@@ -195,7 +195,7 @@ Legend: weight tags in brackets show which evaluation line each item feeds.
 
 | Dev A | Dev B |
 |---|---|
-| End-to-end run of real collectors on the authorised seed; fix rate limits, add crt.sh retry/backoff and response caching. | `AttackSurfaceGraph.tsx`: Cytoscape.js with fcose layout, colour by node label, size by risk, click-to-expand neighbours, filter by env / risk / hop depth, highlight attack path. [Dashboard 5%] |
+| Replay approved synthetic recordings offline end to end and verify repeat runs preserve counts. | `AttackSurfaceGraph.tsx`: Cytoscape.js with fcose layout, colour by node label, size by risk, click-to-expand neighbours, filter by env / risk / hop depth, highlight attack path. [Dashboard 5%] |
 | `infra/egress-proxy/proxy.py`: small forward proxy that enforces the manifest; backend workers route through it in docker-compose. Shows the "network-level" control. | `EvidenceDrawer.tsx`: raw artifact, source, timestamp, confidence, evidence_status badge, AI rationale. `DriftTimeline.tsx`. `ControlRoomBanner.tsx` with halt button. |
 | `demo` Makefile target: reset DB → load T1 → score → wait → load T2 → score. | `supply_chain_narrative_v1.txt` + endpoint: path subgraph → grounded plain-English impact + remediation + MITRE ATT&CK technique IDs. |
 
@@ -237,7 +237,7 @@ The two hard sync points are **end of Day 1** (schemas) and **end of Day 5** (su
 
 ## 6. Demo script target (drives priorities)
 
-1. **Part 1 — real passive intelligence (≈3 min):** load signed manifest → load approved recordings → show discovered subdomains, certs, ASN/cloud/CDN mapping, tech stack with evidence, third-party vendors, PQC readiness.
+1. **Part 1 — offline synthetic intelligence (≈3 min):** load signed manifest → load approved recordings → show discovered subdomains, certs, ASN/cloud/CDN mapping, tech stack with evidence, third-party vendors, PQC readiness.
 2. **Part 2 — synthetic twin drift (≈4 min):** baseline T1 → apply T2 → "What changed" feed lights up: exposed UAT API, dangling CNAME, vulnerable fourth-party JS on login page, new KEV CVE. Show risk re-rank, the KEV floor, an AI-suppressed false positive with its rationale, and the grounded supply-chain narrative on the graph.
 3. **Part 3 — safety (≈1 min):** show the out-of-scope redirect being blocked, then press the Control Room halt and show workers and LLM calls stopping; show a honeytoken hit being blocked.
 
@@ -249,10 +249,10 @@ If something must be dropped, drop it from the bottom of each developer's day li
 
 | Risk | Mitigation |
 |---|---|
-| **No written authorisation for a live seed.** | Get written permission from AU or the organisers, or use a domain the team owns, before Day 3. Without it, run Part 1 only on passive sources (crt.sh, DNS, RDAP) that never touch target hosts. |
+| **No written authorisation for a live seed.** | Use approved synthetic recordings offline. Require explicit written competition scope before any external assessment. |
 | crt.sh slow or down. | Cache responses; fall back to `subfinder` or CertSpotter API; pre-load results before the demo. |
 | NVD rate limits / missing enrichment. | Pre-cache CVE records for demo CPEs on Day 2; use CISA Vulnrichment for CVSS gaps. |
-| LLM API unavailable at venue. | Gateway supports a local Ollama model; cache all demo verdicts; deterministic score never depends on the LLM. |
+| LLM API unavailable at venue. | Run the deterministic offline baseline with model calls disabled. Neither OpenRouter nor Groq (#73) is required for scoring. |
 | PQC group detection harder than expected. | Timebox 3 h; fall back to cert key-type reporting and say so. |
 | Too little labelled data for ML. | Rule baselines ship first; ML only adds features; report measured metrics honestly, not proposal targets. |
 | Integration drift between devs. | Shared schemas package, daily evening integration run, PR review by the other dev. |
