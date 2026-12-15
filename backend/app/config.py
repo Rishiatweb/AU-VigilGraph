@@ -4,8 +4,9 @@ from __future__ import annotations
 
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -34,6 +35,19 @@ class Settings(BaseSettings):
         default=None, description="OpenSSL 3.5+ binary for the PQC probe; default: 'openssl' on PATH."
     )
     verify_max_hosts: int = Field(default=100, gt=0, description="Upper bound on hosts contacted per verify scan.")
+
+    llm_enabled: bool = False
+    llm_provider: Literal["openrouter", "groq"] = "openrouter"
+    llm_allow_failover: bool = False
+    llm_canaries: SecretStr = SecretStr("VIGIL-DEMO-CANARY")
+    llm_timeout_seconds: float = Field(default=25, gt=0, le=120)
+    llm_max_tokens: int = Field(default=1500, ge=128, le=4096)
+    openrouter_api_key: SecretStr = SecretStr("")
+    groq_api_key: SecretStr = SecretStr("")
+    openrouter_model: str = "openai/gpt-5.4-mini"
+    openrouter_reasoning_model: str = "openai/gpt-5.4"
+    groq_model: str = "openai/gpt-oss-20b"
+    groq_reasoning_model: str = "openai/gpt-oss-120b"
 
     @property
     def trusted_keys(self) -> list[str]:

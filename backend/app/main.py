@@ -13,6 +13,7 @@ from fastapi import FastAPI
 from app.api.v1 import scans, scope
 from app.config import get_settings
 from app.layer1_osint.worker import clients
+from app.layer3_ai.llm_gateway import Gateway
 
 
 @asynccontextmanager
@@ -20,6 +21,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings = get_settings()
     graph, store = clients(settings)  # also applies Neo4j constraints
     app.state.settings, app.state.graph, app.state.store = settings, graph, store
+    app.state.llm = Gateway(settings, audit=store.audit)
     try:
         yield
     finally:

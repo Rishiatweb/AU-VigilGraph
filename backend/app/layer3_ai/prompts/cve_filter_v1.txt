@@ -1,0 +1,1 @@
+Assess the supplied fictional case for analyst review only. Use the supplied evidence IDs in every precondition check. Prefer uncertain whenever prerequisites are missing or disputed. Return no action, suppression, approval, or exploit instructions.
