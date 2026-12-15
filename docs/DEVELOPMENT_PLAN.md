@@ -2,9 +2,57 @@
 
 **Window:** Saturday 12 December – Sunday 20 December 2026 (9 working days)
 **Team:** Dev A ("Data plane": governance, collectors, graph, drift) and Dev B ("Intelligence plane": AI/ML, risk, API surface for the UI, dashboard)
-**Starting point:** The repository is a scaffold. Every code, config, infra and demo file is empty (0 bytes). Only the docs and README have content.
+## Delivery update for Dec 15
 
-The proposal's roadmap (Section 7.1) assumed Day 1 = 10 December. Two days are gone, so this plan compresses the four phases into nine days and cuts or stubs anything that does not earn evaluation weight or demo impact.
+This section takes precedence over the original estimates below. The Dec 14 checkpoint passed on the synthetic twin (#55). The team has a signed demo, replay, evidence store, graph ingestion, risk formula and rule baselines. A passing checkpoint is specific to those fixtures. The UI, model gateway, T2 data and graph response routes were still placeholders at the start of Dec 15. Track delivery in [#28](https://github.com/Rishiatweb/AU-VigilGraph/issues/28).
+
+### What to demonstrate
+
+| Committee phase | Smallest useful demonstration | Test or decision |
+| --- | --- | --- |
+| 1. Inventory | Replay the signed T1 inventory and show a CMDB omission. | Trace an observation to its evidence. Missing inventory data alone cannot establish ownership. |
+| 2. Assessment | Show one synthetic advisory match, one nonmatch and one uncertain case. | Keep applicability unknown when prerequisites or patch evidence are missing (#15). |
+| 3. Ecosystem | Follow the login to its identity provider. | Dev A and Dev B agree on graph relationships and response fixtures (#12, #17, #62). |
+| 4. Threat intelligence | Group fictional vendor reports and show why a republished report adds no independent confirmation (#65). | Show the original references, timestamps, confidence and unmatched control. Real source approval and metadata handling remain open (#67). |
+| 5. Prioritisation | Keep the baseline risk formula visible. Show review priority separately, then compare a synthetic provider outage and recovery (#66, #68). | An analyst can inspect the assumptions and decide whether to propose a fallback. No automatic score uplift or external action. |
+| 6. Evaluation | Compare rule and ML outputs on held-out examples and time a review task (#20, #25, #26). | Publish counts, errors, abstentions, source age and limitations. Label unmeasured results explicitly. |
+
+### Remaining schedule
+
+| IST | Dev A | Dev B | Exit condition |
+| --- | --- | --- | --- |
+| Dec 15 | #12 and review feedback on #63 | #13 containment, #65 lead example, #56?60 regressions | Keep the model off if input controls are incomplete. |
+| Dec 16 | #14 graph queries and T2 | #15 uncertainty, #16 fixture UI, #66 simulation, #61 coverage | #17 API examples, #62 edge semantics, #67 data approval boundary. |
+| Dec 17 | #18 halt and schedules | #20 model comparison, #21 inventory, #68 review priority | #19 connects one graph response and a traceable finding end to end. |
+| Dec 18 | #22 repeatable replay | #23 graph and evidence, #24 explanations | Show an observed relationship, an unverified lead and a simulated outcome separately. |
+| Dec 19 | #25 labelled cases and CI | #26 measurements and UI freeze | Record dataset sizes, provenance and manual versus assisted time on comparable cases. |
+| Dec 20 | #27 joint rehearsal | #27 joint rehearsal | Three timed offline runs and backup recording. |
+
+If time is tight, keep one complete review journey. Defer live connectors, registry infrastructure and extra charts. Preserve the six phase checks and disclose every fixture substitution. Use approved offline examples for the demo. External assessment requires explicit competition scope. No exploitation, credential use, raw leak collection or autonomous actions. No committee approval for a specific source is implied here.
+
+### Evidence and model boundaries
+
+The existing Observation contract and ADR-006 remain the integration boundary. Keep lead disposition and simulated results outside EvidenceStatus. A dependency and a report support a correlation. A simulated outcome follows only under the stated intervention and assumptions. A T1/T2 difference alone cannot establish causality. Keep the original snapshots and scores unchanged.
+
+Run the following from `backend/` after the corresponding PRs land. Each command reads only local demo data.
+
+| PR | Command | Expected observation |
+| --- | --- | --- |
+| #69 | `python -m app.layer3_ai.lead_review` | Two notices share one origin. A separate vendor has no direct match. |
+| #70 | `python -m app.layer3_risk.dependency_simulation` | Two modeled services become unavailable. Independent fallback restores both. |
+
+Both examples are deterministic. Only present a model contribution after comparing it with the same frozen baseline and disjoint test data. Keep source records, validated observations and derived outputs logically separate using the existing stores.
+
+### Open-source reuse
+
+| Component | Use | Boundary |
+| --- | --- | --- |
+| [NetworkX](https://github.com/networkx/networkx) | #70 uses directed reachability for the small availability model. | The team defines the intervention and control. The library does not infer real-world causes. |
+| [React](https://github.com/facebook/react) and [Vite](https://github.com/vitejs/vite) | #16 typed dashboard and local build | Use a versioned lockfile and validate demo data against the backend contract. |
+| [Cytoscape.js](https://github.com/cytoscape/cytoscape.js) | Candidate for #23 graph navigation | Start with the existing CyElements format. Keep a table fallback for the demo. |
+| [scikit-learn](https://github.com/scikit-learn/scikit-learn) | Candidate for #20 baseline comparisons and metrics | Report class support, precision, recall, macro-F1 and abstentions. Reserve unseen examples before training. |
+
+Record package versions, upstream licenses and attribution before redistribution. Keep required notices with distributed artifacts. Review data rights separately from library licensing. Prefer maintained libraries over copying applications. Identify the team contribution in the demo through evidence lineage, uncertainty handling, scenario assumptions and measured comparisons.
 
 ---
 
@@ -189,7 +237,7 @@ The two hard sync points are **end of Day 1** (schemas) and **end of Day 5** (su
 
 ## 6. Demo script target (drives priorities)
 
-1. **Part 1 — real passive intelligence (≈3 min):** load signed manifest → trigger scan on the authorised seed → show discovered subdomains, certs, ASN/cloud/CDN mapping, tech stack with evidence, third-party vendors, PQC readiness.
+1. **Part 1 — real passive intelligence (≈3 min):** load signed manifest → load approved recordings → show discovered subdomains, certs, ASN/cloud/CDN mapping, tech stack with evidence, third-party vendors, PQC readiness.
 2. **Part 2 — synthetic twin drift (≈4 min):** baseline T1 → apply T2 → "What changed" feed lights up: exposed UAT API, dangling CNAME, vulnerable fourth-party JS on login page, new KEV CVE. Show risk re-rank, the KEV floor, an AI-suppressed false positive with its rationale, and the grounded supply-chain narrative on the graph.
 3. **Part 3 — safety (≈1 min):** show the out-of-scope redirect being blocked, then press the Control Room halt and show workers and LLM calls stopping; show a honeytoken hit being blocked.
 
