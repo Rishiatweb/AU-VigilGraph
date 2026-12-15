@@ -1,4 +1,4 @@
-"""Dev B checkpoint on two frozen synthetic inputs, independent of the database."""
+"""Dev B checkpoint on synthetic inputs, independent of the database."""
 
 import csv
 import json
@@ -12,7 +12,7 @@ from app.layer2_graph.attribution_connector import (
 from app.layer3_ai.attribution_ml import attribute_asset
 from app.layer3_ai.env_classifier import classify_environment
 from app.layer3_risk.risk_scorer import score_risk
-from app.schemas import NodeRef, ObservationBatch, RiskInputs
+from app.schemas import NodeRef, Observation, ObservationBatch, RiskInputs
 
 TWIN = Path(__file__).resolve().parents[2] / "demo_twin"
 
@@ -38,6 +38,32 @@ def test_t1_environment_evidence_and_baseline_scores():
         assert score.risk_score == pytest.approx(35 * obs.confidence)
         assert score.evidence_ids == [obs.evidence_id]
     assert predictions == json.loads((TWIN / "labels_t1.json").read_bytes())
+
+
+def test_apex_uat_header_reaches_baseline_score():
+    # The apex has no environment marker in its name and serves the page directly.
+    asset = NodeRef(label="RootDomain", key="finbank-demo.internal")
+    url = f"https://{asset.key}/"
+    headers = {"X-Environment": "UAT"}
+    root = Observation(
+        scan_id="apex-checkpoint", source="http_fingerprint", kind="node",
+        label=asset.label, key=asset.key, confidence=1, evidence_status="Observed",
+        properties={"attributes": {"http_status": 200, "security_headers": headers}},
+        raw_evidence={"type": "http_headers", "source_url": url, "payload": {
+            "requested_url": url, "final_url": url, "redirect_chain": [],
+            "status": 200, "headers": headers,
+        }},
+    )
+    evidence_id = root.evidence_id
+    result = classify_environment(asset, [root], in_scope=True)
+    assert result.environment == "UAT"
+    assert result.matched_rules == ("x-environment=uat",)
+    assert result.evidence_ids == (evidence_id,)
+
+    inputs = RiskInputs(exposure=.8, criticality=.6, blast_radius=0, confidence=root.confidence)
+    score = score_risk(inputs, evidence_ids=result.evidence_ids)
+    assert score.evidence_ids == [evidence_id]
+    assert score.risk_score == pytest.approx(35)
 
 
 def test_synthetic_sample_with_unknown_inventory_and_evidence_round_trip():
