@@ -2,9 +2,9 @@
 
     python -m scripts.make_active_fixture [--folder ../demo_twin/recordings/passive-finbank-demo]
 
-It runs the real verifier (TLS auditor + HTTP fingerprinter through ``HttpGuard``) in
-``record`` mode against simulated hosts, and writes ``tls/`` and ``http/`` next to the
-CT + DNS recording. The servers present the certificates from that recording, so the
+It runs the real verifier (TLS auditor + HTTP fingerprinter + API extractor through
+``HttpGuard``) in ``record`` mode against simulated hosts, and writes ``tls/``, ``http/``
+and ``api/`` next to the CT + DNS recording. The servers present the certificates from that recording, so the
 handshake observations merge with the CT certificate nodes. OpenSSL output uses the
 exact format of OpenSSL 3.5+ ``s_client -brief``. Only the network is simulated; all
 parsing and decisions are the production code.
@@ -21,6 +21,12 @@ Scenario covered:
     ``X-Environment: UAT``, no security headers
   * mail: probe connection reset (``unknown``, never asserted); redirects to Microsoft
     Entra ID for sign-in, which the guard records without contacting
+  * APIs (#12): the NetBanking bundle calls documented REST endpoints (OpenAPI 3 at
+    ``/openapi.json``, OAuth2), undocumented ones (statements, an internal admin API,
+    GraphQL), a legacy SOAP service with a WSDL, an API host ``api.finbank-demo.internal``
+    with no published document, and a third-party chat API with a hard-coded key (which
+    must never reach the evidence); uat-api publishes Swagger 2.0 with an unauthenticated
+    customer lookup
 """
 
 from __future__ import annotations
@@ -39,6 +45,7 @@ from app.layer0_governance.control_room import ControlRoom
 from app.layer0_governance.http_guard import AddressPolicy, HostRateLimiter, HttpGuard
 from app.layer0_governance.manifest import Scope
 from app.layer1_osint.active_verify import ActiveVerifier
+from app.layer1_osint.api_extractor import ApiExtractor
 from app.layer1_osint.base import SourceMode, read_recording_time
 from app.layer1_osint.http_fingerprint import HttpFingerprinter
 from app.layer1_osint.passive_ct_dns import build_collector
@@ -50,7 +57,7 @@ TWIN = Path(__file__).resolve().parents[2] / "demo_twin"
 DEFAULT_FOLDER = TWIN / "recordings" / "passive-finbank-demo"
 
 ADDRESSES = {ROOT: "203.0.113.5", f"www.{ROOT}": "198.51.100.80", f"netbanking.{ROOT}": "203.0.113.10",
-             f"uat-api.{ROOT}": "203.0.113.20", f"mail.{ROOT}": "203.0.113.25"}
+             f"uat-api.{ROOT}": "203.0.113.20", f"mail.{ROOT}": "203.0.113.25", f"api.{ROOT}": "203.0.113.30"}
 CERT_FOR = {ROOT: 9100001, f"www.{ROOT}": 9100001, f"netbanking.{ROOT}": 9100001,
             f"uat-api.{ROOT}": 9100002, f"mail.{ROOT}": 9100005}
 TLS = {  # host -> (protocol, cipher, probe outcome)
@@ -88,6 +95,70 @@ WWW = """<!doctype html><html><head><title>FinBank Demo | Personal Banking</titl
 <script src="https://www.googletagmanager.com/gtm.js?id=GTM-FBDEMO" async></script></head>
 <body><a href="https://netbanking.finbank-demo.internal/">NetBanking login</a></body></html>"""
 
+APP_JS = """/* FinBank NetBanking bundle (synthetic demo) */
+(function () {
+  var cfg = {apiBaseUrl: "https://api.finbank-demo.internal/v2", region: "in"};
+  var http = axios.create({baseURL: cfg.apiBaseUrl, withCredentials: true});
+  function accounts() {
+    return fetch("/api/v1/accounts", {credentials: "include", headers: {"Authorization": "Bearer " + token()}});
+  }
+  function transactions(id) { return fetch(`/api/v1/accounts/${id}/transactions?from=${from}`); }
+  function payees() { return axios.get("/api/v1/payees"); }
+  function statement(id) { return $.ajax({url: "/api/v1/statements/" + id + "/pdf"}); }
+  function legacyBalance() { var x = new XMLHttpRequest(); x.open("POST", "/legacy/CustomerService.asmx"); return x; }
+  var graphqlUri = "/graphql";
+  var adminUsers = "/internal/v1/admin/users";
+  function chat() {
+    return fetch("https://api.chatassist-demo.example/v1/session",
+                 {method: "POST", headers: {"x-api-key": "cha_live_9f8e7d6c5b4a3f2e1d0c"}});
+  }
+  window.fb = {accounts: accounts, transactions: transactions, payees: payees, statement: statement,
+               legacyBalance: legacyBalance, chat: chat, http: http, graphqlUri: graphqlUri, adminUsers: adminUsers};
+})();
+"""
+OPENAPI = {
+    "openapi": "3.0.3",
+    "info": {"title": "FinBank NetBanking API", "version": "1.4.0"},
+    "servers": [{"url": "/api/v1"}],
+    "components": {"securitySchemes": {"oauth": {"type": "oauth2", "flows": {"authorizationCode": {
+        "authorizationUrl": "https://netbanking.finbank-demo.internal/oauth/authorize",
+        "tokenUrl": "https://netbanking.finbank-demo.internal/oauth/token", "scopes": {"accounts": "read"}}}}}},
+    "security": [{"oauth": ["accounts"]}],
+    "paths": {
+        "/accounts": {"get": {"summary": "List accounts"}},
+        "/accounts/{id}/transactions": {"get": {"summary": "Account transactions"}},
+        "/payees": {"get": {"summary": "List payees"}, "post": {"summary": "Add payee"}},
+    },
+}
+WSDL = """<?xml version="1.0" encoding="utf-8"?>
+<wsdl:definitions name="CustomerService" targetNamespace="urn:finbank-demo:legacy"
+    xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/" xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/">
+  <wsdl:portType name="CustomerServiceSoap">
+    <wsdl:operation name="GetBalance"/>
+    <wsdl:operation name="GetMiniStatement"/>
+  </wsdl:portType>
+  <wsdl:service name="CustomerService">
+    <wsdl:port name="CustomerServiceSoap" binding="tns:CustomerServiceSoap">
+      <soap:address location="https://netbanking.finbank-demo.internal/legacy/CustomerService.asmx"/>
+    </wsdl:port>
+  </wsdl:service>
+</wsdl:definitions>
+"""
+SWAGGER = {
+    "swagger": "2.0",
+    "info": {"title": "accounts-api (UAT)", "version": "0.9.2-uat"},
+    "host": "uat-api.finbank-demo.internal",
+    "basePath": "/accounts-api/v1",
+    "schemes": ["https"],
+    "securityDefinitions": {"api_key": {"type": "apiKey", "name": "X-API-Key", "in": "header"}},
+    "security": [{"api_key": []}],
+    "paths": {
+        "/customers": {"get": {"summary": "Search customers"}},
+        "/customers/{customerId}": {"get": {"summary": "Customer by ID (debug)", "security": []}},
+        "/health": {"get": {"security": []}},
+    },
+}
+
 ROUTES = {
     f"https://{ROOT}/": httpx.Response(301, headers={"location": f"https://www.{ROOT}/", "server": "AkamaiGHost"}),
     f"https://www.{ROOT}/": httpx.Response(200, text=WWW, headers=[
@@ -104,6 +175,12 @@ ROUTES = {
         ("set-cookie", "lb_route=node-2; Path=/")]),
     f"https://netbanking.{ROOT}/static/favicon.ico": httpx.Response(200, content=ICO,
                                                                      headers={"content-type": "image/x-icon"}),
+    f"https://netbanking.{ROOT}/static/app.4f2c.js": httpx.Response(200, text=APP_JS, headers={
+        "content-type": "application/javascript"}),
+    f"https://netbanking.{ROOT}/openapi.json": httpx.Response(200, json=OPENAPI),
+    f"https://netbanking.{ROOT}/legacy/CustomerService.asmx?wsdl": httpx.Response(200, text=WSDL, headers={
+        "content-type": "text/xml; charset=utf-8"}),
+    f"https://uat-api.{ROOT}/swagger.json": httpx.Response(200, json=SWAGGER),
     f"https://uat-api.{ROOT}/": httpx.Response(200, json={"service": "accounts-api", "status": "ok"}, headers=[
         ("server", "nginx/1.14.0"), ("x-powered-by", "Express"), ("x-environment", "UAT")]),
     f"https://mail.{ROOT}/": httpx.Response(302, headers={
@@ -159,7 +236,7 @@ def main(argv: list[str] | None = None) -> int:
     def transport(request: httpx.Request) -> httpx.Response:
         return ROUTES.get(str(request.url), httpx.Response(404, text="not found"))
 
-    for sub in ("tls", "http"):
+    for sub in ("tls", "http", "api"):
         for old in (folder / sub).glob("*.json"):
             old.unlink()
     limiter = HostRateLimiter(scope.manifest.max_requests_per_host_per_minute)
@@ -169,7 +246,8 @@ def main(argv: list[str] | None = None) -> int:
     tls = TlsAuditor(scope, room, limiter, policy, SourceMode.RECORD, folder, probe=SimulatedProbe(),
                      handshake=handshake)
     http = HttpFingerprinter(scope, guard, SourceMode.RECORD, folder)
-    verifier = ActiveVerifier(scope, tls, http, guard=guard, now=lambda: collected_at)
+    api = ApiExtractor(scope, guard, SourceMode.RECORD, folder)
+    verifier = ActiveVerifier(scope, tls, http, api=api, guard=guard, now=lambda: collected_at)
 
     base = build_collector(scope, SourceMode.REPLAY, folder, room=room).collect("fixture")
 
@@ -180,8 +258,10 @@ def main(argv: list[str] | None = None) -> int:
 
     added = anyio.run(run)
     print(json.dumps({"hosts": verifier.stats.hosts_selected, "added_observations": added,
-                      "pqc": verifier.stats.tls.pqc, "skipped": verifier.stats.skipped
-                      + verifier.stats.tls.skipped + verifier.stats.http.skipped}, indent=2))
+                      "pqc": verifier.stats.tls.pqc, "api": {k: v for k, v in vars(verifier.stats.api).items()
+                                                            if k != "skipped"},
+                      "skipped": verifier.stats.skipped + verifier.stats.tls.skipped + verifier.stats.http.skipped
+                      + verifier.stats.api.skipped}, indent=2))
     return 0
 
 
