@@ -1,13 +1,14 @@
 import pytest
 
-from app.layer3_risk.demo_reference import TWIN
+from app.config import get_settings
 from app.layer3_risk.t1_advisory import match_t1_script
 from app.schemas import ObservationBatch
 
 
 @pytest.fixture
 def batch():
-    return ObservationBatch.model_validate_json((TWIN / "snapshot_t1_baseline.json").read_bytes())
+    path = get_settings().twin_dir / "snapshot_t1_baseline.json"
+    return ObservationBatch.model_validate_json(path.read_bytes())
 
 
 def test_demo_match_and_trace(batch):
