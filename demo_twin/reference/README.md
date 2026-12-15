@@ -21,4 +21,21 @@ Dev B maintains the checked-in examples and offline checks. Dev A can review the
 
 [t1_scenario.json](t1_scenario.json) supplies a fictional advisory and invented scores for the synthetic UI component. Its identifier is local to the demo. No public CVE is assigned to the component. Keep KEV false at T1 so later snapshots can exercise drift.
 
-From `backend/`, run `python -m pytest -q tests/test_advisory_snapshot.py`.
+## Refresh the snapshot digest
+
+1. Review the changes to `advisories.json` and its source metadata. Each `sources.*.response_sha256` identifies the original downloaded response. Change it only when replacing that response. Never copy the saved file digest into a source record.
+2. Save the JSON as UTF-8 with LF endings. From the repository root, check that Git reports `w/lf` and hash the exact file bytes, including the final newline.
+
+   ```sh
+   git ls-files --eol demo_twin/reference/advisories.json
+   python -c "from pathlib import Path; from hashlib import sha256; data = Path('demo_twin/reference/advisories.json').read_bytes(); assert b'\r' not in data, 'Save with LF endings first'; print(sha256(data).hexdigest())"
+   ```
+
+3. Update `PUBLIC_DIGEST` in [demo_reference.py](../../backend/app/layer3_risk/demo_reference.py) and the saved JSON digest above in the same commit as the snapshot. Update the table, dates and any date-specific test expectations if the source data changed.
+4. Run the offline checks from the repository root with the backend dependencies installed. Use the checked-in `demo_twin` for `TWIN_DIR`. The tests must accept the saved snapshot and reject a modified copy.
+
+   ```sh
+   python -m pytest -q backend/tests/test_advisory_snapshot.py
+   ```
+
+If the digest changes unexpectedly, inspect the diff and line endings before updating either digest.
