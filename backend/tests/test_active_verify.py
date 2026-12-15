@@ -115,6 +115,21 @@ def test_no_cookie_value_in_any_observation(replayed):
     assert "FBSESSION=<redacted>" in text
 
 
+def test_api_inventory(replayed):
+    new, verifier = replayed
+    eps = {o.key: o.properties for o in new if o.kind == "node" and o.label is NodeLabel.API_ENDPOINT}
+    nb, uat = f"https://netbanking.{ROOT}", f"https://uat-api.{ROOT}/accounts-api/v1"
+    assert (eps[f"{nb}/api/v1/accounts"]["documented"], eps[f"{nb}/api/v1/accounts"]["auth_scheme"]) == (True, "OAuth2")
+    assert eps[f"{nb}/internal/v1/admin/users"]["documented"] is False
+    assert eps[f"{nb}/graphql"]["api_type"] == "GraphQL"
+    assert eps[f"{nb}/legacy/CustomerService.asmx"]["api_type"] == "SOAP"
+    assert eps[f"{uat}/customers/{{customerId}}"]["auth_scheme"] == "Unauthenticated"
+    stats = verifier.stats.api
+    assert (stats.endpoints, stats.documented, stats.undocumented, stats.third_party_apis) == (11, 7, 4, 1)
+    text = json.dumps([o.model_dump(mode="json") for o in new])
+    assert "cha_live_9f8e7d6c5b4a3f2e1d0c" not in text  # the hard-coded key in the bundle never reaches evidence
+
+
 def test_replay_is_deterministic(replayed):
     again, _ = verify()
     assert sorted(o.observation_id for o in again) == sorted(o.observation_id for o in replayed[0])
@@ -202,5 +217,5 @@ def test_api_passive_and_verify_mode(test_stack):
     response = TestClient(app).post("/api/v1/scans/trigger",
                                     json={"manifest_id": manifest_id, "mode": "passive_and_verify"})
     assert response.status_code == 200, response.text
-    assert response.json()["mode"] == "passive_and_verify" and response.json()["observation_count"] == 121
+    assert response.json()["mode"] == "passive_and_verify" and response.json()["observation_count"] == 149
     assert graph.node(NodeLabel.SUBDOMAIN, f"netbanking.{ROOT}")["is_login_portal"] is True

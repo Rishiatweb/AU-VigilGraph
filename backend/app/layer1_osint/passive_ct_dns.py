@@ -65,6 +65,7 @@ from .base import (
     registrable_domain,
     write_recording_meta,
 )
+from . import vendor_catalog
 
 __all__ = [
     "RECORDING_META", "CrtShSource", "DnsSource", "PassiveCtDnsCollector", "Recorder", "ReplayMissError",
@@ -446,14 +447,14 @@ class PassiveCtDnsCollector:
         return {"type": "dns_record", "payload": "\n".join(lines)}
 
     def _vendor_dependency(
-        self, root: str, vendor_host: str, method: str, category: str, evidence: dict[str, Any],
+        self, root: str, vendor_host: str, method: str, category: str | None, evidence: dict[str, Any],
         f: ObservationFactory, out: list[Observation],
     ) -> None:
         vendor = registrable_domain(vendor_host)
         if _is_in_scope(self.scope, vendor):
             return
-        out.append(f.node(Source.DNS, NodeLabel.THIRD_PARTY_VENDOR, vendor,
-                          {"category": category, "discovered_via": [method]}, evidence, CONF_DERIVED_VENDOR))
+        out.append(f.node(Source.DNS, NodeLabel.THIRD_PARTY_VENDOR, vendor, _dns_vendor_props(vendor, method, category),
+                          evidence, CONF_DERIVED_VENDOR))
         out.append(f.edge(Source.DNS, EdgeType.DEPENDS_ON, NodeLabel.ROOT_DOMAIN, root, NodeLabel.THIRD_PARTY_VENDOR,
                           vendor, {"discovered_via": [method], "attributes": {"record_value": vendor_host}},
                           evidence, CONF_DERIVED_VENDOR))
@@ -486,7 +487,7 @@ class PassiveCtDnsCollector:
             text = _unquote_txt(record).lower()
             for prefix, vendor in TXT_VERIFICATION.items():
                 if text.startswith(prefix):
-                    self._vendor_dependency(root, vendor, "txt", "other", self._dns_evidence(root, "TXT", txt), f, out)
+                    self._vendor_dependency(root, vendor, "txt", None, self._dns_evidence(root, "TXT", txt), f, out)
 
     def _name_dns(
         self, root: str, name: str, f: ObservationFactory, out: list[Observation],
@@ -534,9 +535,21 @@ class PassiveCtDnsCollector:
         else:
             target_label, target_key = NodeLabel.THIRD_PARTY_VENDOR, registrable_domain(target)
             out.append(f.node(Source.DNS, NodeLabel.THIRD_PARTY_VENDOR, target_key,
-                              {"discovered_via": ["cname"]}, evidence, CONF_DERIVED_VENDOR))
+                              _dns_vendor_props(target_key, "cname", None), evidence, CONF_DERIVED_VENDOR))
         out.append(f.edge(Source.DNS, EdgeType.CNAME_DELEGATES, label, name, target_label, target_key, props,
                           evidence, CONF_DNS))
+
+
+def _dns_vendor_props(vendor: str, method: str, default_category: str | None) -> dict[str, Any]:
+    """Catalog name and category when the vendor is known; otherwise the record type's default
+    category (none for a CNAME target) and no name."""
+    props: dict[str, Any] = {"discovered_via": [method]}
+    found = vendor_catalog.lookup(vendor)
+    if found:
+        props["name"], props["category"] = found[0], found[1].value
+    elif default_category is not None:
+        props["category"] = default_category
+    return props
 
 
 def _dedupe(observations: list[Observation]) -> list[Observation]:

@@ -26,7 +26,7 @@ make ps
 make down
 ```
 
-The seed target loads [T1](demo_twin/snapshot_t1_baseline.json) under the signed demo manifest. A valid manifest is required. Check service health at `http://localhost:8000/healthz` before shutdown. Volumes persist across `make down`. Final T1 replay and the joint integration check are tracked in [#4](https://github.com/Rishiatweb/AU-VigilGraph/issues/4) and [#11](https://github.com/Rishiatweb/AU-VigilGraph/issues/11).
+The seed target loads [T1](demo_twin/snapshot_t1_baseline.json) under the signed demo manifest. A valid manifest is required. Check service health at `http://localhost:8000/healthz` before shutdown. Volumes persist across `make down`. The [T1 replay check](https://github.com/Rishiatweb/AU-VigilGraph/pull/55) verified 71 observations and 29 environment labels on the synthetic fixture. See the [Dec 15 delivery update](docs/DEVELOPMENT_PLAN.md#delivery-update-for-dec-15) for the remaining phases and open-source component choices.
 
 The [CMDB](demo_twin/cmdb_inventory.csv) deliberately omits three hosts. [Environment labels](demo_twin/labels_t1.json) are held out for evaluation. Keep them out of ingested evidence.
 

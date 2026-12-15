@@ -1,0 +1,1 @@
+{"body_b64": "bm90IGZvdW5k", "headers": [["content-length", "9"], ["content-type", "text/plain; charset=utf-8"]], "outcome": "response", "redirect_chain": [], "requested_url": "https://api.finbank-demo.internal/swagger.json", "status": 404, "truncated": false, "url": "https://api.finbank-demo.internal/swagger.json"}

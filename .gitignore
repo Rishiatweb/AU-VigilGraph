@@ -6,3 +6,7 @@ __pycache__/
 *.key
 demo_twin/.keys/
 .env
+
+# Dashboard build
+frontend/node_modules/
+frontend/dist/

@@ -2,12 +2,13 @@
 
 Runs after passive discovery, on the same batch: picks the hosts the manifest
 authorises for contact, runs the TLS / PQC audit and the HTTP fingerprint on each,
-and returns the batch with the new observations added. Hosts that passive DNS saw
+then the API extractor on the pages fetched (#12), and returns the batch with the new
+observations added. Hosts that passive DNS saw
 not resolving are skipped without contact; hosts listed in ``verification_hosts``
 are always considered.
 
 Modes follow the passive collectors: ``live`` contacts hosts, ``record`` contacts
-them and saves the raw outcomes under ``<folder>/tls`` and ``<folder>/http``,
+them and saves the raw outcomes under ``<folder>/tls``, ``<folder>/http`` and ``<folder>/api``,
 ``replay`` reads those files and contacts nothing (no DNS, no sockets, no OpenSSL).
 """
 
@@ -25,6 +26,7 @@ from app.layer0_governance.http_guard import AddressPolicy, GuardEvent, HostRate
 from app.layer0_governance.manifest import Scope
 from app.schemas import NodeLabel, Observation, ObservationBatch, utcnow
 
+from .api_extractor import ApiExtractor, ApiObservationBuilder, ApiStats
 from .base import RECORDING_META, ObservationFactory, ReplayMissError, SourceMode, read_recording_time
 from .http_fingerprint import HttpFingerprinter, HttpObservationBuilder, HttpStats
 from .passive_ct_dns import parse_certificate
@@ -38,16 +40,17 @@ class VerificationStats:
     hosts_selected: int = 0
     tls: TlsStats = field(default_factory=TlsStats)
     http: HttpStats = field(default_factory=HttpStats)
+    api: ApiStats = field(default_factory=ApiStats)
     skipped: list[str] = field(default_factory=list)
 
 
 class ActiveVerifier:
     def __init__(self, scope: Scope, tls: TlsAuditor, http: HttpFingerprinter, *,
-                 guard: HttpGuard | None = None, now: Callable[[], datetime] = utcnow,
-                 max_hosts: int = DEFAULT_MAX_HOSTS) -> None:
-        self.scope, self.tls, self.http, self.guard = scope, tls, http, guard
+                 api: ApiExtractor | None = None, guard: HttpGuard | None = None,
+                 now: Callable[[], datetime] = utcnow, max_hosts: int = DEFAULT_MAX_HOSTS) -> None:
+        self.scope, self.tls, self.http, self.api, self.guard = scope, tls, http, api, guard
         self.now, self.max_hosts = now, max_hosts
-        self.stats = VerificationStats(tls=tls.stats, http=http.stats)
+        self.stats = VerificationStats(tls=tls.stats, http=http.stats, api=api.stats if api else ApiStats())
 
     async def aclose(self) -> None:
         if self.guard is not None:
@@ -106,6 +109,9 @@ class ActiveVerifier:
             out += observations
             self.http.stats.technologies += techs
             self.http.stats.vendors += vendors
+        if self.api is not None:
+            collection = await self.api.collect(http_records)
+            out += ApiObservationBuilder(f, self.scope, self.host_label).build(collection, self.api.stats)
         merged = {o.observation_id: o for o in [*batch.observations, *out]}
         return batch.model_copy(update={"observations": list(merged.values())})
 
@@ -142,4 +148,5 @@ def build_verifier(
                           verify_tls=False)
     tls = TlsAuditor(scope, room, limiter, policy, mode, folder, probe=OpenSslProbe(openssl), on_event=on_event)
     http = HttpFingerprinter(scope, guard, mode, folder)
-    return ActiveVerifier(scope, tls, http, guard=guard, now=now, max_hosts=max_hosts)
+    api = ApiExtractor(scope, guard, mode, folder)
+    return ActiveVerifier(scope, tls, http, api=api, guard=guard, now=now, max_hosts=max_hosts)

@@ -302,6 +302,7 @@ class VendorDiscoveryMethod(StrEnum):
     SCRIPT = "script"
     IFRAME = "iframe"
     OAUTH_REDIRECT = "oauth_redirect"
+    JS_API = "js_api"  # API URL called from the organisation's own JavaScript
     TWIN = "twin"
 
 
