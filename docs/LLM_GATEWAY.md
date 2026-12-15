@@ -23,7 +23,7 @@ Keep the repository root `.env` private. Select one provider, set its key locall
 - `LLM_ALLOW_FAILOVER` defaults to false. If both services are approved, enable it to permit one attempt on the other provider after a missing configuration, transport failure, timeout, HTTP 408, 429 or server error. Both attempts may incur charges. Authentication failures, refusals and invalid output go directly offline.
 - `LLM_TIMEOUT_SECONDS` and `LLM_MAX_TOKENS` bound each attempt. Configure spend limits separately with each provider.
 - `LLM_CANARIES` accepts comma-separated synthetic markers. A match halts the process-wide Control Room before dispatch. A halt during an outstanding call prevents accepting its result or starting failover. It cannot retract a sent request.
-- Audit records contain the task, outcome, prompt version, provider and configured model. The API uses the existing audit store. Standalone runs use logging.
+- Audit records contain the task, outcome, prompt version, provider and configured model. A canary hit emits `llm.canary_detected` without the marker. Every detected halt emits `llm.halted` with the reason and any active provider and model. The API uses the existing audit store. Standalone runs use logging.
 
 ## Integration
 

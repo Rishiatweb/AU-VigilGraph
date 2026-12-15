@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.config import Settings, get_settings
 from app.layer0_governance.control_room import ControlRoom, HaltedError, control_room
-from app.layer3_ai.honeytoken_guard import check_prompt
+from app.layer3_ai.honeytoken_guard import CanaryDetected, check_prompt
 from app.schemas import ApplicabilityJudgement
 
 URLS = {
@@ -29,7 +29,7 @@ class Strict(BaseModel):
 class Fact(Strict):
     # Only pre-approved categories cross the provider boundary. Original IDs stay local.
     evidence_id: str = Field(pattern=r"^[A-Za-z0-9_.:-]{1,128}$")
-    signal: Literal["vendor_match", "duplicate_origin", "no_direct_match", "unverified_mention",
+    signal: Literal["vendor_match", "duplicate_origin", "no_direct_match", "not_evaluated", "unverified_mention",
                     "baseline_available", "simulated_interruption", "simulated_recovery",
                     "independent_fallback_assumed", "missing_prerequisite", "conflicting_evidence",
                     "insufficient_evidence"]
@@ -70,8 +70,12 @@ def _schema(model: type[BaseModel]) -> dict:
             if value.get("type") == "object":
                 value["required"] = list(value["properties"])
                 value["additionalProperties"] = False
-            for child in value.values():
-                visit(child)
+            for key, child in value.items():
+                if key in {"properties", "$defs", "patternProperties", "dependentSchemas"}:
+                    for subschema in child.values():
+                        visit(subschema)
+                else:
+                    visit(child)
 
     visit(schema)
     return schema
@@ -128,9 +132,21 @@ class Gateway:
         version = "cve_filter_v1" if applicability else "supply_chain_narrative_v1"
         output = ApplicabilityJudgement if applicability else Summary
 
-        def event(outcome, provider="offline", model=None):
+        def event(outcome, provider="offline", model=None, **detail):
             self.audit("llm", "llm." + outcome, provider,
-                       {"task": request.task, "prompt_version": version, "model": model})
+                       {"task": request.task, "prompt_version": version, "model": model, **detail})
+
+        def check(provider="offline", model=None, *, prompt=None):
+            try:
+                if prompt is None:
+                    self.room.check()
+                else:
+                    check_prompt(prompt, cfg.llm_canaries.get_secret_value(), self.room)
+            except HaltedError as exc:
+                if isinstance(exc, CanaryDetected):
+                    event("canary_detected")
+                event("halted", provider, model, reason=self.room.state().reason)
+                raise
 
         aliases = {f"E{i}": fact.evidence_id for i, fact in enumerate(request.facts, 1)}
         facts = [dict(evidence_id=alias, signal=fact.signal, count=fact.count)
@@ -139,12 +155,7 @@ class Gateway:
             {"role": "system", "content": (PROMPTS / (version + ".txt")).read_text(encoding="utf8")},
             {"role": "user", "content": json.dumps(dict(task=request.task, facts=facts))},
         ]
-        try:
-            check_prompt(request.model_dump_json() + json.dumps(messages), cfg.llm_canaries.get_secret_value(),
-                         self.room)
-        except HaltedError:
-            event("halted")
-            raise
+        check(prompt=request.model_dump_json() + json.dumps(messages))
         if not cfg.llm_enabled:
             event("disabled")
             return _offline(request, version)
@@ -153,8 +164,9 @@ class Gateway:
         if cfg.llm_allow_failover:
             providers.extend(name for name in URLS if name != cfg.llm_provider)
         advanced = request.task in {"simulation", "correlation", "applicability"}
+        last_provider, last_model = "offline", None
         for provider in providers:
-            self.room.check()
+            check(last_provider, last_model)
             key = getattr(cfg, provider + "_api_key").get_secret_value().strip()
             model = getattr(cfg, provider + ("_reasoning_model" if advanced else "_model"))
             if not key or not model.strip():
@@ -170,18 +182,20 @@ class Gateway:
                                provider={"require_parameters": True, "data_collection": "deny"})
             else:
                 payload.update(max_completion_tokens=cfg.llm_max_tokens)
+            last_provider, last_model = provider, model
             event("attempt", provider, model)
             try:
                 async with asyncio.timeout(cfg.llm_timeout_seconds):
                     async with httpx.AsyncClient(transport=self.transport, trust_env=False,
                                                  timeout=cfg.llm_timeout_seconds) as client:
-                        self.room.check()
+                        check(provider, model)
                         response = await client.post(URLS[provider], json=payload,
                                                      headers={"Authorization": "Bearer " + key})
             except (httpx.TransportError, TimeoutError):
+                check(provider, model)
                 event("unavailable", provider, model)
                 continue
-            self.room.check()
+            check(provider, model)
             if response.status_code in (408, 429) or response.status_code >= 500:
                 event("unavailable", provider, model)
                 continue
@@ -195,7 +209,7 @@ class Gateway:
                 break
             event("completed", provider, model)
             return Result(provider=provider, model=model, prompt_version=version, answer=answer)
-        self.room.check()
+        check(last_provider, last_model)
         event("fallback")
         return _offline(request, version)
 

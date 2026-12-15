@@ -14,6 +14,8 @@ class Notice(Protocol):
 
 class Lead(Protocol):
     @property
+    def disposition(self) -> str: ...
+    @property
     def notices(self) -> Sequence[Notice]: ...
     @property
     def asset_evidence(self) -> dict[str, list[str]]: ...
@@ -46,7 +48,8 @@ def lead_request(lead: "Lead") -> Request:
         for ref in lead.asset_evidence[host]:
             facts.append(Fact(evidence_id=ref, signal="vendor_match"))
     if not lead.asset_evidence and lead.notices:
-        facts.append(Fact(evidence_id=lead.notices[0].evidence_id, signal="no_direct_match"))
+        signal = "not_evaluated" if lead.disposition == "not_evaluated" else "no_direct_match"
+        facts.append(Fact(evidence_id=lead.notices[0].evidence_id, signal=signal))
     return Request(task="correlation", facts=facts)
 
 

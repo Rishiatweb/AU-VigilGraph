@@ -3,11 +3,11 @@ import json
 
 import httpx
 import pytest
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
 from app.config import Settings
 from app.layer0_governance.control_room import ControlRoom, HaltedError
-from app.layer3_ai.llm_gateway import Fact, Gateway, Request
+from app.layer3_ai.llm_gateway import Fact, Gateway, Request, _schema
 
 
 def settings(**kw):
@@ -92,10 +92,23 @@ def test_canary_halts_before_inference():
     room.on_change(changes.append)
     with pytest.raises(HaltedError):
         review(settings(), never, room=room, events=events, evidence_id="TEST-CANARY")
-    assert changes[0].halted and events[0][1] == "llm.halted"
-    assert "TEST-CANARY" not in str(events)
+    assert changes[0].halted
+    assert [e[1] for e in events] == ["llm.canary_detected", "llm.halted"]
+    assert events[-1][3]["reason"] == "LLM canary detected"
+    assert "test-canary" not in str(events).lower()
+    events.clear()
     with pytest.raises(HaltedError):
-        review(settings(), never, room=room)
+        review(settings(), never, room=room, events=events)
+    assert [e[1] for e in events] == ["llm.halted"]
+
+
+def test_existing_operator_halt_preserves_reason():
+    room, events = ControlRoom(), []
+    room.halt("Operator pause", "operator")
+    with pytest.raises(HaltedError):
+        review(settings(), never, room=room, events=events)
+    assert [e[1] for e in events] == ["llm.halted"]
+    assert events[0][3]["reason"] == "Operator pause"
 
 
 def test_unknown_input_rejected():
@@ -118,16 +131,48 @@ def test_invalid_answer_or_refusal_never_fails_over(response):
     assert review(settings(llm_allow_failover=True), handle).provider == "offline"
 
 
-def test_halt_during_request_blocks_failover():
-    room = ControlRoom()
+@pytest.mark.parametrize("status", [200, 503, None])
+def test_halt_during_request_blocks_failover(status):
+    room, events = ControlRoom(), []
 
     def handle(req):
         assert req.url.host == "openrouter.ai"
         room.halt("Stop", "operator")
-        return httpx.Response(503)
+        if status is None:
+            raise httpx.ReadTimeout("timeout")
+        return reply() if status == 200 else httpx.Response(status)
 
     with pytest.raises(HaltedError):
-        review(settings(llm_allow_failover=True), handle, room=room)
+        review(settings(llm_allow_failover=True), handle, room=room, events=events)
+    assert [e[1] for e in events] == ["llm.attempt", "llm.halted"]
+    assert events[-1][2] == "openrouter"
+    assert events[-1][3]["model"] == "or-mini"
+    assert events[-1][3]["reason"] == "Stop"
+
+
+def test_schema_preserves_keyword_field_names():
+    class Example(BaseModel):
+        title: str
+        default: int = 1
+        minimum: int
+        maximum: int
+
+    schema = _schema(Example)
+    assert list(schema["properties"]) == schema["required"] == list(Example.model_fields)
+    assert schema["properties"]["default"] == {"type": "integer"}
+
+
+@pytest.mark.parametrize("disposition", ["not_evaluated", "no_direct_match"])
+def test_lead_scope_reaches_gateway(disposition):
+    from app.layer3_ai.lead_review import Lead, Notice
+    from app.layer3_ai.review_inputs import lead_request
+
+    notice = Notice(source="demo-review", original_source="demo-review", evidence_id="demo-1",
+                    reported_at="2026-12-13T01:00:00Z", vendor="vendor.example", event="scenario-1",
+                    confidence=0.5, synthetic=True)
+    lead = Lead(vendor=notice.vendor, event=notice.event, notices=[notice], asset_evidence={},
+                distinct_origins=1, disposition=disposition)
+    assert [fact.signal for fact in lead_request(lead).facts] == ["unverified_mention", disposition]
 
 
 @pytest.mark.parametrize("verdict", ["uncertain", "applies", "not_applies"])
