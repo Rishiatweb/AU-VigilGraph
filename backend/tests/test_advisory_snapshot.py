@@ -28,7 +28,28 @@ def test_offline_scoring_examples_and_provenance():
         evidence_id = f"demo-score-{row['cve_id']}"
         result = score_risk(inputs, evidence_ids=[evidence_id])
         assert result.evidence_ids == [evidence_id]
-        assert result.inputs.vulnerability == pytest.approx(row["cvss_score"] / 10 * row["epss_percentile"])
+        raw = row["cvss_score"] / 10 * row["epss_percentile"]
+        assert result.inputs.vulnerability == pytest.approx(raw)
+        expected = max(raw, .9) if row["kev_listed"] else raw
+        assert result.effective_vulnerability == pytest.approx(expected)
+
+
+@pytest.mark.parametrize("listed,effective,pre_floor,floor,score", [
+    (False, .2, 3, 0, 3),
+    (True, .9, 13.5, 27, 27),
+])
+def test_low_vulnerability_distinguishes_kev_floors(listed, effective, pre_floor, floor, score):
+    # The listed snapshot example already exceeds .9. Use a low value and
+    # partial confidence so the vulnerability and final score floors both matter.
+    inputs = RiskInputs(exposure=0, criticality=0, blast_radius=0, confidence=.5,
+                        cvss_score=4, epss_percentile=.5, kev_listed=listed,
+                        kev_floor=.9 if listed else 0)
+    result = score_risk(inputs, evidence_ids=["demo-low-vulnerability"])
+    assert result.inputs.vulnerability == pytest.approx(.2)
+    assert result.effective_vulnerability == pytest.approx(effective)
+    assert result.pre_floor == pytest.approx(pre_floor)
+    assert result.floor == floor
+    assert result.risk_score == pytest.approx(score)
 
 
 def test_snapshot_change_is_detected(tmp_path):
