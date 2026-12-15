@@ -1,0 +1,42 @@
+* {box-sizing:border-box}
+body {font: 15px/1.5 system-ui,sans-serif;color:#14253c;background:#f3f5f8}
+header,.title,.tools,nav button {display:flex;align-items:center;gap:14px}
+header {background:#14253c;color:white;padding:16px 5%}
+strong {font-size:21px;letter-spacing:-.6px}
+header span {border-left:1px solid #60728a;padding-left:16px}
+header small {margin-left:auto;color:#83e5d4}
+main {width:min(1120px,92%);margin:32px auto}
+.title,nav button {justify-content:space-between}
+.title p {text-align:right}
+small {font:bold 11px/1.5 system-ui;letter-spacing:1px;text-transform:uppercase;color:#116659}
+h1,h2,h3 {margin:4px 0;line-height:1.2;letter-spacing:-.03em}
+h1 {font-size:clamp(28px,4vw,38px)}
+h3 {margin-top:28px}
+p,summary,footer,nav span {color:#53657a;font-size:13px}
+section {margin:20px 0;display:grid;grid-template-columns:46% 54%;overflow:hidden;background:white;border:1px solid #d7e0e7;border-radius:14px}
+.list {border-right:1px solid #d7e0e7}
+input,select {min-width:0;padding:10px;border:1px solid #bccbd6;background:white;color:inherit;border-radius:7px;font:inherit}
+input {flex:1}
+select {max-width:48%}
+.tools,nav button,nav p {padding:16px}
+nav,article {height:clamp(390px,58vh,680px);overflow:auto}
+article {height:auto;max-height:calc(68px + clamp(390px,58vh,680px));padding:28px;overflow-wrap:anywhere}
+button,summary {cursor:pointer}
+button {background:white;border:0;color:#135e88;font:inherit;text-align:left;overflow-wrap:anywhere}
+nav button,.link {border-top:1px solid #e4eaf0;width:100%}
+nav button {color:inherit}
+nav span {font-size:11px}
+nav button[aria-current=true] {background:#def5ef;box-shadow:inset 4px 0 #128376}
+button:hover,summary:hover {text-decoration:underline}
+.link {padding:14px 0}
+.link button {display:block;padding:3px 0;font-weight:650}
+code {display:block;padding:8px;background:#f3f5f8;margin-top:5px}
+@media(max-width:760px){
+  section {display:block}
+  nav {height:190px}
+  article {border-top:2px solid #d7e0e7;max-height:none;padding:18px}
+  .title {display:block}
+  .title p {text-align:left}
+  header span {display:none}
+  footer {overflow-wrap:anywhere}
+}
