@@ -2,37 +2,68 @@
 
 **Passive-first external attack surface and third-party supply-chain intelligence for AU Small Finance Bank.**
 
-The prototype uses a fictional bank, FinBank Demo, to connect an inventory snapshot to graph evidence, attribution rules, environment classification and deterministic risk scoring. The repository includes FastAPI, Neo4j, PostgreSQL and offline fixtures. The dashboard, model gateway and full end-to-end workflow are still in development.
+AU-VigilGraph traces a banking service to its dependencies and the evidence behind each relationship. The demo uses **FinBank Demo**, a fictional bank. Its first snapshot (T1) contains 71 observations represented by 36 graph nodes and 35 relationships. No live bank access or provider key is needed to explore it.
 
-## Run the offline checks
+## Follow one dependency
 
-With Python 3.12+ in an activated virtual environment, run these commands from the repository root. Dependency installation needs a package source. The tests below use local fixtures without a database.
+Start in the repository root with Node.js 24 and npm. The [React dashboard](frontend/README.md) reads a [local fixture](frontend/public/t1.json) and runs independently of the backend.
+
+```sh
+cd frontend
+npm ci
+npm run dev
+```
+
+Open the local URL printed by Vite. Search for `login.finbank-demo.internal`, find the outgoing **AUTHENTICATES VIA** relationship and expand its **Evidence ID**. Copy that ID for the comparison below, then follow the relationship to `identity.example`. Stop Vite with Ctrl+C when finished.
+
+## Compare a lead with a simulated outage
+
+In a terminal at the repository root, activate a Python 3.12+ virtual environment. Package installation needs a package source. The examples and tests below use local fixtures without a database.
 
 ```sh
 cd backend
 python -m pip install -e ".[dev]"
-python -m pytest -q tests/test_t1_inventory.py tests/test_attribution_connector.py tests/test_attribution_ml.py tests/test_env_classifier.py tests/test_risk_math.py
+python -m app.layer3_ai.lead_review
+python -m app.layer3_risk.dependency_simulation
+python -m pytest -q -rs -m "not integration"
 cd ..
 ```
 
-## Local demo stack
+One optional TLS test requires OpenSSL 3.5 or newer on `PATH`. The `-rs` flag prints the reason for any skipped test.
 
-With Docker Compose and Make installed, run these targets from the repository root. Review [.env.example](.env.example) before starting. Use a disposable local environment.
+| Example | What to look for |
+| --- | --- |
+| [Lead review](backend/app/layer3_ai/lead_review.py) | Two fictional reports about `identity.example` share one original source. Compare the login host's `asset_evidence` with the relationship's evidence ID in the dashboard. The match is a lead for an analyst to review. |
+| [Dependency simulation](backend/app/layer3_risk/dependency_simulation.py) | The model removes the primary provider. Login and the simulated session become unavailable while the control page stays available. Recovery assumes an independent fallback and immediate failover. |
+
+The simulation's `evidence_ids` should contain the same ID as the dashboard relationship. It supports the observed dependency. The outage and recovery are hypothetical. Neither example changes stored observations or the baseline score.
+
+The [read-only gateway](docs/LLM_GATEWAY.md) can summarize structured signals for human review. External inference through OpenRouter or Groq and provider failover are disabled by default.
+
+## Verify stored evidence with Docker
+
+Use a disposable environment with Docker Compose. From the repository root, copy [.env.example](.env.example) to `.env` if the file is missing. Keep the demo public key in `MANIFEST_TRUSTED_KEYS` and leave `LLM_ENABLED=false`.
 
 ```sh
-make up
-make seed
-make ps
-make down
+docker compose up -d --build --wait
+docker compose exec -T backend python -m app.layer1_osint.worker seed demo_twin/snapshot_t1_baseline.json
+docker compose ps
+docker compose exec -T backend python -m scripts.check_t1_seed check
 ```
 
-The seed target loads [T1](demo_twin/snapshot_t1_baseline.json) under the signed demo manifest. A valid manifest is required. Check service health at `http://localhost:8000/healthz` before shutdown. Volumes persist across `make down`. The [T1 replay check](https://github.com/Rishiatweb/AU-VigilGraph/pull/55) verified 71 observations and 29 environment labels on the synthetic fixture. See the [Dec 15 delivery update](docs/DEVELOPMENT_PLAN.md#delivery-update-for-dec-15) for the remaining phases and open-source component choices.
+The seed loads [T1](demo_twin/snapshot_t1_baseline.json) under the [signed demo manifest](demo_twin/signed_manifest.json). The [seed check](backend/scripts/check_t1_seed.py) compares PostgreSQL evidence and the Neo4j graph with T1. Expect an empty `problems` list. Repeating the seed should report zero `new_observations` and zero `new_evidence`.
 
-The [CMDB](demo_twin/cmdb_inventory.csv) deliberately omits three hosts. [Environment labels](demo_twin/labels_t1.json) are held out for evaluation. Keep them out of ingested evidence.
+Check [FastAPI health](http://127.0.0.1:8000/healthz) before running `docker compose down`. Docker retains the data volumes. The [Makefile](Makefile) provides equivalent `make up`, `make seed`, `make ps` and `make down` shortcuts.
+
+The [CMDB](demo_twin/cmdb_inventory.csv) deliberately omits three hosts. The 29 [environment labels](demo_twin/labels_t1.json) are held out for evaluation. Keep them out of ingested evidence.
+
+## Implementation status
+
+The dashboard currently reads T1 from disk. Connecting it to [graph and evidence responses](https://github.com/Rishiatweb/AU-VigilGraph/issues/19), comparing [T2 changes](https://github.com/Rishiatweb/AU-VigilGraph/issues/14) and [evaluating ML against the rules](https://github.com/Rishiatweb/AU-VigilGraph/issues/20) remain open. The [delivery tracker](https://github.com/Rishiatweb/AU-VigilGraph/issues/28) lists the remaining work.
 
 ## Goals
 
-The platform is designed to answer five operational questions:
+The project addresses five operational questions.
 
 1. What assets are exposed to the internet?
 2. Which services and third parties do those assets depend on?
@@ -40,66 +71,58 @@ The platform is designed to answer five operational questions:
 4. What changed since the previous collection?
 5. Which findings pose the greatest risk and should be addressed first?
 
-The design maps to the six AUreka UC4 areas: asset discovery and attribution; environment and API inventory; technology and CVE applicability; third-party dependency paths; risk and drift; and dashboard visualization. AI/ML is intended to support attribution, environment classification, technology identification, CVE false-positive reduction, and grounded dependency explanations.
+## How the prototype works
 
-## Design principles
-
-- **Passive-first collection:** Gather public data from sources such as certificate-transparency logs, passive DNS, WHOIS/RDAP, registries, and licensed scan data.
-- **Explicit authorization:** A signed target manifest and network egress allowlist define permitted scope. Any active verification is limited to authorized targets and rate-limited TLS handshakes or HTTP `GET`/`HEAD` requests. No exploit checks or state-changing HTTP methods are part of the design.
-- **Evidence with every finding:** Preserve evidence, source, confidence, and status (`Observed`, `Inferred`, or `Verified`) so findings can be reviewed and reproduced.
-- **Reproducible risk:** Calculate scores with a documented formula rather than asking an LLM to assign them.
-- **Contained AI:** Models receive structured graph evidence through a swappable gateway. They do not receive network, shell, or browser tools. AI explanations are checked against graph evidence before display.
-- **Temporal history:** Keep evidence append-only and track asset, vulnerability, and dependency changes between collection runs.
-- **Provider flexibility:** The proposal targets an open-source stack deployable in an approved cloud environment or on premises, subject to the eventual implementation and deployment configuration.
-
-## Proposed architecture
-
-| Layer | Responsibility | Proposed components / controls |
-| --- | --- | --- |
-| Governance | Scope and emergency controls | Signed target manifest, egress allowlist, kill switch |
-| Collection | External asset and technology observations | Passive OSINT workers; authorized TLS and `GET`/`HEAD` verification |
-| Storage | Evidence and relationships over time | Neo4j temporal graph; append-only PostgreSQL and S3-compatible evidence storage |
-| Intelligence | Classification and explanations | ML models and read-only LLM gateway; graph-grounded output validation |
-| Risk | Prioritization and change detection | Deterministic risk scorer, blast-radius analysis, drift engine |
-| Interface | Review and investigation | Executive dashboard, interactive graph, inventory views, evidence drawer |
+| Layer | Current behavior |
+| --- | --- |
+| Governance | The worker verifies a signed scope manifest. A shared Control Room can halt work. |
+| Collection | Offline recordings supply API, technology and vendor observations. The [vendor catalog](backend/app/layer1_osint/vendor_catalog.py) maps known vendor domains to names and categories. |
+| Storage | PostgreSQL preserves evidence and audit records. Neo4j stores assets and relationships. Follow evidence IDs back to their source payloads. |
+| Intelligence | Rules infer ownership and environment. The optional gateway accepts predefined signals and checks returned citations against local aliases. A human must assess the claims. |
+| Risk | The scorer combines explicit inputs. [Blast radius](backend/app/layer3_risk/blast_radius.py) measures distinct neighbors relative to the snapshot size. |
+| Interface | React and TypeScript display the fixture through a typed client. The [exporter](backend/scripts/export_t1_ui.py) omits raw payloads and evaluation labels. |
 
 ### Risk baseline
 
-The proposal defines a composite score from 0 to 100:
+The [scorer](backend/app/layer3_risk/risk_scorer.py) produces a score from 0 to 100. The [input contract](backend/app/schemas/findings.py) distinguishes the KEV indicator `I_KEV` (1 for a listed, applicable case, otherwise 0) from the vulnerability floor `K`.
 
 ```text
-R = max(R_pre, 27 × K)
+V = (CVSS / 10) × EPSS percentile
+K = 0.9 × I_KEV
 R_pre = 100 × Q × [0.25 × E + 0.25 × C + 0.30 × max(V, K) + 0.20 × B]
+R = max(R_pre, 27 × I_KEV)
 ```
 
-Here `Q` is evidence confidence; `E` is exposure; `C` is asset criticality; `V` combines CVSS severity and EPSS percentile; `K` represents CISA KEV status; and `B` represents graph blast radius. The KEV floor prevents confidence from discounting a known exploited vulnerability. The [scorer](backend/app/layer3_risk/risk_scorer.py) uses [normalized graph degree](backend/app/layer3_risk/blast_radius.py) for the blast-radius baseline. Benchmarking remains open.
+`Q` is evidence confidence, `E` is exposure, `C` is asset criticality and `B` is graph blast radius. These inputs and the EPSS percentile are fractions from 0 to 1.
+
+In the [synthetic scoring test](backend/tests/test_advisory_snapshot.py), CVSS 4 and an EPSS percentile of 0.5 give `V = 0.2`. With confidence 0.5 and all other contributions zero, the unlisted case scores 3. The listed case uses 0.9 for vulnerability, scores 13.5 before the final floor and finishes at 27. The [public advisory examples](demo_twin/reference/README.md) demonstrate scoring independently of any asset finding.
 
 ## Repository layout
 
 ```text
 backend/       FastAPI services, collectors, graph, risk, and AI modules
-frontend/      Planned React dashboard and graph interface
+frontend/      React inventory, typed client and synthetic T1 fixture
 infra/         PostgreSQL initialization and Neo4j constraints
 demo_twin/     Synthetic inventory, held-out labels and offline recordings
-docs/          Technical proposal and AUreka UC4 pitch deck
+docs/          Architecture decisions, contracts, delivery plan and UC4 proposal
 ```
-
-The synthetic demo is intended to illustrate changes such as an exposed non-production API, a dangling CNAME, and a vulnerable third-party script without probing a real bank environment.
 
 ## Documentation
 
 - [Technical proposal and architecture specification](docs/AU-VigilGraph_Technical_Proposal_Round2_v1.5.docx)
 - [AUreka UC4 pitch deck](docs/AU-VigilGraph%20%E2%80%94%20AUreka%20UC4%20Pitch.pptx)
-
-The proposal includes the architecture decisions, UC4 task mapping, AI containment controls, evaluation targets, deployment assumptions, and phased delivery plan. Metrics in it are targets, not achieved results.
-
 - [Development plan and ownership](docs/DEVELOPMENT_PLAN.md)
 - [Graph-to-attribution contract](docs/adr/ADR-006-graph-to-attribution-handoff.md)
-- [Delivery tracker](https://github.com/Rishiatweb/AU-VigilGraph/issues/28)
+- [LLM gateway configuration and safeguards](docs/LLM_GATEWAY.md)
+- [Offline references and digest refresh](demo_twin/reference/README.md#refresh-the-snapshot-digest)
+
+The proposal describes evaluation targets. A passing synthetic replay verifies only the supplied fixtures.
 
 ## Authorization and safety
 
-Use this design only for assets for which the operator has explicit authorization. Do not configure collection against a live target until the scope manifest, network egress controls, rate limits, and emergency stop have been implemented and reviewed. The synthetic demo should remain separate from real target data.
+Use the synthetic twin and approved offline recordings for the demo. The demo manifest grants no permission to assess a live bank. Any external assessment requires explicit authorization, a reviewed scope manifest, egress controls, rate limits and an emergency stop.
+
+Exclude exploitation, credential testing and destructive actions. Keep live data and secrets out of public fixtures. Treat intelligence matches as leads until corroborated and retain source, time, confidence and evidence for review.
 
 ## Contributors
 
