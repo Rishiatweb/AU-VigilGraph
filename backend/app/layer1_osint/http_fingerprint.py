@@ -56,6 +56,7 @@ from app.schemas import EdgeType, NodeLabel, Observation, Source
 
 from .base import ObservationFactory, Recorder, SourceMode, registrable_domain, safe_text, safe_url
 from .tech_signatures import detect
+from .vendor_catalog import vendor_props
 
 MAX_SCRIPTS = 200
 MAX_INLINE_SCRIPT_CHARS = 256 * 1024  # inline <script> text kept for the API extractor
@@ -89,20 +90,7 @@ IDENTITY_PROVIDERS = {
     "pingidentity.com": "Ping Identity", "duosecurity.com": "Duo", "google.com": "Google",
 }
 #: Known vendor names and categories for script, CSP and CDN vendors.
-KNOWN_VENDORS: dict[str, tuple[str, str]] = {
-    "googletagmanager.com": ("Google Tag Manager", "analytics"),
-    "google-analytics.com": ("Google Analytics", "analytics"),
-    "jquery.com": ("jQuery CDN", "open_source"), "jsdelivr.net": ("jsDelivr", "open_source"),
-    "unpkg.com": ("unpkg", "open_source"), "cdnjs.cloudflare.com": ("cdnjs", "open_source"),
-    "bootstrapcdn.com": ("BootstrapCDN", "open_source"),
-    "stripe.com": ("Stripe", "payment"), "razorpay.com": ("Razorpay", "payment"),
-    "paypal.com": ("PayPal", "payment"), "hotjar.com": ("Hotjar", "analytics"),
-    "segment.com": ("Segment", "analytics"), "newrelic.com": ("New Relic", "monitoring"),
-    "nr-data.net": ("New Relic", "monitoring"), "sentry.io": ("Sentry", "monitoring"),
-    "cloudflare.com": ("Cloudflare", "cdn"), "akamai.com": ("Akamai", "cdn"),
-    "cloudfront.net": ("Amazon CloudFront", "cdn"), "fastly.com": ("Fastly", "cdn"),
-    "imperva.com": ("Imperva", "other"), "sucuri.net": ("Sucuri", "other"),
-}
+# Vendor names and categories come from ``vendor_catalog`` (#12).
 
 
 # ---------------------------------------------------------------------------
@@ -431,9 +419,10 @@ _TRANSPORT_ERRORS = frozenset({"ConnectError", "ConnectTimeout", "ReadTimeout", 
 # ---------------------------------------------------------------------------
 
 
-def _vendor_props(domain: str, method: str, default_category: str = "other") -> dict[str, Any]:
-    name, category = KNOWN_VENDORS.get(domain, (domain, default_category))
-    return {"name": name, "category": category, "discovered_via": [method]}
+def _vendor_props(domain: str, method: str, default_category: str | None = None) -> dict[str, Any]:
+    """Catalog name and category. An unknown vendor gets a category only when the caller has a real
+    signal for it (an API call, for example); a script or CSP host alone does not say what it is."""
+    return vendor_props(domain, method, default_category)
 
 
 class HttpObservationBuilder:
@@ -593,7 +582,8 @@ class HttpObservationBuilder:
                   "payload": {"page_url": shown,
                               "headers": safe_headers([[k, v] for k, v in headers if k.lower() != "set-cookie"])}}
             out.append(self.f.node(Source.HTTP_FINGERPRINT, NodeLabel.THIRD_PARTY_VENDOR, vendor,
-                                   {"name": KNOWN_VENDORS[vendor][0], "category": KNOWN_VENDORS[vendor][1]},
+                                   {k: v for k, v in vendor_props(vendor, "cname", "cdn").items()
+                                    if k != "discovered_via"},
                                    ev, CONF_EDGE_HEADER))
             out.append(self.f.edge(Source.HTTP_FINGERPRINT, EdgeType.PROTECTED_BY, subject_label, subject,
                                    NodeLabel.THIRD_PARTY_VENDOR, vendor, {"protection_type": kind}, ev,
