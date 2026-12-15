@@ -1,0 +1,1005 @@
+{
+  "elements": {
+    "nodes": [
+      {
+        "data": {
+          "id": "Organisation:finbank demo",
+          "label": "Organisation",
+          "key": "finbank demo",
+          "display": "finbank demo",
+          "confidence": 1.0,
+          "evidence_status": "Observed",
+          "first_seen": "2026-12-12T10:00:00Z",
+          "last_seen": "2026-12-12T10:00:00Z",
+          "properties": {
+            "evidence_id": "64556d0ebaf78c50512e0cf6cbf8f01d524a2df24dc5f02ce354c4ed34300bc0"
+          }
+        }
+      },
+      {
+        "data": {
+          "id": "RootDomain:finbank-demo.internal",
+          "label": "RootDomain",
+          "key": "finbank-demo.internal",
+          "display": "finbank-demo.internal",
+          "confidence": 1.0,
+          "evidence_status": "Observed",
+          "first_seen": "2026-12-12T10:00:00Z",
+          "last_seen": "2026-12-12T10:00:00Z",
+          "properties": {
+            "evidence_id": "bb580b7ee2b26915f0ea04871e6af7bbbfa6e6e3b08a417633edc71d01fac8cc"
+          }
+        }
+      },
+      {
+        "data": {
+          "id": "Subdomain:www.finbank-demo.internal",
+          "label": "Subdomain",
+          "key": "www.finbank-demo.internal",
+          "display": "www.finbank-demo.internal",
+          "confidence": 1.0,
+          "evidence_status": "Observed",
+          "first_seen": "2026-12-12T10:00:00Z",
+          "last_seen": "2026-12-12T10:00:00Z",
+          "properties": {
+            "evidence_id": "48a807fc11d08ee6682dc26ca8e583a53ae1365d926054177883b76707daddd9"
+          }
+        }
+      },
+      {
+        "data": {
+          "id": "Subdomain:login.finbank-demo.internal",
+          "label": "Subdomain",
+          "key": "login.finbank-demo.internal",
+          "display": "login.finbank-demo.internal",
+          "confidence": 1.0,
+          "evidence_status": "Observed",
+          "first_seen": "2026-12-12T10:00:00Z",
+          "last_seen": "2026-12-12T10:00:00Z",
+          "properties": {
+            "evidence_id": "7d2ddf565ec45be78b4c300561b462edff07efcabb8ada101855fdf975538974"
+          }
+        }
+      },
+      {
+        "data": {
+          "id": "Subdomain:accounts.finbank-demo.internal",
+          "label": "Subdomain",
+          "key": "accounts.finbank-demo.internal",
+          "display": "accounts.finbank-demo.internal",
+          "confidence": 1.0,
+          "evidence_status": "Observed",
+          "first_seen": "2026-12-12T10:00:00Z",
+          "last_seen": "2026-12-12T10:00:00Z",
+          "properties": {
+            "evidence_id": "d722364f983bdfe86ad4fc80d92cac9f26df21af86699e6c98d2427cf1cef68d"
+          }
+        }
+      },
+      {
+        "data": {
+          "id": "Subdomain:cards.finbank-demo.internal",
+          "label": "Subdomain",
+          "key": "cards.finbank-demo.internal",
+          "display": "cards.finbank-demo.internal",
+          "confidence": 1.0,
+          "evidence_status": "Observed",
+          "first_seen": "2026-12-12T10:00:00Z",
+          "last_seen": "2026-12-12T10:00:00Z",
+          "properties": {
+            "evidence_id": "ef6f8ad5af41bdc853d8c5a8b00578744e9dc7e0b6134aa83bee4910043c8ac7"
+          }
+        }
+      },
+      {
+        "data": {
+          "id": "Subdomain:payments.finbank-demo.internal",
+          "label": "Subdomain",
+          "key": "payments.finbank-demo.internal",
+          "display": "payments.finbank-demo.internal",
+          "confidence": 1.0,
+          "evidence_status": "Observed",
+          "first_seen": "2026-12-12T10:00:00Z",
+          "last_seen": "2026-12-12T10:00:00Z",
+          "properties": {
+            "evidence_id": "280f6f816b7ed61131d3022965e0224bca717feb37687dd2c175e33263905323"
+          }
+        }
+      },
+      {
+        "data": {
+          "id": "Subdomain:loans.finbank-demo.internal",
+          "label": "Subdomain",
+          "key": "loans.finbank-demo.internal",
+          "display": "loans.finbank-demo.internal",
+          "confidence": 1.0,
+          "evidence_status": "Observed",
+          "first_seen": "2026-12-12T10:00:00Z",
+          "last_seen": "2026-12-12T10:00:00Z",
+          "properties": {
+            "evidence_id": "d6047d33badf1fc85d53525563f6c65c5be3c74d81b8a5a03ca5a0e618165ab6"
+          }
+        }
+      },
+      {
+        "data": {
+          "id": "Subdomain:help.finbank-demo.internal",
+          "label": "Subdomain",
+          "key": "help.finbank-demo.internal",
+          "display": "help.finbank-demo.internal",
+          "confidence": 1.0,
+          "evidence_status": "Observed",
+          "first_seen": "2026-12-12T10:00:00Z",
+          "last_seen": "2026-12-12T10:00:00Z",
+          "properties": {
+            "evidence_id": "6bb57b70aa4329de98292744e2f932d08b2d83e03b4657e897d3603bbeb858f2"
+          }
+        }
+      },
+      {
+        "data": {
+          "id": "Subdomain:status.finbank-demo.internal",
+          "label": "Subdomain",
+          "key": "status.finbank-demo.internal",
+          "display": "status.finbank-demo.internal",
+          "confidence": 1.0,
+          "evidence_status": "Observed",
+          "first_seen": "2026-12-12T10:00:00Z",
+          "last_seen": "2026-12-12T10:00:00Z",
+          "properties": {
+            "evidence_id": "b7a661f88790fbe165a4c7e127a89d7e438442a2913e13ca5027b2c4d82d80fe"
+          }
+        }
+      },
+      {
+        "data": {
+          "id": "Subdomain:mobile.finbank-demo.internal",
+          "label": "Subdomain",
+          "key": "mobile.finbank-demo.internal",
+          "display": "mobile.finbank-demo.internal",
+          "confidence": 1.0,
+          "evidence_status": "Observed",
+          "first_seen": "2026-12-12T10:00:00Z",
+          "last_seen": "2026-12-12T10:00:00Z",
+          "properties": {
+            "evidence_id": "a3ffff026d1982cf254e80b7219a1457bad59a3e0813aec33200da511250c00b"
+          }
+        }
+      },
+      {
+        "data": {
+          "id": "Subdomain:statements.finbank-demo.internal",
+          "label": "Subdomain",
+          "key": "statements.finbank-demo.internal",
+          "display": "statements.finbank-demo.internal",
+          "confidence": 1.0,
+          "evidence_status": "Observed",
+          "first_seen": "2026-12-12T10:00:00Z",
+          "last_seen": "2026-12-12T10:00:00Z",
+          "properties": {
+            "evidence_id": "8c185d56290408971975175ba318ec67dc07d3ec0d0a1d214710978a020ef65d"
+          }
+        }
+      },
+      {
+        "data": {
+          "id": "Subdomain:rewards.finbank-demo.internal",
+          "label": "Subdomain",
+          "key": "rewards.finbank-demo.internal",
+          "display": "rewards.finbank-demo.internal",
+          "confidence": 1.0,
+          "evidence_status": "Observed",
+          "first_seen": "2026-12-12T10:00:00Z",
+          "last_seen": "2026-12-12T10:00:00Z",
+          "properties": {
+            "evidence_id": "f7b718899e46e3961bb5c609befa159ba51ad9667b2d1390b0e1ba696ab37299"
+          }
+        }
+      },
+      {
+        "data": {
+          "id": "Subdomain:branches.finbank-demo.internal",
+          "label": "Subdomain",
+          "key": "branches.finbank-demo.internal",
+          "display": "branches.finbank-demo.internal",
+          "confidence": 1.0,
+          "evidence_status": "Observed",
+          "first_seen": "2026-12-12T10:00:00Z",
+          "last_seen": "2026-12-12T10:00:00Z",
+          "properties": {
+            "evidence_id": "31b4caa7e7f48397f033a1d116432a91a4cd84e8e971e9bd07b1de65b9f7f97d"
+          }
+        }
+      },
+      {
+        "data": {
+          "id": "Subdomain:archive.finbank-demo.internal",
+          "label": "Subdomain",
+          "key": "archive.finbank-demo.internal",
+          "display": "archive.finbank-demo.internal",
+          "confidence": 1.0,
+          "evidence_status": "Observed",
+          "first_seen": "2026-12-12T10:00:00Z",
+          "last_seen": "2026-12-12T10:00:00Z",
+          "properties": {
+            "evidence_id": "96bb4b337b2d6d38834125f00f5ca7c0f4126526e7cf30934cf2e9f01bfac56b"
+          }
+        }
+      },
+      {
+        "data": {
+          "id": "Subdomain:uat-login.finbank-demo.internal",
+          "label": "Subdomain",
+          "key": "uat-login.finbank-demo.internal",
+          "display": "uat-login.finbank-demo.internal",
+          "confidence": 1.0,
+          "evidence_status": "Observed",
+          "first_seen": "2026-12-12T10:00:00Z",
+          "last_seen": "2026-12-12T10:00:00Z",
+          "properties": {
+            "evidence_id": "f48ff6aa14a356e73d565b017c0d4e55535b3ca7f97697060ebbcf9b5520bb52"
+          }
+        }
+      },
+      {
+        "data": {
+          "id": "Subdomain:uat-cards.finbank-demo.internal",
+          "label": "Subdomain",
+          "key": "uat-cards.finbank-demo.internal",
+          "display": "uat-cards.finbank-demo.internal",
+          "confidence": 1.0,
+          "evidence_status": "Observed",
+          "first_seen": "2026-12-12T10:00:00Z",
+          "last_seen": "2026-12-12T10:00:00Z",
+          "properties": {
+            "evidence_id": "2f466c47633f02eaaee03aca31a53cbd5dcaacf69790f71f2c79a0e4dd8c2873"
+          }
+        }
+      },
+      {
+        "data": {
+          "id": "Subdomain:uat-loans.finbank-demo.internal",
+          "label": "Subdomain",
+          "key": "uat-loans.finbank-demo.internal",
+          "display": "uat-loans.finbank-demo.internal",
+          "confidence": 1.0,
+          "evidence_status": "Observed",
+          "first_seen": "2026-12-12T10:00:00Z",
+          "last_seen": "2026-12-12T10:00:00Z",
+          "properties": {
+            "evidence_id": "b979216f39a837ae68ae02e13962aca62dc77334f622652871aa2f88d3b7b9c7"
+          }
+        }
+      },
+      {
+        "data": {
+          "id": "Subdomain:qa-login.finbank-demo.internal",
+          "label": "Subdomain",
+          "key": "qa-login.finbank-demo.internal",
+          "display": "qa-login.finbank-demo.internal",
+          "confidence": 1.0,
+          "evidence_status": "Observed",
+          "first_seen": "2026-12-12T10:00:00Z",
+          "last_seen": "2026-12-12T10:00:00Z",
+          "properties": {
+            "evidence_id": "e8d6461dfe5b548935f368290f6a6a31da3bff886add80bee6e00bc09e414945"
+          }
+        }
+      },
+      {
+        "data": {
+          "id": "Subdomain:qa-payments.finbank-demo.internal",
+          "label": "Subdomain",
+          "key": "qa-payments.finbank-demo.internal",
+          "display": "qa-payments.finbank-demo.internal",
+          "confidence": 1.0,
+          "evidence_status": "Observed",
+          "first_seen": "2026-12-12T10:00:00Z",
+          "last_seen": "2026-12-12T10:00:00Z",
+          "properties": {
+            "evidence_id": "3aba5b146ddcdb06e8f9e86329766a6611e6c447d5e59ab2900cdbbad1f2de40"
+          }
+        }
+      },
+      {
+        "data": {
+          "id": "Subdomain:qa-mobile.finbank-demo.internal",
+          "label": "Subdomain",
+          "key": "qa-mobile.finbank-demo.internal",
+          "display": "qa-mobile.finbank-demo.internal",
+          "confidence": 1.0,
+          "evidence_status": "Observed",
+          "first_seen": "2026-12-12T10:00:00Z",
+          "last_seen": "2026-12-12T10:00:00Z",
+          "properties": {
+            "evidence_id": "c5d5b2e00afa41dc58807bfe74e4de8d590e4d525cc60f82940ca6d6f0041a9c"
+          }
+        }
+      },
+      {
+        "data": {
+          "id": "Subdomain:dev-portal.finbank-demo.internal",
+          "label": "Subdomain",
+          "key": "dev-portal.finbank-demo.internal",
+          "display": "dev-portal.finbank-demo.internal",
+          "confidence": 1.0,
+          "evidence_status": "Observed",
+          "first_seen": "2026-12-12T10:00:00Z",
+          "last_seen": "2026-12-12T10:00:00Z",
+          "properties": {
+            "evidence_id": "ccf4ce3c7829a5a50e61ad57d661558520cbe1390cc7c0abbd7dfb6b7847c24f"
+          }
+        }
+      },
+      {
+        "data": {
+          "id": "Subdomain:dev-rewards.finbank-demo.internal",
+          "label": "Subdomain",
+          "key": "dev-rewards.finbank-demo.internal",
+          "display": "dev-rewards.finbank-demo.internal",
+          "confidence": 1.0,
+          "evidence_status": "Observed",
+          "first_seen": "2026-12-12T10:00:00Z",
+          "last_seen": "2026-12-12T10:00:00Z",
+          "properties": {
+            "evidence_id": "2394fb6929b014aeb185afca9f26cc45a132c669abbb93f461150061e37f545e"
+          }
+        }
+      },
+      {
+        "data": {
+          "id": "Subdomain:preview.finbank-demo.internal",
+          "label": "Subdomain",
+          "key": "preview.finbank-demo.internal",
+          "display": "preview.finbank-demo.internal",
+          "confidence": 1.0,
+          "evidence_status": "Observed",
+          "first_seen": "2026-12-12T10:00:00Z",
+          "last_seen": "2026-12-12T10:00:00Z",
+          "properties": {
+            "evidence_id": "1038c9fbe5cec3095c48f654ff2d808459f91619535712f396c54151852bdd00"
+          }
+        }
+      },
+      {
+        "data": {
+          "id": "Subdomain:test-payments.finbank-demo.internal",
+          "label": "Subdomain",
+          "key": "test-payments.finbank-demo.internal",
+          "display": "test-payments.finbank-demo.internal",
+          "confidence": 1.0,
+          "evidence_status": "Observed",
+          "first_seen": "2026-12-12T10:00:00Z",
+          "last_seen": "2026-12-12T10:00:00Z",
+          "properties": {
+            "evidence_id": "2be629dee5731e0ebe6a85cda2c5c9af00bd30d839a1b74521610bfa2eeae018"
+          }
+        }
+      },
+      {
+        "data": {
+          "id": "Subdomain:test-loans.finbank-demo.internal",
+          "label": "Subdomain",
+          "key": "test-loans.finbank-demo.internal",
+          "display": "test-loans.finbank-demo.internal",
+          "confidence": 1.0,
+          "evidence_status": "Observed",
+          "first_seen": "2026-12-12T10:00:00Z",
+          "last_seen": "2026-12-12T10:00:00Z",
+          "properties": {
+            "evidence_id": "694f7db8ef07618facbfc41d586506b283695cf0cf5e5986bde936a98bda5ae2"
+          }
+        }
+      },
+      {
+        "data": {
+          "id": "Subdomain:test-mobile.finbank-demo.internal",
+          "label": "Subdomain",
+          "key": "test-mobile.finbank-demo.internal",
+          "display": "test-mobile.finbank-demo.internal",
+          "confidence": 1.0,
+          "evidence_status": "Observed",
+          "first_seen": "2026-12-12T10:00:00Z",
+          "last_seen": "2026-12-12T10:00:00Z",
+          "properties": {
+            "evidence_id": "9328986867a9fd4a0d8dded61dfa1b86af34e6dd69fa0e9b78de9914c29c2acd"
+          }
+        }
+      },
+      {
+        "data": {
+          "id": "Subdomain:sandbox-cards.finbank-demo.internal",
+          "label": "Subdomain",
+          "key": "sandbox-cards.finbank-demo.internal",
+          "display": "sandbox-cards.finbank-demo.internal",
+          "confidence": 1.0,
+          "evidence_status": "Observed",
+          "first_seen": "2026-12-12T10:00:00Z",
+          "last_seen": "2026-12-12T10:00:00Z",
+          "properties": {
+            "evidence_id": "53922a065bc2c4cec047f289de7a4dd362cb87b01640783739f5ea678a6c212f"
+          }
+        }
+      },
+      {
+        "data": {
+          "id": "Subdomain:sandbox-payments.finbank-demo.internal",
+          "label": "Subdomain",
+          "key": "sandbox-payments.finbank-demo.internal",
+          "display": "sandbox-payments.finbank-demo.internal",
+          "confidence": 1.0,
+          "evidence_status": "Observed",
+          "first_seen": "2026-12-12T10:00:00Z",
+          "last_seen": "2026-12-12T10:00:00Z",
+          "properties": {
+            "evidence_id": "12c7fe97792f62225986755abdb54754bae3bb8c4df27a3025f807a80e09b565"
+          }
+        }
+      },
+      {
+        "data": {
+          "id": "Subdomain:sandbox-partners.finbank-demo.internal",
+          "label": "Subdomain",
+          "key": "sandbox-partners.finbank-demo.internal",
+          "display": "sandbox-partners.finbank-demo.internal",
+          "confidence": 1.0,
+          "evidence_status": "Observed",
+          "first_seen": "2026-12-12T10:00:00Z",
+          "last_seen": "2026-12-12T10:00:00Z",
+          "properties": {
+            "evidence_id": "4ac6302b7772732c2e437452fbec3c4a593e0c95a480340b0a62cbccde99b85c"
+          }
+        }
+      },
+      {
+        "data": {
+          "id": "IPAddress:192.0.2.42",
+          "label": "IPAddress",
+          "key": "192.0.2.42",
+          "display": "192.0.2.42",
+          "confidence": 1.0,
+          "evidence_status": "Observed",
+          "first_seen": "2026-12-12T10:00:00Z",
+          "last_seen": "2026-12-12T10:00:00Z",
+          "properties": {
+            "evidence_id": "3ec0ff5416e44c8a3e1fd14a10b13833803a15bc741b836c48c07ad9be1987f9"
+          }
+        }
+      },
+      {
+        "data": {
+          "id": "TLSCertificate:1d668367a86e52d3b04b26462c7fb138127d6ec402b9970a8bcac1d1c2b382bf",
+          "label": "TLSCertificate",
+          "key": "1d668367a86e52d3b04b26462c7fb138127d6ec402b9970a8bcac1d1c2b382bf",
+          "display": "1d668367a86e52d3b04b26462c7fb138127d6ec402b9970a8bcac1d1c2b382bf",
+          "confidence": 1.0,
+          "evidence_status": "Observed",
+          "first_seen": "2026-12-12T10:00:00Z",
+          "last_seen": "2026-12-12T10:00:00Z",
+          "properties": {
+            "evidence_id": "a66f4b7054516ac82386101b23f4e2102a85e53f504973d4205c0a94d43e637a"
+          }
+        }
+      },
+      {
+        "data": {
+          "id": "APIEndpoint:https://login.finbank-demo.internal/api/v1/session",
+          "label": "APIEndpoint",
+          "key": "https://login.finbank-demo.internal/api/v1/session",
+          "display": "https://login.finbank-demo.internal/api/v1/session",
+          "confidence": 1.0,
+          "evidence_status": "Observed",
+          "first_seen": "2026-12-12T10:00:00Z",
+          "last_seen": "2026-12-12T10:00:00Z",
+          "properties": {
+            "evidence_id": "cd8edd948fab058b37840de92fac7a68fff216668f3c287b99d1107ad73fc993"
+          }
+        }
+      },
+      {
+        "data": {
+          "id": "ThirdPartyVendor:identity.example",
+          "label": "ThirdPartyVendor",
+          "key": "identity.example",
+          "display": "identity.example",
+          "confidence": 1.0,
+          "evidence_status": "Observed",
+          "first_seen": "2026-12-12T10:00:00Z",
+          "last_seen": "2026-12-12T10:00:00Z",
+          "properties": {
+            "evidence_id": "ef234e2567c327f208dd3c55a6286b82888a163f5cfab0e68c6997f4f7d1b173"
+          }
+        }
+      },
+      {
+        "data": {
+          "id": "Technology:cpe:2.3:a:finbank_demo:ui_components:1.0:*:*:*:*:*:*:*",
+          "label": "Technology",
+          "key": "cpe:2.3:a:finbank_demo:ui_components:1.0:*:*:*:*:*:*:*",
+          "display": "cpe:2.3:a:finbank_demo:ui_components:1.0:*:*:*:*:*:*:*",
+          "confidence": 1.0,
+          "evidence_status": "Observed",
+          "first_seen": "2026-12-12T10:00:00Z",
+          "last_seen": "2026-12-12T10:00:00Z",
+          "properties": {
+            "evidence_id": "0029e805390febda16a1ce75c9fddd7695a6313a1f695e20d068c9690b46bb68"
+          }
+        }
+      },
+      {
+        "data": {
+          "id": "ThirdPartyVendor:status.example",
+          "label": "ThirdPartyVendor",
+          "key": "status.example",
+          "display": "status.example",
+          "confidence": 1.0,
+          "evidence_status": "Observed",
+          "first_seen": "2026-12-12T10:00:00Z",
+          "last_seen": "2026-12-12T10:00:00Z",
+          "properties": {
+            "evidence_id": "58a79e4d12d93ee6044e8638849640c120e4ba4c7e9c52339ebc2134e6d46738"
+          }
+        }
+      }
+    ],
+    "edges": [
+      {
+        "data": {
+          "id": "967fdd27-3d03-5f1a-a0d8-ef977940accc",
+          "source": "Organisation:finbank demo",
+          "target": "RootDomain:finbank-demo.internal",
+          "type": "OWNS",
+          "confidence": 1.0,
+          "evidence_status": "Observed",
+          "properties": {
+            "evidence_id": "fa3333c89fcc2ea64423969dfdde3d61eeabb9a61f383d0744ae8e2d7a6b6439"
+          }
+        }
+      },
+      {
+        "data": {
+          "id": "ba7392fa-9460-507f-b070-d6e591768bbc",
+          "source": "RootDomain:finbank-demo.internal",
+          "target": "Subdomain:www.finbank-demo.internal",
+          "type": "OWNS",
+          "confidence": 1.0,
+          "evidence_status": "Observed",
+          "properties": {
+            "evidence_id": "62603a9b7431f272ed24d7004af32015afe98e4e8b6d6a2556a720f7ca13dbab"
+          }
+        }
+      },
+      {
+        "data": {
+          "id": "f444379a-c9fa-5453-8d98-d74a343daf53",
+          "source": "RootDomain:finbank-demo.internal",
+          "target": "Subdomain:login.finbank-demo.internal",
+          "type": "OWNS",
+          "confidence": 1.0,
+          "evidence_status": "Observed",
+          "properties": {
+            "evidence_id": "1bcdb1bf1d96f20d52206dd88e932d1edb4971554e7c13d7fb57ab43ab77dee5"
+          }
+        }
+      },
+      {
+        "data": {
+          "id": "91cbcfc8-7ac6-5be5-a2fb-cfb6865b91d7",
+          "source": "RootDomain:finbank-demo.internal",
+          "target": "Subdomain:accounts.finbank-demo.internal",
+          "type": "OWNS",
+          "confidence": 1.0,
+          "evidence_status": "Observed",
+          "properties": {
+            "evidence_id": "510a745f29e0bd0a456e12f6a87797d13e580bea1856ce9056d90cadf2e238a8"
+          }
+        }
+      },
+      {
+        "data": {
+          "id": "c0f5b496-29ac-5a4b-a3cb-2d8361a9d0b0",
+          "source": "RootDomain:finbank-demo.internal",
+          "target": "Subdomain:cards.finbank-demo.internal",
+          "type": "OWNS",
+          "confidence": 1.0,
+          "evidence_status": "Observed",
+          "properties": {
+            "evidence_id": "55875d743de53e49c5bf47c70b5e33b6bc95bfae1b699f2386127c4e8bb87fa5"
+          }
+        }
+      },
+      {
+        "data": {
+          "id": "3c16c97f-bcae-5dd9-88cd-b93101e7a276",
+          "source": "RootDomain:finbank-demo.internal",
+          "target": "Subdomain:payments.finbank-demo.internal",
+          "type": "OWNS",
+          "confidence": 1.0,
+          "evidence_status": "Observed",
+          "properties": {
+            "evidence_id": "b370c2781d1bae026c063420b244cc6455c9c07834e5ee165927bd45637c3b12"
+          }
+        }
+      },
+      {
+        "data": {
+          "id": "0e333cde-061f-50a7-a920-a13f6c9cc4c8",
+          "source": "RootDomain:finbank-demo.internal",
+          "target": "Subdomain:loans.finbank-demo.internal",
+          "type": "OWNS",
+          "confidence": 1.0,
+          "evidence_status": "Observed",
+          "properties": {
+            "evidence_id": "dc6080923836d0fd422abf629f49db484be8ea9d25de5993f547f3a2fe1dc65c"
+          }
+        }
+      },
+      {
+        "data": {
+          "id": "3f6f7988-a8b6-500f-9b1b-9357ccf5f461",
+          "source": "RootDomain:finbank-demo.internal",
+          "target": "Subdomain:help.finbank-demo.internal",
+          "type": "OWNS",
+          "confidence": 1.0,
+          "evidence_status": "Observed",
+          "properties": {
+            "evidence_id": "b550e5c4388ffe80d1b401ebdd76856603b6a87e9498aaab639e0268313f716f"
+          }
+        }
+      },
+      {
+        "data": {
+          "id": "3cf0dbfb-1ef9-56e1-99b7-e8b7f2796475",
+          "source": "RootDomain:finbank-demo.internal",
+          "target": "Subdomain:status.finbank-demo.internal",
+          "type": "OWNS",
+          "confidence": 1.0,
+          "evidence_status": "Observed",
+          "properties": {
+            "evidence_id": "559ca9a94a15275ad5cdf60042f139183a5a5db64ab625be1c14bb86c0d528db"
+          }
+        }
+      },
+      {
+        "data": {
+          "id": "2584eacc-6f32-546b-81a3-fa89da8a6c19",
+          "source": "RootDomain:finbank-demo.internal",
+          "target": "Subdomain:mobile.finbank-demo.internal",
+          "type": "OWNS",
+          "confidence": 1.0,
+          "evidence_status": "Observed",
+          "properties": {
+            "evidence_id": "b8803c802d3eef28d9b02ab4cbfac29de202036f069bc301f6457cb3f4376aaf"
+          }
+        }
+      },
+      {
+        "data": {
+          "id": "a56840b3-4663-5387-aac2-b0db58771fcf",
+          "source": "RootDomain:finbank-demo.internal",
+          "target": "Subdomain:statements.finbank-demo.internal",
+          "type": "OWNS",
+          "confidence": 1.0,
+          "evidence_status": "Observed",
+          "properties": {
+            "evidence_id": "ca78a44c128d88717936544615f9f7127a1441b6f71476d78866daec1b33cb4a"
+          }
+        }
+      },
+      {
+        "data": {
+          "id": "0c689351-72aa-5266-b607-467c13a4774c",
+          "source": "RootDomain:finbank-demo.internal",
+          "target": "Subdomain:rewards.finbank-demo.internal",
+          "type": "OWNS",
+          "confidence": 1.0,
+          "evidence_status": "Observed",
+          "properties": {
+            "evidence_id": "acabc4b5b96948621a06bcc2bd087f01b1332aa20bce5cb88a5a0df68b675234"
+          }
+        }
+      },
+      {
+        "data": {
+          "id": "2cd22f2f-f9ec-5767-ad3b-63b94e105999",
+          "source": "RootDomain:finbank-demo.internal",
+          "target": "Subdomain:branches.finbank-demo.internal",
+          "type": "OWNS",
+          "confidence": 1.0,
+          "evidence_status": "Observed",
+          "properties": {
+            "evidence_id": "2a8c887beabf948bfa2c7612bdf1bb4050adc99d5334d149c7edc3cf8c72c4b8"
+          }
+        }
+      },
+      {
+        "data": {
+          "id": "44bcf1de-8607-5b5f-9ee1-bd6791038d0e",
+          "source": "RootDomain:finbank-demo.internal",
+          "target": "Subdomain:archive.finbank-demo.internal",
+          "type": "OWNS",
+          "confidence": 1.0,
+          "evidence_status": "Observed",
+          "properties": {
+            "evidence_id": "17365ebca05834fed0248c232fdc1e5516d770d6a49a6f132cb209baacc06188"
+          }
+        }
+      },
+      {
+        "data": {
+          "id": "49152c5e-bfb8-5b13-8616-e356278c62a0",
+          "source": "RootDomain:finbank-demo.internal",
+          "target": "Subdomain:uat-login.finbank-demo.internal",
+          "type": "OWNS",
+          "confidence": 1.0,
+          "evidence_status": "Observed",
+          "properties": {
+            "evidence_id": "4955f62fbef08537cf7d2b6005d8fe93a6bcc38e207ff2f20a803303635760dd"
+          }
+        }
+      },
+      {
+        "data": {
+          "id": "1d4ad77f-f369-5c1a-a2f4-30f86c5ccf72",
+          "source": "RootDomain:finbank-demo.internal",
+          "target": "Subdomain:uat-cards.finbank-demo.internal",
+          "type": "OWNS",
+          "confidence": 1.0,
+          "evidence_status": "Observed",
+          "properties": {
+            "evidence_id": "7c4fbaf236b680d58fe7b4232f4fadbb1206926b104472bfd4973683b651b446"
+          }
+        }
+      },
+      {
+        "data": {
+          "id": "ea1c878c-d70e-565f-9107-37aa752b168b",
+          "source": "RootDomain:finbank-demo.internal",
+          "target": "Subdomain:uat-loans.finbank-demo.internal",
+          "type": "OWNS",
+          "confidence": 1.0,
+          "evidence_status": "Observed",
+          "properties": {
+            "evidence_id": "859c8161ab8a1a819bfb3eb8753cb896940aef974883a4db14be5d62fc652d8a"
+          }
+        }
+      },
+      {
+        "data": {
+          "id": "e14c29c0-79e9-5f9e-91cd-09925c85f1a3",
+          "source": "RootDomain:finbank-demo.internal",
+          "target": "Subdomain:qa-login.finbank-demo.internal",
+          "type": "OWNS",
+          "confidence": 1.0,
+          "evidence_status": "Observed",
+          "properties": {
+            "evidence_id": "52f45880a71c0db082c7a76dab0e2c04e9cba005395e57ff607c57a919f0b55e"
+          }
+        }
+      },
+      {
+        "data": {
+          "id": "2df0e7e0-87cc-593d-a67e-329287454af8",
+          "source": "RootDomain:finbank-demo.internal",
+          "target": "Subdomain:qa-payments.finbank-demo.internal",
+          "type": "OWNS",
+          "confidence": 1.0,
+          "evidence_status": "Observed",
+          "properties": {
+            "evidence_id": "de635410fd2a22cb0b0ac34706da2b561e084f4cea0894be6f0dde1eaad55e0a"
+          }
+        }
+      },
+      {
+        "data": {
+          "id": "b0392f52-e4f7-5a19-b249-ae2e20e5b96a",
+          "source": "RootDomain:finbank-demo.internal",
+          "target": "Subdomain:qa-mobile.finbank-demo.internal",
+          "type": "OWNS",
+          "confidence": 1.0,
+          "evidence_status": "Observed",
+          "properties": {
+            "evidence_id": "3b9052ed76ae6d7ebd69ca031e1bc244d62013677695efdde80cbb79980cb899"
+          }
+        }
+      },
+      {
+        "data": {
+          "id": "572b43a1-5d5e-5b8e-bd6c-20ea357c366a",
+          "source": "RootDomain:finbank-demo.internal",
+          "target": "Subdomain:dev-portal.finbank-demo.internal",
+          "type": "OWNS",
+          "confidence": 1.0,
+          "evidence_status": "Observed",
+          "properties": {
+            "evidence_id": "f450666d5bf4ca1ea047dcaf8cb2cc2297377c9137f17bc5984d2f03028061df"
+          }
+        }
+      },
+      {
+        "data": {
+          "id": "4a035f39-7a6d-5ebb-91d7-ca9434e02de5",
+          "source": "RootDomain:finbank-demo.internal",
+          "target": "Subdomain:dev-rewards.finbank-demo.internal",
+          "type": "OWNS",
+          "confidence": 1.0,
+          "evidence_status": "Observed",
+          "properties": {
+            "evidence_id": "2d6866b002cb7c64f65ff9ab052163a8f3d8d681020848c02524f051f097830f"
+          }
+        }
+      },
+      {
+        "data": {
+          "id": "77defb7d-d86a-5d86-8575-63d6698841b4",
+          "source": "RootDomain:finbank-demo.internal",
+          "target": "Subdomain:preview.finbank-demo.internal",
+          "type": "OWNS",
+          "confidence": 1.0,
+          "evidence_status": "Observed",
+          "properties": {
+            "evidence_id": "83361e25543d03becc4ae4941bcccbfd031a25ae3ef7eac41bf6d917d95c7d6e"
+          }
+        }
+      },
+      {
+        "data": {
+          "id": "b0f779f0-bb86-5b31-9830-e38d2b5f8fa3",
+          "source": "RootDomain:finbank-demo.internal",
+          "target": "Subdomain:test-payments.finbank-demo.internal",
+          "type": "OWNS",
+          "confidence": 1.0,
+          "evidence_status": "Observed",
+          "properties": {
+            "evidence_id": "ebeacd5f0f68056fe59e81fca4cbd4738e601a0e0df71404287f8a60c6f75d0e"
+          }
+        }
+      },
+      {
+        "data": {
+          "id": "da3ac7b1-0db1-5974-8fdc-c804bcfb7215",
+          "source": "RootDomain:finbank-demo.internal",
+          "target": "Subdomain:test-loans.finbank-demo.internal",
+          "type": "OWNS",
+          "confidence": 1.0,
+          "evidence_status": "Observed",
+          "properties": {
+            "evidence_id": "bb740434d68a2d8eb558cb67886881f2d736ab4dca52c6883d7cadf2dc605511"
+          }
+        }
+      },
+      {
+        "data": {
+          "id": "2a510143-0db3-50d9-92e1-9352da4197f6",
+          "source": "RootDomain:finbank-demo.internal",
+          "target": "Subdomain:test-mobile.finbank-demo.internal",
+          "type": "OWNS",
+          "confidence": 1.0,
+          "evidence_status": "Observed",
+          "properties": {
+            "evidence_id": "1edb141f57740de7529783a980ca493c6ae9ff831c97bb7486ac7530c9868ccc"
+          }
+        }
+      },
+      {
+        "data": {
+          "id": "d5bf83cd-5025-5993-b253-c6725dddbd24",
+          "source": "RootDomain:finbank-demo.internal",
+          "target": "Subdomain:sandbox-cards.finbank-demo.internal",
+          "type": "OWNS",
+          "confidence": 1.0,
+          "evidence_status": "Observed",
+          "properties": {
+            "evidence_id": "0f7e364f686d0a6ded17604a5f2392eef21ae5418154d5911b50d025645d1208"
+          }
+        }
+      },
+      {
+        "data": {
+          "id": "128e7ce5-212f-506e-8f2e-2e0efbee2ec8",
+          "source": "RootDomain:finbank-demo.internal",
+          "target": "Subdomain:sandbox-payments.finbank-demo.internal",
+          "type": "OWNS",
+          "confidence": 1.0,
+          "evidence_status": "Observed",
+          "properties": {
+            "evidence_id": "22aa51b197bb141fb8d990ad39a61f660266f54257e205510aecc2872636c0bc"
+          }
+        }
+      },
+      {
+        "data": {
+          "id": "918968c6-b057-5294-827b-1b57dcce3c4d",
+          "source": "RootDomain:finbank-demo.internal",
+          "target": "Subdomain:sandbox-partners.finbank-demo.internal",
+          "type": "OWNS",
+          "confidence": 1.0,
+          "evidence_status": "Observed",
+          "properties": {
+            "evidence_id": "78340944f5901ed961f01966f2aa07506fb93d152cc3e23a6a73942fea3b9876"
+          }
+        }
+      },
+      {
+        "data": {
+          "id": "b0f25714-0b42-54cf-a412-bc539e9ab03f",
+          "source": "Subdomain:login.finbank-demo.internal",
+          "target": "IPAddress:192.0.2.42",
+          "type": "RESOLVES_TO",
+          "confidence": 1.0,
+          "evidence_status": "Observed",
+          "properties": {
+            "evidence_id": "ac1bc97580105ff0369cd9bf52488033b9e654fbd2c84967907d4e8b3f0a98b5"
+          }
+        }
+      },
+      {
+        "data": {
+          "id": "860123d4-c7c6-5c4e-9cfd-8e673466b0a2",
+          "source": "Subdomain:login.finbank-demo.internal",
+          "target": "TLSCertificate:1d668367a86e52d3b04b26462c7fb138127d6ec402b9970a8bcac1d1c2b382bf",
+          "type": "PROTECTED_BY",
+          "confidence": 1.0,
+          "evidence_status": "Observed",
+          "properties": {
+            "evidence_id": "550cbf6a89a3d3636e71e2acdf7e4f23bb75ac0f11a79f0565c8da1dcb49346a"
+          }
+        }
+      },
+      {
+        "data": {
+          "id": "686f5551-ba83-5356-8802-d6e5e0b0ea34",
+          "source": "Subdomain:login.finbank-demo.internal",
+          "target": "APIEndpoint:https://login.finbank-demo.internal/api/v1/session",
+          "type": "EXPOSES_API",
+          "confidence": 1.0,
+          "evidence_status": "Observed",
+          "properties": {
+            "evidence_id": "786753105405731136b5d03e3835fa79d49b249aee5d27199ac1086fdb6e7848"
+          }
+        }
+      },
+      {
+        "data": {
+          "id": "4e6c41ca-1e5d-579e-9410-c97200af6a9c",
+          "source": "Subdomain:login.finbank-demo.internal",
+          "target": "Technology:cpe:2.3:a:finbank_demo:ui_components:1.0:*:*:*:*:*:*:*",
+          "type": "LOADS_SCRIPT",
+          "confidence": 1.0,
+          "evidence_status": "Observed",
+          "properties": {
+            "evidence_id": "8e3dc65ab631510b8965ef38177a1565e8d80094f4dcc1da3a91676f2be0fbed"
+          }
+        }
+      },
+      {
+        "data": {
+          "id": "55960470-6b94-58d5-9526-4cf7359dac06",
+          "source": "Subdomain:login.finbank-demo.internal",
+          "target": "ThirdPartyVendor:identity.example",
+          "type": "AUTHENTICATES_VIA",
+          "confidence": 1.0,
+          "evidence_status": "Observed",
+          "properties": {
+            "evidence_id": "0b83b7b2e5134688d3826a9d5038f670fae821dfb8ed735ed1d40afd84270111"
+          }
+        }
+      },
+      {
+        "data": {
+          "id": "c1b94460-fe4a-539a-b6ed-13f7dff3709b",
+          "source": "Subdomain:status.finbank-demo.internal",
+          "target": "ThirdPartyVendor:status.example",
+          "type": "CNAME_DELEGATES",
+          "confidence": 1.0,
+          "evidence_status": "Observed",
+          "properties": {
+            "evidence_id": "5e68bf22455e7e2c99fbabea9d875697986942258748ddc2421f4ca3853a7a29"
+          }
+        }
+      }
+    ]
+  },
+  "scan_id": "4d4f97cb-8e94-52a9-aa89-c4bde417422d",
+  "generated_at": "2026-12-12T10:00:00Z"
+}
