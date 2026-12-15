@@ -1,0 +1,32 @@
+[
+  {
+    "source": "demo-bulletin",
+    "original_source": "demo-bulletin",
+    "evidence_id": "demo-notice-1",
+    "reported_at": "2026-12-13T01:00:00Z",
+    "vendor": "identity.example",
+    "event": "scenario-1",
+    "confidence": 0.6,
+    "synthetic": true
+  },
+  {
+    "source": "demo-digest",
+    "original_source": "demo-bulletin",
+    "evidence_id": "demo-notice-2",
+    "reported_at": "2026-12-13T02:00:00Z",
+    "vendor": "identity.example",
+    "event": "scenario-1",
+    "confidence": 0.5,
+    "synthetic": true
+  },
+  {
+    "source": "demo-review",
+    "original_source": "demo-review",
+    "evidence_id": "demo-notice-3",
+    "reported_at": "2026-12-13T03:00:00Z",
+    "vendor": "unrelated.example",
+    "event": "scenario-2",
+    "confidence": 0.8,
+    "synthetic": true
+  }
+]
