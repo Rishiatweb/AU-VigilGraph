@@ -25,7 +25,9 @@ def test_offline_scoring_examples_and_provenance():
         inputs = RiskInputs(exposure=0, criticality=0, blast_radius=0, confidence=1,
                             cvss_score=row["cvss_score"], epss_percentile=row["epss_percentile"],
                             kev_listed=row["kev_listed"], kev_floor=.9 if row["kev_listed"] else 0)
-        result = score_risk(inputs, evidence_ids=[cache["sources"][row["cve_id"]]["response_sha256"]])
+        evidence_id = f"demo-score-{row['cve_id']}"
+        result = score_risk(inputs, evidence_ids=[evidence_id])
+        assert result.evidence_ids == [evidence_id]
         assert result.inputs.vulnerability == pytest.approx(row["cvss_score"] / 10 * row["epss_percentile"])
 
 
