@@ -9,6 +9,8 @@ TWIN = ROOT / "demo_twin"
 
 
 def export() -> SubgraphResponse:
+    """T1 requires one observation per node. Merged snapshots need multi-evidence support."""
+    seen = set()
     batch = ObservationBatch.model_validate_json((TWIN / "snapshot_t1_baseline.json").read_bytes())
     nodes, edges = [], []
     for obs in batch.observations:
@@ -22,7 +24,11 @@ def export() -> SubgraphResponse:
                                         source=node_id(edge.from_label, edge.from_key),
                                         target=node_id(edge.to_label, edge.to_key))))
         else:
-            nodes.append(dict(data=dict(common, id=node_id(obs.label, obs.key), label=obs.label,
+            identifier = node_id(obs.label, obs.key)
+            if identifier in seen:
+                raise ValueError(f"Multiple observations for T1 node {identifier}")
+            seen.add(identifier)
+            nodes.append(dict(data=dict(common, id=identifier, label=obs.label,
                                         key=obs.key, display=obs.key, first_seen=obs.observed_at,
                                         last_seen=obs.observed_at)))
     return SubgraphResponse(elements=dict(nodes=nodes, edges=edges), scan_id=batch.scan_id,

@@ -19,7 +19,7 @@ function Inventory({ graph }: { graph: Subgraph }) {
     select(id)
   }
   return <>
-    <header><strong>VigilGraph</strong><span>FinBank Demo</span><small>Synthetic ? T1</small></header>
+    <header><strong>VigilGraph</strong><span>FinBank Demo</span><small>Synthetic · T1</small></header>
     <main>
       <div className="title"><div><small>Inventory / Snapshot 01</small><h1>Asset relationships</h1></div>
         <p>{nodes.length} nodes &nbsp; / &nbsp; {edges.length} relationships<br/>
@@ -44,7 +44,7 @@ function Inventory({ graph }: { graph: Subgraph }) {
         </div>
         {current ? <article>
           <small>{current.label}</small><h2>{current.display}</h2>
-          <p>{current.evidence_status} ? {Math.round(current.confidence * 100)}% source confidence</p>
+          <p>{current.evidence_status} · {Math.round(current.confidence * 100)}% source confidence</p>
           <details><summary>Evidence ID</summary><code>{current.properties.evidence_id ?? "Unavailable"}</code></details>
           <h3>Relationships ({links.length})</h3>
           {links.map(e => {
@@ -52,15 +52,15 @@ function Inventory({ graph }: { graph: Subgraph }) {
             const target = outgoing ? e.target : e.source
             const other = nodes.find(n => n.id === target)
             return <div className="link" key={e.id}>
-              <small>{outgoing ? "Outgoing" : "Incoming"} ? {e.type.replaceAll("_"," ")}</small>
-              <button disabled={!other} onClick={() => navigate(target)}>{other?.display ?? target} ?</button>
-              <details><summary>{e.evidence_status} ? Evidence ID</summary>
+              <small>{outgoing ? "Outgoing" : "Incoming"} · {e.type.replaceAll("_"," ")}</small>
+              <button disabled={!other} onClick={() => navigate(target)}>{other?.display ?? target} →</button>
+              <details><summary>{e.evidence_status} · Evidence ID</summary>
                 <code>{e.properties.evidence_id ?? "Unavailable"}</code></details>
             </div>
           })}
         </article> : <article>Choose a different filter or clear the search.</article>}
       </section>
-      <footer>Scan {graph.scan_id} ? Offline fixture</footer>
+      <footer>Scan {graph.scan_id} · Offline fixture</footer>
     </main>
   </>
 }
@@ -76,7 +76,7 @@ function App() {
   }, [attempt])
   if (failed) return <main role="alert">Could not load the T1 snapshot.
     <button onClick={() => { fail(false); retry(attempt + 1) }}>Retry</button></main>
-  return graph ? <Inventory graph={graph}/> : <main role="status">Loading inventory?</main>
+  return graph ? <Inventory graph={graph}/> : <main role="status">Loading inventory…</main>
 }
 
 createRoot(document.getElementById("root")!).render(<App/>)
