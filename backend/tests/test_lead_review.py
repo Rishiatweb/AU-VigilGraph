@@ -33,3 +33,20 @@ def test_conflicting_id_and_separate_events():
 def test_fixture_boundary(extra):
     with pytest.raises(ValidationError):
         Notice.model_validate(REPORTS[0].model_dump() | extra)
+
+
+@pytest.mark.parametrize("kind", ["collector", "script", "node"])
+def test_vendor_outside_t1_scope_is_not_evaluated(kind):
+    edge = next(o for o in BATCH.observations if o.edge and o.edge.type == "AUTHENTICATES_VIA")
+    if kind == "collector":
+        obs = edge.model_copy(update={"source": "http_fingerprint"})
+    elif kind == "script":
+        obs = edge.model_copy(update={"edge": edge.edge.model_copy(update={"type": "LOADS_SCRIPT"})})
+    else:
+        obs = next(o for o in BATCH.observations if o.key == REPORTS[0].vendor)
+    batch = BATCH.model_copy(update={"observations": [obs]})
+    lead, = correlate(batch, REPORTS[:1])
+    assert lead.disposition == "not_evaluated"
+    assert lead.asset_evidence == {}
+    mixed = BATCH.model_copy(update={"observations": [obs, edge]})
+    assert correlate(mixed, REPORTS[:1])[0].disposition == "review"

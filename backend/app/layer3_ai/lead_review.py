@@ -26,14 +26,26 @@ class Lead(Contract):
     asset_evidence: dict[str, list[str]]
     notices: list[Notice]
     distinct_origins: int
-    disposition: Literal["review", "no_direct_match"]
+    disposition: Literal["review", "not_evaluated", "no_direct_match"]
 
 
 def correlate(batch: ObservationBatch, notices: list[Notice]) -> list[Lead]:
-    """Group exact event/vendor matches. Syndication never adds a new origin."""
+    """Group exact event/vendor matches. Syndication never adds a new origin.
+
+    Known vendors without eligible T1 links are not evaluated. This offline
+    fixture applies no notice validity window or retention policy (see #67).
+    """
+    seen_vendors = set()
     edges = defaultdict(lambda: defaultdict(set))
     for obs in batch.observations:
         edge = obs.edge
+        if obs.label == "ThirdPartyVendor":
+            seen_vendors.add(obs.key)
+        if edge:
+            if edge.from_label == "ThirdPartyVendor":
+                seen_vendors.add(edge.from_key)
+            if edge.to_label == "ThirdPartyVendor":
+                seen_vendors.add(edge.to_key)
         if (edge and obs.source == "twin" and obs.evidence_status == "Observed"
                 and obs.confidence > 0 and edge.to_label == "ThirdPartyVendor"
                 and edge.from_label in {"RootDomain", "Subdomain"}
@@ -51,11 +63,12 @@ def correlate(batch: ObservationBatch, notices: list[Notice]) -> list[Lead]:
     leads = []
     for (vendor, event), reports in sorted(grouped.items()):
         links = {host: sorted(ids) for host, ids in sorted(edges[vendor].items())}
+        unmatched = "not_evaluated" if vendor in seen_vendors else "no_direct_match"
         leads.append(Lead(
             vendor=vendor, event=event, asset_evidence=links,
             notices=sorted(reports, key=lambda r: (r.reported_at, r.evidence_id)),
             distinct_origins=len({r.original_source for r in reports}),
-            disposition="review" if links else "no_direct_match",
+            disposition="review" if links else unmatched,
         ))
     return leads
 
