@@ -359,3 +359,20 @@ async def test_signed_url_values_never_reach_evidence():
     obs, _, _ = build(records[0])  # detection still reads the raw URL: the version comes from the path
     assert set(edges(obs, EdgeType.RUNS_TECH)) == {(f"netbanking.{ROOT}", "cpe:2.3:a:jquery:jquery:1.12.4:*:*:*:*:*:*:*")}
 
+
+
+@pytest.mark.anyio
+async def test_vendor_evidence_headers_are_sanitised():
+    """[review] the CDN/WAF vendor node and its PROTECTED_BY edge copy headers through safe_headers."""
+    net = Net({f"https://www.{ROOT}/": httpx.Response(200, text="<title>FinBank</title>", headers=[
+        ("content-type", "text/html"), ("server", "AkamaiGHost"),
+        ("content-location", "/home?session=VENDOR-TOKEN-7"), ("set-cookie", "ak_bmsc=COOKIE-VALUE-8; Secure")])})
+    obs, _, _ = build(await fingerprinter(net).fingerprint(f"www.{ROOT}"))
+    vendor = [o for o in obs if (o.kind == "node" and o.label is NodeLabel.THIRD_PARTY_VENDOR) or
+              (o.kind == "edge" and o.edge.type is EdgeType.PROTECTED_BY)]
+    assert len(vendor) == 2
+    for o in vendor:
+        headers = dict(o.raw_evidence.payload["headers"])
+        assert headers["content-location"] == "/home?session=[redacted]"
+        assert "set-cookie" not in headers
+    assert "VENDOR-TOKEN-7" not in json.dumps([o.model_dump(mode="json") for o in obs])

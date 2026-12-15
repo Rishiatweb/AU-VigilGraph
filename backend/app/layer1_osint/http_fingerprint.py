@@ -591,7 +591,7 @@ class HttpObservationBuilder:
         for vendor, kind in sorted(edge_vendors(headers).items()):
             ev = {"type": "http_headers", "source_url": shown,
                   "payload": {"page_url": shown,
-                              "headers": [[k, v] for k, v in headers if k.lower() != "set-cookie"]}}
+                              "headers": safe_headers([[k, v] for k, v in headers if k.lower() != "set-cookie"])}}
             out.append(self.f.node(Source.HTTP_FINGERPRINT, NodeLabel.THIRD_PARTY_VENDOR, vendor,
                                    {"name": KNOWN_VENDORS[vendor][0], "category": KNOWN_VENDORS[vendor][1]},
                                    ev, CONF_EDGE_HEADER))

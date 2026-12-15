@@ -431,3 +431,18 @@ def test_all_probes_answering_without_a_document_is_conclusive():
     assert eps[f"{NB}/api/v1/accounts"]["documented"] is False
     assert eps[f"{NB}/api/v1/accounts"]["attributes"]["documentation_checked"] == [
         f"{NB}/openapi.json", f"{NB}/swagger.json", f"{NB}/v3/api-docs"]
+
+
+@pytest.mark.parametrize("first", [
+    httpx.Response(200, content=b"{" + b" " * (2 * 1024 * 1024 + 16), headers={"content-type": "application/json"}),
+    httpx.Response(503, text="maintenance"),
+    httpx.Response(429, text="slow down"),
+], ids=["truncated_200", "http_503", "http_429"])
+def test_inconclusive_probe_leaves_documented_unset(first):
+    """[review] a truncated 200 (or a 5xx / 429) followed by two 404s is not a completed check."""
+    live_routes = routes(**{f"{NB}/openapi.json": first})
+    obs, api, stats = collect(Net(live_routes))
+    eps = endpoints(obs)
+    assert "documented" not in eps[f"{NB}/api/v1/accounts"] and "documented" not in eps[f"{NB}/api/v1/statements"]
+    assert stats.undocumented == 0
+    assert any("documentation status left unknown" in s for s in api.stats.skipped)

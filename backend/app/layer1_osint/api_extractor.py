@@ -643,7 +643,9 @@ class ApiExtractor:
 
     async def _documents_at(self, out: ApiCollection, origin: str) -> None:
         """Probe the document paths in order. The origin counts as checked only when a document was
-        found or every path answered; any missing answer leaves its documentation status unknown."""
+        found or every path gave a conclusive answer. A missing or unreachable answer, a truncated
+        body, a server error (5xx) or rate limiting (429) leaves its documentation status unknown."""
+        conclusive = True
         for path in SPEC_PATHS:
             url = origin + path
             record = await self.fetch(url)
@@ -652,7 +654,14 @@ class ApiExtractor:
             if record.get("outcome") == "error" and record.get("type") != "OutOfScopeRedirectError":
                 self.stats.skipped.append(f"api {url}: {record.get('type')}")
                 return  # unreachable: incomplete
-            if record.get("outcome") != "response" or record.get("status") != 200 or record.get("truncated"):
+            status = record.get("status")
+            if record.get("outcome") == "response" and (record.get("truncated") or status == 429
+                                                        or (isinstance(status, int) and status >= 500)):
+                reason = "truncated" if record.get("truncated") else f"HTTP {status}"
+                self.stats.skipped.append(f"api {url}: {reason}; documentation status left unknown")
+                conclusive = False
+                continue  # a later path may still hold a document
+            if record.get("outcome") != "response" or status != 200:
                 continue
             doc = parse_openapi(_body(record), record["url"])
             if doc is None:
@@ -660,7 +669,8 @@ class ApiExtractor:
             out.checked_origins.add(origin)
             self._add_document(out, doc)
             return
-        out.checked_origins.add(origin)
+        if conclusive:
+            out.checked_origins.add(origin)
 
     async def _wsdl(self, out: ApiCollection) -> None:
         per_host: dict[str, int] = {}
