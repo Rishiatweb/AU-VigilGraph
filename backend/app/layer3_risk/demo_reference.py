@@ -2,14 +2,13 @@
 
 from datetime import date
 from hashlib import sha256
-from os import environ
 from pathlib import Path
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-TWIN = Path(environ.get("TWIN_DIR", Path(__file__).resolve().parents[3] / "demo_twin"))
-REFERENCE = TWIN / "reference"
+from app.config import get_settings
+
 PUBLIC_DIGEST = "502c253b3e99a0d75bdd212bd8896ec065dc3c30564de2f86b01506dc5fa5a33"
 
 
@@ -25,13 +24,17 @@ class DemoAdvisory(BaseModel):
     kev_listed: bool = Field(strict=True)
 
 
-def load_scenario(directory: Path = REFERENCE) -> DemoAdvisory:
-    return DemoAdvisory.model_validate_json((directory / "t1_scenario.json").read_bytes())
+def _reference_dir(directory: Path | None) -> Path:
+    return directory if directory is not None else get_settings().twin_dir / "reference"
 
 
-def public_example_bytes(directory: Path = REFERENCE) -> bytes:
+def load_scenario(directory: Path | None = None) -> DemoAdvisory:
+    return DemoAdvisory.model_validate_json((_reference_dir(directory) / "t1_scenario.json").read_bytes())
+
+
+def public_example_bytes(directory: Path | None = None) -> bytes:
     """Verify the exact LF snapshot before reading any public scoring examples."""
-    data = (directory / "advisories.json").read_bytes()
+    data = (_reference_dir(directory) / "advisories.json").read_bytes()
     if sha256(data).hexdigest() != PUBLIC_DIGEST:
         raise ValueError("Unexpected public advisory snapshot digest")
     return data

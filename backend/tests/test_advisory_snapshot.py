@@ -1,9 +1,11 @@
 import json
 import re
 from datetime import date, datetime
+from pathlib import Path
 
 import pytest
 
+from app.config import Settings, get_settings
 from app.layer3_risk.demo_reference import load_scenario, public_example_bytes
 from app.layer3_risk.risk_scorer import score_risk
 from app.schemas import RiskInputs
@@ -37,3 +39,36 @@ def test_independent_scenario():
     scenario = load_scenario()
     assert scenario.synthetic and not scenario.kev_listed
     assert scenario.as_of == date(2026, 12, 12)
+
+
+@pytest.mark.parametrize("use_env", [False, True], ids=["dotenv-only", "environment-over-dotenv"])
+def test_reference_directory_precedence(tmp_path, monkeypatch, use_env):
+    # Isolate both settings sources from the developer's checkout.
+    env_file = tmp_path / ".env"
+    dotenv_twin = tmp_path / "dotenv-twin"
+    env_file.write_text(f"TWIN_DIR='{dotenv_twin.as_posix()}'\n", encoding="utf8")
+    monkeypatch.setitem(Settings.model_config, "env_file", env_file)
+    monkeypatch.delenv("TWIN_DIR", raising=False)
+    twin = dotenv_twin
+    if use_env:
+        twin = tmp_path / "env-twin"
+        monkeypatch.setenv("TWIN_DIR", str(twin))
+
+    reference = twin / "reference"
+    reference.mkdir(parents=True)
+    fixture = Path(__file__).resolve().parents[2] / "demo_twin" / "reference"
+    scenario = json.loads((fixture / "t1_scenario.json").read_bytes())
+    scenario["cvss_score"] = 3.1
+    (reference / "t1_scenario.json").write_text(json.dumps(scenario), encoding="utf8")
+    (reference / "advisories.json").write_bytes(b"{}")
+
+    get_settings.cache_clear()
+    try:
+        assert load_scenario().cvss_score == 3.1
+        with pytest.raises(ValueError, match="digest"):
+            public_example_bytes()
+        # Explicit overrides already point at the reference folder.
+        assert load_scenario(fixture).cvss_score == 5
+        assert public_example_bytes(fixture) == (fixture / "advisories.json").read_bytes()
+    finally:
+        get_settings.cache_clear()
