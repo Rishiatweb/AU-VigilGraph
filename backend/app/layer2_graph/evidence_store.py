@@ -166,6 +166,39 @@ class EvidenceStore:
             )
         return out
 
+    def scan_batch(self, scan_id: str) -> ObservationBatch | None:
+        """One scan's observations rebuilt from stored rows (evidence payloads included), or None if the
+        scan is unknown. The batch time is the snapshot's ``taken_at``, else the scan start time."""
+        with self._connect() as conn:
+            scan = conn.execute(
+                "SELECT snapshot_id, organisation, taken_at, started_at FROM scans WHERE scan_id = %s", (scan_id,)
+            ).fetchone()
+            if scan is None:
+                return None
+            rows = conn.execute(
+                """SELECT o.observation_id, o.source, o.kind, o.label, o.key, o.edge, o.properties, o.confidence,
+                          o.evidence_status, o.observed_at, o.derived_from, e.evidence_type, e.payload, e.source_url
+                   FROM observations o JOIN evidence e USING (evidence_id)
+                   WHERE o.scan_id = %s ORDER BY o.observed_at, o.observation_id""",
+                (scan_id,),
+            ).fetchall()
+        observations = []
+        for oid, source, kind, label, key, edge, props, conf, status, at, derived, etype, payload, url in rows:
+            if isinstance(payload, dict) and set(payload) == {"__text__"}:
+                payload = payload["__text__"]
+            observations.append(Observation.model_validate({
+                "observation_id": oid, "scan_id": scan_id, "source": source, "kind": kind, "label": label,
+                "key": key, "edge": edge, "properties": props, "confidence": conf, "evidence_status": status,
+                "observed_at": at, "derived_from": list(derived or []),
+                "raw_evidence": {"type": etype, "payload": payload, "source_url": url},
+            }))
+        snapshot_id, organisation, taken_at, started_at = scan
+        moment = taken_at or started_at or (observations[0].observed_at if observations else None)
+        if moment is None:
+            return None
+        return ObservationBatch(snapshot_id=snapshot_id or scan_id, scan_id=scan_id,
+                                organisation=organisation or "", taken_at=moment, observations=observations)
+
     def counts(self) -> dict[str, int]:
         with self._connect() as conn:
             return {
