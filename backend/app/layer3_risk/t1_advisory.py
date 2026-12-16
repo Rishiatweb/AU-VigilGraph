@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 
 from app.layer3_risk.demo_reference import DemoAdvisory, load_scenario
-from app.schemas import ObservationBatch
+from app.schemas import EdgeType, NodeLabel, ObservationBatch
 from app.schemas.nodes import normalise_cpe
 
 
@@ -27,7 +27,11 @@ class ScenarioMatch:
 
 
 def match_t1_script(batch: ObservationBatch) -> ScenarioMatch | None:
-    """Require both observations from the twin. Public references never enter this join."""
+    """Join a twin component to its host, retaining each supporting artefact once.
+
+    New software links use RUNS_TECH. T1 also permits the legacy LOADS_SCRIPT
+    link to Technology. A vendor origin alone says nothing about the product.
+    """
     scenario = load_scenario()
     host = "login.finbank-demo.internal"
     components = set()
@@ -35,7 +39,7 @@ def match_t1_script(batch: ObservationBatch) -> ScenarioMatch | None:
     for obs in batch.observations:
         if obs.source != "twin" or obs.evidence_status != "Observed" or not obs.confidence:
             continue
-        if obs.kind == "node" and obs.label == "Technology":
+        if obs.kind == "node" and obs.label == NodeLabel.TECHNOLOGY:
             if normalise_cpe(obs.key) != scenario.technology_key:
                 continue
             identity = tuple(str(obs.properties.get(k, "")).strip().lower()
@@ -43,8 +47,9 @@ def match_t1_script(batch: ObservationBatch) -> ScenarioMatch | None:
             if identity == ("finbank_demo", "ui_components", "1.0"):
                 components.add(obs.evidence_id)
         edge = obs.edge
-        if (edge and edge.type == "LOADS_SCRIPT" and edge.from_label == "Subdomain"
-                and edge.from_key == host and edge.to_label == "Technology"
+        if (edge and edge.type in (EdgeType.RUNS_TECH, EdgeType.LOADS_SCRIPT)
+                and edge.from_label == NodeLabel.SUBDOMAIN and edge.from_key == host
+                and edge.to_label == NodeLabel.TECHNOLOGY
                 and normalise_cpe(edge.to_key) == scenario.technology_key):
             links.add(obs.evidence_id)
     if not components or not links:
