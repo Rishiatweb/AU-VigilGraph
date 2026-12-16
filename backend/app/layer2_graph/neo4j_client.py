@@ -34,6 +34,8 @@ from neo4j.exceptions import TransientError
 
 from app.schemas import EdgeType, EvidenceStatus, NodeLabel, Observation, ObservationBatch, content_hash
 
+from .snapshot import merge_order
+
 ATTRIBUTES = "attributes"
 STATUS_RANK = {EvidenceStatus.INFERRED: 0, EvidenceStatus.OBSERVED: 1, EvidenceStatus.VERIFIED: 2}
 _RANK_STATUS = {v: k for k, v in STATUS_RANK.items()}
@@ -285,8 +287,11 @@ def _ingest_edge(tx: ManagedTransaction, obs: Observation) -> None:
 
 
 def _ingest_all(tx: ManagedTransaction, observations: list[Observation]) -> None:
-    # Nodes first, so edge endpoints normally exist with their real properties.
-    for obs in sorted(observations, key=lambda o: (o.kind != "node", o.label == NodeLabel.SHADOW_ASSET)):
+    # Nodes first, so edge endpoints normally exist with their real properties. Within that, the
+    # shared ``merge_order`` decides which of two equal-status, equal-time observations wins, the
+    # same way ``snapshot_state`` does.
+    for obs in sorted(observations, key=lambda o: (o.kind != "node", o.label == NodeLabel.SHADOW_ASSET,
+                                                   *merge_order(o))):
         if obs.kind == "node":
             _ingest_node(tx, obs)
         else:

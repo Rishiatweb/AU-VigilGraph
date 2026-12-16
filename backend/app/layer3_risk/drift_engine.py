@@ -9,19 +9,16 @@ observed facts only, and severities rank how urgently an analyst should look, no
 risk score (risk stays with ``risk_scorer``).
 
 Within one snapshot, several observations of the same element are merged the way the
-ingester merges them: stronger evidence status first, then later observation time;
-``attributes`` merge key by key and ``discovered_via`` accumulates.
+ingester merges them (``app.layer2_graph.snapshot``).
 """
 
 from __future__ import annotations
 
-import json
 from collections import Counter
-from collections.abc import Iterable
-from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
+from app.layer2_graph.snapshot import Element, snapshot_state
 from app.schemas import (
     ChangeCategory,
     ChangeType,
@@ -30,78 +27,17 @@ from app.schemas import (
     EdgeType,
     FieldChange,
     NodeLabel,
-    Observation,
     ObservationBatch,
-    node_id,
 )
 from app.schemas.findings import Severity
 
+__all__ = ["EXPIRY_WINDOW_DAYS", "diff_batches", "snapshot_state"]
+
 EXPIRY_WINDOW_DAYS = 30
 URGENT_EXPIRY_DAYS = 7
-_RANK = {"Inferred": 0, "Observed": 1, "Verified": 2}
 _SEVERITY_ORDER = [Severity.CRITICAL, Severity.HIGH, Severity.MEDIUM, Severity.LOW, Severity.INFO]
 _HOSTS = {NodeLabel.ROOT_DOMAIN, NodeLabel.SUBDOMAIN}
 _VENDOR_EDGES = {EdgeType.DEPENDS_ON, EdgeType.LOADS_SCRIPT, EdgeType.AUTHENTICATES_VIA, EdgeType.CNAME_DELEGATES}
-
-
-# ---------------------------------------------------------------------------
-# Snapshot state
-# ---------------------------------------------------------------------------
-
-
-@dataclass
-class Element:
-    kind: str                     # node | edge
-    label: NodeLabel | None
-    key: str
-    edge_type: EdgeType | None = None
-    from_label: NodeLabel | None = None
-    from_key: str | None = None
-    to_label: NodeLabel | None = None
-    to_key: str | None = None
-    props: dict[str, Any] = field(default_factory=dict)
-    evidence_ids: list[str] = field(default_factory=list)
-
-    @property
-    def ident(self) -> tuple[str, ...]:
-        if self.kind == "node":
-            return ("node", str(self.label), self.key)
-        return ("edge", str(self.edge_type), str(self.from_label), str(self.from_key), str(self.to_label),
-                str(self.to_key))
-
-    @property
-    def content_hash(self) -> str:
-        return json.dumps(self.props, sort_keys=True, default=str)
-
-
-def _merge(target: dict[str, Any], props: dict[str, Any]) -> None:
-    for name, value in props.items():
-        if name == "attributes" and isinstance(value, dict):
-            attrs = dict(target.get("attributes") or {})
-            attrs.update(value)
-            target["attributes"] = attrs
-        elif name == "discovered_via" and isinstance(value, list):
-            target[name] = sorted({*map(str, target.get(name) or []), *map(str, value)})
-        else:
-            target[name] = value
-
-
-def snapshot_state(observations: Iterable[Observation]) -> dict[tuple[str, ...], Element]:
-    """Merged element state of one snapshot, keyed by canonical identity."""
-    ordered = sorted(observations, key=lambda o: (_RANK[str(o.evidence_status)], o.observed_at, o.observation_id))
-    state: dict[tuple[str, ...], Element] = {}
-    for o in ordered:
-        if o.kind == "node":
-            element = Element("node", o.label, o.key or "")
-        else:
-            e = o.edge
-            element = Element("edge", None, f"{node_id(e.from_label, e.from_key)} -> {node_id(e.to_label, e.to_key)}",
-                              e.type, e.from_label, e.from_key, e.to_label, e.to_key)
-        current = state.setdefault(element.ident, element)
-        _merge(current.props, o.properties)
-        if o.evidence_id not in current.evidence_ids:
-            current.evidence_ids.append(o.evidence_id)
-    return state
 
 
 def _flatten(props: dict[str, Any]) -> dict[str, Any]:
@@ -213,7 +149,18 @@ class _Classifier:
         if t is EdgeType.AFFECTED_BY:
             if removed:
                 return ChangeCategory.VULNERABILITY, Severity.INFO, f"{dst} no longer matched to {src}"
-            return ChangeCategory.VULNERABILITY, Severity.LOW, f"{src} is affected by {dst}"
+            # Technology -> CVE is a generic product/version match; only an applicability verdict
+            # (Asset -> CVE) establishes that a CVE affects something.
+            verdict = p.get("applicability_verdict")
+            if verdict == "applies":
+                return ChangeCategory.VULNERABILITY, Severity.LOW, f"{src} is affected by {dst}"
+            if verdict == "not_applies":
+                return ChangeCategory.VULNERABILITY, Severity.INFO, f"{dst} does not apply to {src}"
+            if verdict == "uncertain":
+                return (ChangeCategory.VULNERABILITY, Severity.LOW,
+                        f"{src} may be affected by {dst} (applicability uncertain)")
+            return (ChangeCategory.VULNERABILITY, Severity.LOW,
+                    f"{src} is a potential match for {dst} (applicability not established)")
         if t in _VENDOR_EDGES or (t is EdgeType.PROTECTED_BY and el.to_label is NodeLabel.THIRD_PARTY_VENDOR):
             category = ChangeCategory.DEPENDENCY
         elif t is EdgeType.EXPOSES_API:
@@ -231,17 +178,22 @@ class _Classifier:
 def _technology_shifts(changes: list[tuple[ChangeType, Element, Element | None]]) -> list[tuple[ChangeType, Element,
                                                                                                Element | None]]:
     """A version change gives a new Technology key: pair a removed and an added Technology of the same
-    vendor and product into one modification."""
-    added = {(e.props.get("vendor"), e.props.get("product")): e for c, e, _ in changes
-             if c is ChangeType.ADDED and e.label is NodeLabel.TECHNOLOGY and e.props.get("product")}
-    removed = {(e.props.get("vendor"), e.props.get("product")): e for c, e, _ in changes
-               if c is ChangeType.REMOVED and e.label is NodeLabel.TECHNOLOGY and e.props.get("product")}
-    pairs = {k: (removed[k], added[k]) for k in added.keys() & removed.keys()}
+    vendor and product into one modification. Only one-to-one transitions are paired; when a product
+    has several added or several removed versions, which went to which is unknown, so they stay
+    separate additions and removals."""
+    groups: dict[tuple[Any, Any], dict[ChangeType, list[Element]]] = {}
+    for change, e, _ in changes:
+        if change in (ChangeType.ADDED, ChangeType.REMOVED) and e.label is NodeLabel.TECHNOLOGY \
+                and e.props.get("product"):
+            slot = groups.setdefault((e.props.get("vendor"), e.props.get("product")), {})
+            slot.setdefault(change, []).append(e)
+    pairs = [(g[ChangeType.REMOVED][0], g[ChangeType.ADDED][0]) for g in groups.values()
+             if len(g.get(ChangeType.REMOVED, [])) == 1 and len(g.get(ChangeType.ADDED, [])) == 1]
     if not pairs:
         return changes
-    skip = {id(e) for pair in pairs.values() for e in pair}
+    skip = {id(e) for pair in pairs for e in pair}
     out = [c for c in changes if id(c[1]) not in skip]
-    for old, new in pairs.values():
+    for old, new in pairs:
         out.append((ChangeType.MODIFIED, new, old))
     return out
 
@@ -314,6 +266,6 @@ def _expiry_crossings(before: dict[tuple[str, ...], Element], after: dict[tuple[
             change_type=ChangeType.MODIFIED, category=ChangeCategory.CERTIFICATE, label=el.label, key=el.key,
             title=f"Certificate for {subject} {state}",
             field_changes=[FieldChange(field="days_to_expiry", before=d1, after=d2)],
-            severity=severity, evidence_ids=sorted(el.evidence_ids),
+            severity=severity, evidence_ids=sorted({*old.evidence_ids, *el.evidence_ids}),
         ))
     return out

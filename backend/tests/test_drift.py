@@ -186,6 +186,131 @@ def test_unchanged_certificate_entering_the_expiry_window(not_after, expected):
     assert change.field_changes[0].field == "days_to_expiry"
 
 
+def test_expiry_crossing_cites_both_snapshots():
+    props = {"subject_cn": f"pay.{ROOT}", "not_after": "2027-01-15T00:00:00Z"}
+    t1 = batch("s", AT1, [obs("s", AT1, "TLSCertificate", "a" * 64, props, payload="seen at T1")])
+    t2 = batch("t", AT2, [obs("t", AT2, "TLSCertificate", "a" * 64, props, payload="seen at T2")])
+    (change,) = diff_batches(t1, t2).changes
+    assert set(change.evidence_ids) == {t1.observations[0].evidence_id, t2.observations[0].evidence_id}
+
+
+def test_equal_rank_and_time_ties_do_not_depend_on_the_scan():
+    host = f"www.{ROOT}"
+    for _ in range(20):  # observation IDs are random UUIDs: any dependence on them would show
+        a = obs("s", AT1, "Subdomain", host, {"page_title": "A"}, payload="a")
+        b = obs("s", AT1, "Subdomain", host, {"page_title": "B"}, payload="b")
+        t2 = [o.model_copy(update={"scan_id": "t", "observed_at": AT2, "observation_id": f"t-{i}"})
+              for i, o in enumerate((a, b))]
+        assert diff_batches(batch("s", AT1, [a, b]), batch("t", AT2, t2)).changes == []
+        assert diff_batches(batch("s", AT1, [a, b]), batch("t", AT2, t2[::-1])).changes == []
+
+
+def test_same_time_ties_go_to_the_later_pipeline_stage():
+    # A replayed scan stamps a CT listing and the TLS handshake after it with one recording time.
+    host = f"www.{ROOT}"
+    ct = obs("s", AT1, "Subdomain", host, {"attributes": {"basis": "ct_san_listing"}}, source="crt_sh", payload="zz")
+    tls = obs("s", AT1, "Subdomain", host, {"attributes": {"basis": "tls_handshake"}}, source="tls", payload="aa")
+    for order in ([ct, tls], [tls, ct]):
+        (el,) = snapshot_state(order).values()
+        assert el.props["attributes"]["basis"] == "tls_handshake"
+
+
+def tech(scan, at, version, payload):
+    return obs(scan, at, "Technology", f"cpe:2.3:a:jquery:jquery:{version}:*:*:*:*:*:*:*",
+               {"vendor": "jquery", "product": "jquery", "version": version}, payload=payload)
+
+
+def test_ambiguous_version_changes_are_not_paired():
+    t1 = batch("s", AT1, [tech("s", AT1, "1.12.4", "a"), tech("s", AT1, "2.2.4", "b")])
+    t2 = batch("t", AT2, [tech("t", AT2, "3.6.0", "c"), tech("t", AT2, "3.7.1", "d")])
+    changes = diff_batches(t1, t2).changes
+    assert sorted((c.change_type.value, c.key.split(":")[5]) for c in changes) == [
+        ("added", "3.6.0"), ("added", "3.7.1"), ("removed", "1.12.4"), ("removed", "2.2.4")]
+
+
+def test_ambiguous_pairing_is_stable_across_hash_seeds():
+    import subprocess
+    import sys
+
+    code = ("from tests.test_drift import *; t1 = batch('s', AT1, [tech('s', AT1, '1.12.4', 'a'), "
+            "tech('s', AT1, '2.2.4', 'b')]); t2 = batch('t', AT2, [tech('t', AT2, '3.6.0', 'c'), "
+            "tech('t', AT2, '3.7.1', 'd')]); print([c.title for c in diff_batches(t1, t2).changes])")
+    root = Path(__file__).resolve().parents[1]
+    outputs = {subprocess.run([sys.executable, "-c", code], cwd=root, capture_output=True, text=True, check=True,
+                              env={**os.environ, "PYTHONHASHSEED": seed}).stdout for seed in ("0", "1", "2", "3")}
+    assert len(outputs) == 1
+
+
+@pytest.mark.parametrize(("verdict", "title", "severity"), [
+    (None, "is a potential match for CVE-2099-1 (applicability not established)", Severity.LOW),
+    ("uncertain", "may be affected by CVE-2099-1 (applicability uncertain)", Severity.LOW),
+    ("not_applies", "CVE-2099-1 does not apply to", Severity.INFO),
+    ("applies", "is affected by CVE-2099-1", Severity.LOW),
+])
+def test_affected_by_titles_follow_the_applicability_verdict(verdict, title, severity):
+    from app.layer2_graph.snapshot import Element
+    from app.layer3_risk.drift_engine import _Classifier
+    from app.schemas import EdgeType, NodeLabel
+
+    props = {"applicability_verdict": verdict} if verdict else {}
+    edge = Element("edge", None, "x", EdgeType.AFFECTED_BY, NodeLabel.TECHNOLOGY, "cpe:2.3:a:v:p:1",
+                   NodeLabel.VULNERABILITY, "CVE-2099-1", props=props)
+    _, sev, text = _Classifier(AT2, None, 30).edge(ChangeType.ADDED, edge, None)
+    assert title in text and sev is severity
+    if verdict != "applies":
+        assert "is affected by" not in text
+
+
+def test_cmdb_applies_only_to_its_organisation(tmp_path):
+    from app.api.v1.drift import load_cmdb, organisation_key
+
+    path = tmp_path / "cmdb.csv"
+    path.write_text("label,key,organisation\nSubdomain,a.example,FinBank Demo\nSubdomain,b.example,Other Co\n"
+                    "Subdomain,c.example,\n", encoding="utf-8")
+    inventory = load_cmdb(path)
+    assert inventory == {"finbank demo": {"a.example"}, "other co": {"b.example"}}
+    assert organisation_key("  FinBank   demo ") == "finbank demo"
+    assert load_cmdb(tmp_path / "missing.csv") is None
+
+
+# --- graph queries on a scan view (no database) -------------------------------------------------
+
+
+def test_scan_views_are_built_from_their_own_observations():
+    from app.layer2_graph.graph_view import GraphView
+    from app.layer2_graph.queries import dangling_cnames, subgraph, supply_chain_paths
+
+    t1, t2 = GraphView.from_batch(T1), GraphView.from_batch(T2)
+    view = subgraph(t1)
+    assert (len(view.elements.nodes), len(view.elements.edges), view.scan_id) == (35, 34, T1.scan_id)
+    assert f"Subdomain:archive.{ROOT}" in {n.data.id for n in view.elements.nodes}
+    assert supply_chain_paths(t1) == [] and dangling_cnames(t1) == []
+    status = next(e for e in t1.edges if e.type == "CNAME_DELEGATES" and e.source[1] == f"status.{ROOT}")
+    assert status.props["dangling"] is False and set(status.evidence_ids) <= {o.evidence_id for o in T1.observations}
+    (path,) = supply_chain_paths(t2)
+    assert path.vendors == ["chatwidget.example", "libcdn.example"] and len(path.evidence_ids) == 4
+
+
+def test_parallel_relationships_form_one_path_before_the_limit():
+    from app.layer2_graph.graph_view import GraphView, ViewEdge, ViewNode
+    from app.layer2_graph.queries import supply_chain_paths
+
+    refs = {"a": ("Subdomain", "a.example"), "b": ("Subdomain", "b.example"), "v": ("ThirdPartyVendor", "v.example"),
+            "t": ("Technology", "cpe:2.3:a:v:lib:1"), "c": ("Vulnerability", "CVE-2099-2")}
+    nodes = {ref: ViewNode(label=ref[0], key=ref[1]) for ref in refs.values()}
+    nodes[refs["c"]].props = {"cvss_score": 9.0}
+
+    def rel(kind, src, dst, ev):
+        return ViewEdge(type=kind, source=refs[src], target=refs[dst], evidence_ids=[ev])
+
+    edges = [rel("LOADS_SCRIPT", "a", "v", "e-script"), rel("DEPENDS_ON", "a", "v", "e-dep"),
+             rel("LOADS_SCRIPT", "b", "v", "e-b"), rel("RUNS_TECH", "v", "t", "e-tech"),
+             rel("AFFECTED_BY", "t", "c", "e-cve")]
+    paths = supply_chain_paths(GraphView(scan_id="s", nodes=nodes, edges=edges), limit=2)
+    assert [p.host for p in paths] == ["a.example", "b.example"]
+    assert paths[0].evidence_ids == ["e-cve", "e-dep", "e-script", "e-tech"]
+
+
 # --- API (integration) -------------------------------------------------------------------------
 
 integration = pytest.mark.skipif(os.environ.get("VIGIL_INTEGRATION") != "1", reason="set VIGIL_INTEGRATION=1")
@@ -226,17 +351,77 @@ def test_drift_api_between_stored_scans(test_stack):
     assert client.get("/api/v1/drift/diff", params={"t1": T2.scan_id, "t2": T1.scan_id}).status_code == 422
 
 
+def rescan(source: ObservationBatch, scan_id: str, **update) -> ObservationBatch:
+    """``source`` as another scan: new scan and observation IDs, same evidence."""
+    observations = [Observation.model_validate({**o.model_dump(exclude={"observation_id"}), "scan_id": scan_id})
+                    for o in source.observations]
+    return source.model_copy(update={"scan_id": scan_id, "snapshot_id": scan_id, "observations": observations,
+                                     **update})
+
+
+@pytest.fixture
+def drift_client(test_stack):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from app.api.v1 import drift
+    from app.config import get_settings
+
+    graph, store, manifest_id = test_stack
+    app = FastAPI()
+    app.include_router(drift.router, prefix="/api/v1")
+    app.state.settings, app.state.graph, app.state.store = get_settings(), graph, store
+    return TestClient(app), test_stack
+
+
+@pytest.mark.integration
+@integration
+@pytest.mark.parametrize("status", ["running", "failed", "halted", "queued"])
+def test_drift_refuses_incomplete_scans(drift_client, status):
+    from app.layer1_osint.worker import load_batch
+    from app.schemas.scope import ScanMode, ScanRecord
+
+    client, (graph, store, manifest_id) = drift_client
+    load_batch(T1, graph, store, manifest_id=manifest_id)
+    partial = rescan(T2, f"partial-{status}", observations=[])
+    store.upsert_scan(ScanRecord(scan_id=partial.scan_id, manifest_id=manifest_id, mode=ScanMode.TWIN,
+                                 status=status), batch=partial)
+    response = client.get("/api/v1/drift/diff", params={"t1": T1.scan_id, "t2": partial.scan_id})
+    assert response.status_code == 409 and status in response.json()["detail"]
+    assert client.get("/api/v1/drift/diff", params={"t1": T1.scan_id, "t2": "nope"}).status_code == 404
+
+
+@pytest.mark.integration
+@integration
+def test_drift_refuses_other_organisations_and_keeps_the_cmdb_to_its_own(drift_client):
+    from app.layer1_osint.worker import load_batch
+
+    client, (graph, store, manifest_id) = drift_client
+    load_batch(T1, graph, store, manifest_id=manifest_id)
+    other_t1 = rescan(T1, "other-t1", organisation="Other Co")
+    other_t2 = rescan(T2, "other-t2", organisation="Other Co")
+    for b in (other_t1, other_t2):
+        load_batch(b, graph, store, manifest_id=manifest_id)
+    mixed = client.get("/api/v1/drift/diff", params={"t1": T1.scan_id, "t2": other_t2.scan_id})
+    assert mixed.status_code == 422 and "organisation" in mixed.json()["detail"]
+    own = client.get("/api/v1/drift/diff", params={"t1": other_t1.scan_id, "t2": other_t2.scan_id})
+    assert own.status_code == 200
+    assert "shadow_asset" not in own.json()["summary"]  # FinBank's CMDB says nothing about Other Co
+
+
 # --- graph queries (integration) ---------------------------------------------------------------
 
 
 @pytest.fixture
 def seeded(test_stack):
+    """Views of the test databases after loading T1 then T2: ``seeded(scan_id)`` or the cumulative graph."""
     from app.layer1_osint.worker import load_batch
+    from app.layer2_graph.queries import graph_view
 
     graph, store, manifest_id = test_stack
     load_batch(T1, graph, store, manifest_id=manifest_id)
     load_batch(T2, graph, store, manifest_id=manifest_id)
-    return graph
+    return lambda scan_id=None: graph_view(graph, store, scan_id)
 
 
 @pytest.mark.integration
@@ -244,18 +429,18 @@ def seeded(test_stack):
 def test_supply_chain_path_to_the_kev_vulnerability(seeded):
     from app.layer2_graph.queries import supply_chain_paths
 
-    (path,) = supply_chain_paths(seeded, scan_id=T2.scan_id)
+    (path,) = supply_chain_paths(seeded(T2.scan_id))
     assert (path.host, path.vendors, path.vulnerability) == (f"login.{ROOT}", ["chatwidget.example",
                                                                                "libcdn.example"], "CVE-2099-41001")
     assert path.is_login_portal and path.kev and path.hops == 4 and path.version == "2.1.0"
     t2_ids = {o.evidence_id for o in T2.observations}
     assert len(path.evidence_ids) == 4 and set(path.evidence_ids) <= t2_ids  # one per relationship
     # Depth limits: no path with only the third party, none in T1.
-    assert supply_chain_paths(seeded, scan_id=T2.scan_id, vendor_hops=1) == []
-    assert supply_chain_paths(seeded, scan_id=T1.scan_id) == []
-    assert len(supply_chain_paths(seeded, kev_only=True)) == 1
+    assert supply_chain_paths(seeded(T2.scan_id), vendor_hops=1) == []
+    assert supply_chain_paths(seeded(T1.scan_id)) == []
+    assert len(supply_chain_paths(seeded(), kev_only=True)) == 1
     with pytest.raises(ValueError):
-        supply_chain_paths(seeded, vendor_hops=4)
+        supply_chain_paths(seeded(), vendor_hops=4)
 
 
 @pytest.mark.integration
@@ -263,11 +448,11 @@ def test_supply_chain_path_to_the_kev_vulnerability(seeded):
 def test_dangling_cnames(seeded):
     from app.layer2_graph.queries import dangling_cnames
 
-    (hit,) = dangling_cnames(seeded, scan_id=T2.scan_id)
+    (hit,) = dangling_cnames(seeded(T2.scan_id))
     assert (hit.host, hit.target, hit.target_key) == (f"status.{ROOT}", "finbank.status.example", "status.example")
     assert hit.reason == "CNAME target returns NXDOMAIN"
     assert set(hit.evidence_ids) & {o.evidence_id for o in T2.observations}
-    assert dangling_cnames(seeded, scan_id=T1.scan_id) == []  # the edge was last seen in T2
+    assert dangling_cnames(seeded(T1.scan_id)) == []  # not dangling yet in T1
 
 
 @pytest.mark.integration
@@ -275,15 +460,57 @@ def test_dangling_cnames(seeded):
 def test_subgraph_respects_the_scan_and_limit(seeded):
     from app.layer2_graph.queries import subgraph
 
-    full = subgraph(seeded, scan_id=T2.scan_id)
+    full = subgraph(seeded(T2.scan_id))
     ids = {n.data.id for n in full.elements.nodes}
     assert f"Subdomain:beta.{ROOT}" in ids and f"Subdomain:archive.{ROOT}" not in ids  # archive not seen in T2
     assert "Vulnerability:CVE-2099-41001" in ids and "ThirdPartyVendor:libcdn.example" in ids
     for edge in full.elements.edges:
         assert {edge.data.source, edge.data.target} <= ids and edge.data.properties["evidence_ids"]
-    shallow = subgraph(seeded, scan_id=T2.scan_id, depth=1)
+    shallow = subgraph(seeded(T2.scan_id), depth=1)
     assert "ThirdPartyVendor:libcdn.example" not in {n.data.id for n in shallow.elements.nodes}
-    cut = subgraph(seeded, scan_id=T2.scan_id, limit=5)
+    cut = subgraph(seeded(T2.scan_id), limit=5)
     assert cut.truncated and len(cut.elements.nodes) == 5
-    everything = subgraph(seeded)  # cumulative graph keeps archive
+    everything = subgraph(seeded())  # cumulative graph keeps archive
     assert f"Subdomain:archive.{ROOT}" in {n.data.id for n in everything.elements.nodes}
+
+
+@pytest.mark.integration
+@integration
+def test_scan_view_is_unchanged_by_a_later_scan(test_stack):
+    from app.layer1_osint.worker import load_batch
+    from app.layer2_graph.queries import dangling_cnames, graph_view, subgraph, supply_chain_paths
+
+    graph, store, manifest_id = test_stack
+
+    def t1_answers():
+        view = graph_view(graph, store, T1.scan_id)
+        sub = subgraph(view).model_dump(mode="json", exclude={"generated_at"})
+        return sub, supply_chain_paths(view), dangling_cnames(view)
+
+    load_batch(T1, graph, store, manifest_id=manifest_id)
+    before = t1_answers()
+    assert (len(before[0]["elements"]["nodes"]), len(before[0]["elements"]["edges"])) == (35, 34)
+    load_batch(T2, graph, store, manifest_id=manifest_id)
+    assert t1_answers() == before
+    from app.layer2_graph.queries import UnknownScanError
+
+    with pytest.raises(UnknownScanError):
+        graph_view(graph, store, "nope")
+
+
+@pytest.mark.integration
+@integration
+def test_ingestion_breaks_ties_like_the_drift_engine(test_stack):
+    from app.layer1_osint.worker import load_batch
+
+    graph, store, manifest_id = test_stack
+    host = f"www.{ROOT}"
+    a = obs("tie", AT1, "Subdomain", host, {"page_title": "A"}, payload="a")
+    b = obs("tie", AT1, "Subdomain", host, {"page_title": "B"}, payload="b")
+    expected = next(iter(snapshot_state([a, b]).values())).props["page_title"]
+    for order in ([a, b], [b, a]):
+        graph.wipe()
+        load_batch(batch("tie", AT1, order), graph, store, manifest_id=manifest_id)
+        with graph._driver.session() as session:
+            stored = session.run("MATCH (n:Subdomain {key: $k}) RETURN n.page_title AS t", k=host).single()["t"]
+        assert stored == expected

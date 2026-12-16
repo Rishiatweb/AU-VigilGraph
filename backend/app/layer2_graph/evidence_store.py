@@ -166,6 +166,12 @@ class EvidenceStore:
             )
         return out
 
+    def scan_status(self, scan_id: str) -> str | None:
+        """The stored scan status (queued, running, completed, failed, halted), or None if unknown."""
+        with self._connect() as conn:
+            row = conn.execute("SELECT status FROM scans WHERE scan_id = %s", (scan_id,)).fetchone()
+        return row[0] if row else None
+
     def scan_batch(self, scan_id: str) -> ObservationBatch | None:
         """One scan's observations rebuilt from stored rows (evidence payloads included), or None if the
         scan is unknown. The batch time is the snapshot's ``taken_at``, else the scan start time."""

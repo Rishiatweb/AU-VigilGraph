@@ -8,15 +8,16 @@
 * ``subgraph``: Cytoscape elements around the organisation's hosts, filtered by
   environment, risk and vendor depth.
 
-The graph is cumulative: an element stays after it stops being observed, with its
-``last_scan_id`` frozen. Pass ``scan_id`` to keep only elements seen in that scan.
+Every query runs on a ``GraphView``; ``graph_view`` builds one. Without a scan ID it is the
+cumulative Neo4j graph (an element stays after it stops being observed). With a scan ID it is
+that scan alone, rebuilt from its stored observations, so loading a later scan never changes
+what an earlier scan shows.
 """
 
 from __future__ import annotations
 
-import json
+from collections import deque
 from datetime import datetime, timezone
-from typing import Any
 
 from pydantic import Field
 
@@ -32,32 +33,33 @@ from app.schemas import (
 )
 from app.schemas.common import Contract
 
-from .neo4j_client import META_KEYS, GraphClient
+from .evidence_store import EvidenceStore
+from .graph_view import GraphView, NodeRef, ViewEdge
+from .neo4j_client import GraphClient
 
 MAX_VENDOR_HOPS = 3
 DEFAULT_VENDOR_HOPS = 2
 MAX_NODES = 2000
-_HOST_LABELS = ("RootDomain", "Subdomain")
+_HOSTS = {NodeLabel.ROOT_DOMAIN.value, NodeLabel.SUBDOMAIN.value}
+_VENDOR = NodeLabel.THIRD_PARTY_VENDOR.value
+_CHAIN_EDGES = {"LOADS_SCRIPT", "DEPENDS_ON"}
+_TECH_EDGES = {"RUNS_TECH", "LOADS_SCRIPT"}
 
 
-def _seen_in(var: str) -> str:
-    return f"($scan IS NULL OR {var}.last_scan_id = $scan)"
+class UnknownScanError(LookupError):
+    pass
 
 
-def _decode(value: Any) -> Any:
-    if isinstance(value, str) and value[:1] in "{[":
-        try:
-            return json.loads(value)
-        except json.JSONDecodeError:
-            return value
-    return value
-
-
-def _time(value: Any) -> datetime:
-    if value is None:
-        return datetime.fromtimestamp(0, tz=timezone.utc)
-    native = value.to_native() if hasattr(value, "to_native") else value
-    return native.astimezone(timezone.utc)
+def graph_view(graph: GraphClient, store: EvidenceStore | None = None, scan_id: str | None = None) -> GraphView:
+    """The cumulative graph, or one stored scan when ``scan_id`` is given (needs ``store``)."""
+    if scan_id is None:
+        return GraphView.from_graph(graph)
+    if store is None:
+        raise ValueError("a scan view is rebuilt from the evidence store; pass store")
+    batch = store.scan_batch(scan_id)
+    if batch is None:
+        raise UnknownScanError(scan_id)
+    return GraphView.from_batch(batch)
 
 
 # ---------------------------------------------------------------------------
@@ -81,48 +83,63 @@ class SupplyChainPath(Contract):
     evidence_ids: list[str] = Field(description="Evidence of every relationship on the path.")
 
 
-def supply_chain_paths(graph: GraphClient, *, scan_id: str | None = None, vendor_hops: int = DEFAULT_VENDOR_HOPS,
-                       kev_only: bool = False, limit: int = 200) -> list[SupplyChainPath]:
+def _vendor_chains(view: GraphView, host: NodeRef, hops: int):
+    """Vendor chains from ``host`` of 0..``hops`` edges, without revisiting a node."""
+    stack: list[tuple[tuple[NodeRef, ...], tuple[ViewEdge, ...]]] = [((host,), ())]
+    while stack:
+        nodes, rels = stack.pop()
+        yield nodes, rels
+        if len(rels) == hops:
+            continue
+        for e in view.out.get(nodes[-1], ()):
+            if e.type in _CHAIN_EDGES and e.target[0] == _VENDOR and e.target not in nodes:
+                stack.append(((*nodes, e.target), (*rels, e)))
+
+
+def supply_chain_paths(view: GraphView, *, vendor_hops: int = DEFAULT_VENDOR_HOPS, kev_only: bool = False,
+                       limit: int = 200) -> list[SupplyChainPath]:
     """Paths from an organisation host to a vulnerability through vendors and a technology.
 
     ``vendor_hops`` = 0 keeps first-party paths only (host -> Technology -> Vulnerability).
-    Ordered KEV first, then login portals, then CVSS.
+    A path is identified by its host, vendor chain, technology and vulnerability: when several
+    relationships connect the same nodes (``LOADS_SCRIPT`` and ``DEPENDS_ON`` to one vendor),
+    they form one path citing the evidence of all of them. Ordered KEV first, then login
+    portals, then CVSS; ``limit`` applies to distinct paths.
     """
     if not 0 <= vendor_hops <= MAX_VENDOR_HOPS:
         raise ValueError(f"vendor_hops must be between 0 and {MAX_VENDOR_HOPS}")
-    query = f"""
-    MATCH chain = (h)-[:LOADS_SCRIPT|DEPENDS_ON*0..{vendor_hops}]->(v)
-    WHERE (h:RootDomain OR h:Subdomain) AND {_seen_in('h')}
-      AND all(x IN nodes(chain)[1..] WHERE x:ThirdPartyVendor AND {_seen_in('x')})
-      AND all(r IN relationships(chain) WHERE {_seen_in('r')})
-    MATCH (v)-[rt:RUNS_TECH|LOADS_SCRIPT]->(t:Technology)-[ab:AFFECTED_BY]->(c:Vulnerability)
-    WHERE {_seen_in('rt')} AND {_seen_in('t')} AND {_seen_in('ab')} AND {_seen_in('c')}
-      AND ($kev_only = false OR c.kev = true)
-    WITH h, chain, rt, t, ab, c, [x IN nodes(chain)[1..] | x.key] AS vendors,
-         [r IN relationships(chain) | r.evidence_ids] + [rt.evidence_ids, ab.evidence_ids] AS evidence
-    RETURN h.key AS host, [l IN labels(h) WHERE l IN $hosts][0] AS host_label,
-           coalesce(h.is_login_portal, false) AS login, vendors, t.key AS technology, t.product AS product,
-           t.version AS version, c.key AS vulnerability, coalesce(c.kev, false) AS kev, c.cvss_score AS cvss,
-           c.epss_percentile AS epss, length(chain) + 2 AS hops, evidence
-    ORDER BY kev DESC, login DESC, coalesce(cvss, 0) DESC, host, vulnerability, hops
-    LIMIT $limit
-    """
-    with graph._driver.session() as session:
-        rows = session.run(query, scan=scan_id, kev_only=kev_only, limit=limit, hosts=list(_HOST_LABELS)).data()
-    out, seen = [], set()
-    for r in rows:
-        ident = (r["host"], tuple(r["vendors"]), r["technology"], r["vulnerability"])
-        if ident in seen:
-            continue
-        seen.add(ident)
-        evidence = sorted({e for group in r["evidence"] for e in (group or [])})
-        out.append(SupplyChainPath(
-            host=r["host"], host_label=r["host_label"], is_login_portal=r["login"], vendors=r["vendors"],
-            technology=r["technology"], product=r["product"], version=r["version"],
-            vulnerability=r["vulnerability"], kev=r["kev"], cvss_score=r["cvss"], epss_percentile=r["epss"],
-            hops=r["hops"], evidence_ids=evidence,
-        ))
-    return out
+    found: dict[tuple, tuple[dict, set[str]]] = {}
+    for ref in sorted(r for r in view.nodes if r[0] in _HOSTS):
+        host = view.nodes[ref]
+        for chain, rels in _vendor_chains(view, ref, vendor_hops):
+            for rt in view.out.get(chain[-1], ()):
+                if rt.type not in _TECH_EDGES or rt.target[0] != NodeLabel.TECHNOLOGY.value:
+                    continue
+                tech = view.nodes[rt.target]
+                for ab in view.out.get(rt.target, ()):
+                    if ab.type != "AFFECTED_BY" or ab.target[0] != NodeLabel.VULNERABILITY.value:
+                        continue
+                    vuln = view.nodes[ab.target]
+                    if kev_only and vuln.props.get("kev") is not True:
+                        continue
+                    vendors = [n[1] for n in chain[1:]]
+                    ident = (host.key, tuple(vendors), tech.key, vuln.key)
+                    evidence = {e for r in (*rels, rt, ab) for e in r.evidence_ids}
+                    if ident in found:
+                        found[ident][1].update(evidence)
+                        continue
+                    found[ident] = ({
+                        "host": host.key, "host_label": host.label,
+                        "is_login_portal": host.props.get("is_login_portal") is True, "vendors": vendors,
+                        "technology": tech.key, "product": tech.props.get("product"),
+                        "version": tech.props.get("version"), "vulnerability": vuln.key,
+                        "kev": vuln.props.get("kev") is True, "cvss_score": vuln.props.get("cvss_score"),
+                        "epss_percentile": vuln.props.get("epss_percentile"), "hops": len(rels) + 2,
+                    }, evidence)
+    paths = [SupplyChainPath(**fields, evidence_ids=sorted(evidence)) for fields, evidence in found.values()]
+    paths.sort(key=lambda p: (not p.kev, not p.is_login_portal, -(p.cvss_score or 0), p.host, p.vulnerability,
+                              p.hops, p.vendors, p.technology))
+    return paths[:limit]
 
 
 # ---------------------------------------------------------------------------
@@ -140,19 +157,13 @@ class DanglingCname(Contract):
     evidence_ids: list[str]
 
 
-def dangling_cnames(graph: GraphClient, *, scan_id: str | None = None) -> list[DanglingCname]:
-    query = f"""
-    MATCH (h)-[r:CNAME_DELEGATES]->(t)
-    WHERE r.dangling = true AND (h:RootDomain OR h:Subdomain) AND {_seen_in('r')}
-    RETURN h.key AS host, r.target AS target, labels(t)[0] AS target_label, t.key AS target_key,
-           r.dangling_reason AS reason, r.last_seen AS last_seen, r.evidence_ids AS evidence
-    ORDER BY host
-    """
-    with graph._driver.session() as session:
-        rows = session.run(query, scan=scan_id).data()
-    return [DanglingCname(host=r["host"], target=r["target"], target_label=r["target_label"],
-                          target_key=r["target_key"], reason=r["reason"], last_seen=_time(r["last_seen"]),
-                          evidence_ids=sorted(r["evidence"] or [])) for r in rows]
+def dangling_cnames(view: GraphView) -> list[DanglingCname]:
+    out = [DanglingCname(host=e.source[1], target=e.props.get("target"), target_label=e.target[0],
+                         target_key=e.target[1], reason=e.props.get("dangling_reason"), last_seen=e.last_seen,
+                         evidence_ids=sorted(e.evidence_ids))
+           for e in view.edges
+           if e.type == "CNAME_DELEGATES" and e.props.get("dangling") is True and e.source[0] in _HOSTS]
+    return sorted(out, key=lambda d: (d.host, d.target_key))
 
 
 # ---------------------------------------------------------------------------
@@ -160,9 +171,18 @@ def dangling_cnames(graph: GraphClient, *, scan_id: str | None = None) -> list[D
 # ---------------------------------------------------------------------------
 
 
-def subgraph(graph: GraphClient, *, scan_id: str | None = None, organisation: str | None = None,
-             environment: str | None = None, min_risk: float | None = None, depth: int = 4,
-             limit: int = 500) -> SubgraphResponse:
+def _owned_hosts(view: GraphView, organisation: str) -> set[NodeRef]:
+    """Hosts reached from the organisation node through one or two ``OWNS`` edges."""
+    frontier: set[NodeRef] = {(NodeLabel.ORGANISATION.value, organisation)}
+    reached: set[NodeRef] = set()
+    for _ in range(2):
+        frontier = {e.target for ref in frontier for e in view.out.get(ref, ()) if e.type == "OWNS"}
+        reached |= frontier
+    return {r for r in reached if r[0] in _HOSTS}
+
+
+def subgraph(view: GraphView, *, organisation: str | None = None, environment: str | None = None,
+             min_risk: float | None = None, depth: int = 4, limit: int = 500) -> SubgraphResponse:
     """The organisation's hosts (optionally filtered) and what they reach within ``depth`` outgoing
     hops, without following ``OWNS`` into other hosts. The default depth of 4 reaches a vulnerability
     through a fourth-party script (host -> vendor -> vendor -> technology -> vulnerability).
@@ -170,64 +190,45 @@ def subgraph(graph: GraphClient, *, scan_id: str | None = None, organisation: st
     if not 1 <= depth <= 4:
         raise ValueError("depth must be between 1 and 4")
     limit = max(1, min(limit, MAX_NODES))
-    seeds = f"""
-    MATCH (h) WHERE (h:RootDomain OR h:Subdomain) AND {_seen_in('h')}
-      AND ($org IS NULL OR EXISTS {{ MATCH (:Organisation {{key: $org}})-[:OWNS*1..2]->(h) }})
-      AND ($env IS NULL OR h.environment = $env)
-      AND ($min_risk IS NULL OR coalesce(h.risk_score, 0) >= $min_risk)
-    """
-    reach = f"""
-    {seeds}
-    OPTIONAL MATCH p = (h)-[rels*1..{depth}]->(n)
-    WHERE none(r IN rels WHERE type(r) = 'OWNS') AND all(r IN rels WHERE {_seen_in('r')})
-      AND all(x IN nodes(p) WHERE {_seen_in('x')})
-    WITH collect(DISTINCT h) + collect(DISTINCT n) AS found
-    UNWIND found AS node
-    WITH DISTINCT node WHERE node IS NOT NULL
-    RETURN elementId(node) AS id, labels(node) AS labels, properties(node) AS p
-    ORDER BY p.key
-    """
-    params = {"scan": scan_id, "org": organisation.lower() if organisation else None, "env": environment,
-              "min_risk": min_risk}
-    with graph._driver.session() as session:
-        rows = session.run(reach, **params).data()
-        truncated = len(rows) > limit
-        rows = rows[:limit]
-        ids = [r["id"] for r in rows]
-        rels = session.run(
-            f"""MATCH (a)-[r]->(b) WHERE elementId(a) IN $ids AND elementId(b) IN $ids AND {_seen_in('r')}
-                RETURN elementId(a) AS a, elementId(b) AS b, type(r) AS type, properties(r) AS p""",
-            ids=ids, scan=scan_id,
-        ).data()
+    owned = _owned_hosts(view, organisation.lower()) if organisation else None
+    seeds = [ref for ref, n in view.nodes.items() if ref[0] in _HOSTS
+             and (owned is None or ref in owned)
+             and (environment is None or n.props.get("environment") == environment)
+             and (min_risk is None or (n.props.get("risk_score") or 0) >= min_risk)]
+    distance = {ref: 0 for ref in seeds}
+    queue = deque(seeds)
+    while queue:
+        ref = queue.popleft()
+        if distance[ref] == depth:
+            continue
+        for e in view.out.get(ref, ()):
+            if e.type != "OWNS" and e.target not in distance:
+                distance[e.target] = distance[ref] + 1
+                queue.append(e.target)
+    found = sorted(distance, key=lambda r: (r[1], r[0]))
+    truncated = len(found) > limit
+    kept = found[:limit]
+    kept_set = set(kept)
 
-    cy_id: dict[str, str] = {}
     nodes = []
-    for r in rows:
-        labels = [label for label in r["labels"] if label != NodeLabel.SHADOW_ASSET.value]
-        if not labels:
-            continue
-        p = r["p"]
-        cy_id[r["id"]] = node_id(labels[0], p["key"])
+    for ref in kept:
+        n = view.nodes[ref]
         nodes.append(CyNode(data=CyNodeData(
-            id=cy_id[r["id"]], label=labels[0], key=p["key"], display=p.get("name") or p["key"],
-            risk_score=p.get("risk_score"), severity=p.get("severity"), environment=p.get("environment"),
-            is_shadow=NodeLabel.SHADOW_ASSET.value in r["labels"],
-            confidence=p.get("confidence", 0.0), evidence_status=p.get("evidence_status", "Observed"),
-            first_seen=_time(p.get("first_seen")), last_seen=_time(p.get("last_seen")),
-        ), classes="shadow" if NodeLabel.SHADOW_ASSET.value in r["labels"] else ""))
+            id=node_id(n.label, n.key), label=n.label, key=n.key, display=n.props.get("name") or n.key,
+            risk_score=n.props.get("risk_score"), severity=n.props.get("severity"),
+            environment=n.props.get("environment"), is_shadow=n.is_shadow, confidence=n.confidence,
+            evidence_status=n.evidence_status, first_seen=n.first_seen, last_seen=n.last_seen,
+        ), classes="shadow" if n.is_shadow else ""))
     edges = []
-    for r in rels:
-        if r["a"] not in cy_id or r["b"] not in cy_id:
+    for e in view.edges:
+        if e.source not in kept_set or e.target not in kept_set:
             continue
-        p = r["p"]
-        props = {k: _decode(v) for k, v in p.items() if k not in META_KEYS or k == "evidence_ids"}
-        props = {k: v for k, v in props.items() if k not in ("first_seen", "last_seen", "valid_from")}
-        source, target = cy_id[r["a"]], cy_id[r["b"]]
+        source, target = node_id(*e.source), node_id(*e.target)
         edges.append(CyEdge(data=CyEdgeData(
-            id=f"{r['type']}:{source}->{target}", source=source, target=target, type=r["type"],
-            confidence=p.get("confidence", 0.0), evidence_status=p.get("evidence_status", "Observed"),
-            properties=props,
+            id=f"{e.type}:{source}->{target}", source=source, target=target, type=e.type,
+            confidence=e.confidence, evidence_status=e.evidence_status,
+            properties={**e.props, "evidence_ids": list(e.evidence_ids)},
         )))
-    edges.sort(key=lambda e: e.data.id)
-    return SubgraphResponse(elements=CyElements(nodes=nodes, edges=edges), scan_id=scan_id or "all",
+    edges.sort(key=lambda c: c.data.id)
+    return SubgraphResponse(elements=CyElements(nodes=nodes, edges=edges), scan_id=view.scan_id or "all",
                             truncated=truncated, generated_at=datetime.now(timezone.utc))

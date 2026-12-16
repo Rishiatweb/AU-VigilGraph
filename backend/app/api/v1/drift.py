@@ -10,18 +10,29 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from app.layer3_risk.drift_engine import EXPIRY_WINDOW_DAYS, diff_batches
 from app.schemas import ChangeCategory, DriftDiffResponse
 from app.schemas.findings import Severity
+from app.schemas.scope import ScanStatus
 
 router = APIRouter(prefix="/drift", tags=["drift"])
 
 _ORDER = [Severity.INFO, Severity.LOW, Severity.MEDIUM, Severity.HIGH, Severity.CRITICAL]
 
 
-def load_cmdb(path: Path) -> set[str] | None:
-    """Canonical host keys from the CMDB export, or None when there is no inventory to compare with."""
+def organisation_key(name: str | None) -> str:
+    return " ".join((name or "").split()).casefold()
+
+
+def load_cmdb(path: Path) -> dict[str, set[str]] | None:
+    """Canonical host keys from the CMDB export, per organisation, or None when there is no inventory
+    to compare with. Rows without an organisation belong to none and are never applied."""
     if not path.is_file():
         return None
+    inventory: dict[str, set[str]] = {}
     with path.open(encoding="utf-8", newline="") as stream:
-        return {row["key"].strip().lower().rstrip(".") for row in csv.DictReader(stream) if row.get("key")}
+        for row in csv.DictReader(stream):
+            if row.get("key") and organisation_key(row.get("organisation")):
+                inventory.setdefault(organisation_key(row["organisation"]), set()).add(
+                    row["key"].strip().lower().rstrip("."))
+    return inventory
 
 
 @router.get("/diff", response_model=DriftDiffResponse)
@@ -36,13 +47,26 @@ def drift_diff(
     if t1 == t2:
         raise HTTPException(status_code=422, detail="t1 and t2 must be different scans")
     state = request.app.state
-    before, after = state.store.scan_batch(t1), state.store.scan_batch(t2)
-    missing = [scan for scan, batch in ((t1, before), (t2, after)) if batch is None]
+    statuses = {scan: state.store.scan_status(scan) for scan in (t1, t2)}
+    missing = [scan for scan, status in statuses.items() if status is None]
     if missing:
         raise HTTPException(status_code=404, detail=f"unknown scan: {', '.join(missing)}")
+    # A running, failed or halted scan holds only part of what it would have observed: every record it
+    # never reached would show as removed.
+    incomplete = [f"{scan} ({status})" for scan, status in statuses.items() if status != ScanStatus.COMPLETED]
+    if incomplete:
+        raise HTTPException(status_code=409, detail=f"scan not completed: {', '.join(incomplete)}")
+    before, after = state.store.scan_batch(t1), state.store.scan_batch(t2)
+    if before is None or after is None:
+        raise HTTPException(status_code=404, detail="scan has no stored snapshot")
+    org = organisation_key(before.organisation)
+    if not org or org != organisation_key(after.organisation):
+        raise HTTPException(status_code=422, detail="t1 and t2 must be scans of the same organisation")
     if before.taken_at > after.taken_at:
         raise HTTPException(status_code=422, detail="t1 must not be later than t2; swap the scan IDs")
-    cmdb = load_cmdb(state.settings.twin_dir / "cmdb_inventory.csv")
+    inventory = load_cmdb(state.settings.twin_dir / "cmdb_inventory.csv")
+    # The inventory only describes its own organisation; another organisation gets no shadow classification.
+    cmdb = inventory.get(org) if inventory is not None else None
     diff = diff_batches(before, after, cmdb=cmdb, expiry_window_days=expiry_window_days)
     wanted = set(category or [])
     floor = _ORDER.index(min_severity)
