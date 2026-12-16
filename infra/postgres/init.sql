@@ -30,6 +30,8 @@ CREATE TABLE IF NOT EXISTS evidence (
     evidence_id     CHAR(64) PRIMARY KEY,
     evidence_type   TEXT        NOT NULL,
     payload         JSONB       NOT NULL,
+    -- Original number spelling when JSONB would lose a signed zero or expand an exponent.
+    payload_json    JSON,
     source_url      TEXT,
     first_seen_at   TIMESTAMPTZ NOT NULL DEFAULT now()
 );

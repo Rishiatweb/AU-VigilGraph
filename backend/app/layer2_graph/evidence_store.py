@@ -13,7 +13,7 @@ from collections.abc import Iterable
 from typing import Any
 
 import psycopg
-from psycopg.types.json import Jsonb
+from psycopg.types.json import Json, Jsonb
 
 from app.schemas import (
     EvidenceRecord,
@@ -23,6 +23,8 @@ from app.schemas import (
     SignedManifest,
     content_hash,
 )
+
+from .evidence_payload import EvidenceIntegrityError, needs_original_json, verified_payload
 
 
 class ObservationConflictError(ValueError):
@@ -36,6 +38,7 @@ def observation_hash(obs: Observation) -> str:
 #: Idempotent upgrades for databases created by an older init.sql.
 _MIGRATIONS = (
     "ALTER TABLE observations ADD COLUMN IF NOT EXISTS observation_hash CHAR(64)",
+    "ALTER TABLE evidence ADD COLUMN IF NOT EXISTS payload_json JSON",
 )
 
 
@@ -104,12 +107,13 @@ class EvidenceStore:
         with self._connect() as conn:
             for obs in observations:
                 ev = obs.raw_evidence
-                # Plain-text artefacts are wrapped so they fit a JSONB column; get_evidence unwraps them.
-                payload = ev.payload if not isinstance(ev.payload, str) else {"__text__": ev.payload}
+                # JSONB accepts string scalars. Keep the exact JSON as well only for
+                # payloads containing numbers that JSONB would normalize.
+                original = Json(ev.payload) if needs_original_json(ev.payload) else None
                 cur = conn.execute(
-                    """INSERT INTO evidence (evidence_id, evidence_type, payload, source_url)
-                       VALUES (%s, %s, %s, %s) ON CONFLICT (evidence_id) DO NOTHING""",
-                    (obs.evidence_id, str(ev.type), Jsonb(payload), ev.source_url),
+                    """INSERT INTO evidence (evidence_id, evidence_type, payload, payload_json, source_url)
+                       VALUES (%s, %s, %s, %s, %s) ON CONFLICT (evidence_id) DO NOTHING""",
+                    (obs.evidence_id, str(ev.type), Jsonb(ev.payload), original, ev.source_url),
                 )
                 new_evidence += cur.rowcount
                 edge = obs.edge.model_dump(mode="json") if obs.edge else None
@@ -147,16 +151,15 @@ class EvidenceStore:
         """Every observation that cited this evidence, with the raw artefact."""
         with self._connect() as conn:
             rows = conn.execute(
-                """SELECT e.evidence_id, e.evidence_type, e.payload, e.source_url, o.source, o.observed_at,
+                """SELECT e.evidence_id, e.evidence_type, e.payload, e.payload_json, e.source_url, o.source, o.observed_at,
                           o.confidence, o.evidence_status, o.scan_id, o.derived_from
                    FROM evidence e JOIN observations o USING (evidence_id)
                    WHERE e.evidence_id = %s ORDER BY o.observed_at""",
                 (evidence_id,),
             ).fetchall()
         out = []
-        for eid, etype, payload, url, source, at, conf, status, scan_id, derived in rows:
-            if isinstance(payload, dict) and set(payload) == {"__text__"}:
-                payload = payload["__text__"]
+        for eid, etype, payload, original, url, source, at, conf, status, scan_id, derived in rows:
+            payload = verified_payload(eid, payload, original)
             out.append(
                 EvidenceRecord(
                     evidence_id=eid, source=source, collected_at=at, confidence=conf, evidence_status=status,
@@ -165,6 +168,46 @@ class EvidenceStore:
                 )
             )
         return out
+
+    def scan_status(self, scan_id: str) -> str | None:
+        """The stored scan status (queued, running, completed, failed, halted), or None if unknown."""
+        with self._connect() as conn:
+            row = conn.execute("SELECT status FROM scans WHERE scan_id = %s", (scan_id,)).fetchone()
+        return row[0] if row else None
+
+    def scan_batch(self, scan_id: str) -> ObservationBatch | None:
+        """One scan's observations rebuilt from stored rows (evidence payloads included), or None if the
+        scan is unknown. The batch time is the snapshot's ``taken_at``, else the scan start time."""
+        with self._connect() as conn:
+            scan = conn.execute(
+                "SELECT snapshot_id, organisation, taken_at, started_at FROM scans WHERE scan_id = %s", (scan_id,)
+            ).fetchone()
+            if scan is None:
+                return None
+            rows = conn.execute(
+                """SELECT o.observation_id, o.source, o.kind, o.label, o.key, o.edge, o.properties, o.confidence,
+                          o.evidence_status, o.observed_at, o.derived_from, o.evidence_id, e.evidence_type,
+                          e.payload, e.payload_json, e.source_url
+                   FROM observations o JOIN evidence e USING (evidence_id)
+                   WHERE o.scan_id = %s ORDER BY o.observed_at, o.observation_id""",
+                (scan_id,),
+            ).fetchall()
+        observations = []
+        for (oid, source, kind, label, key, edge, props, conf, status, at, derived,
+             eid, etype, payload, original, url) in rows:
+            payload = verified_payload(eid, payload, original)
+            observations.append(Observation.model_validate({
+                "observation_id": oid, "scan_id": scan_id, "source": source, "kind": kind, "label": label,
+                "key": key, "edge": edge, "properties": props, "confidence": conf, "evidence_status": status,
+                "observed_at": at, "derived_from": list(derived or []),
+                "raw_evidence": {"type": etype, "payload": payload, "source_url": url, "content_hash": eid},
+            }))
+        snapshot_id, organisation, taken_at, started_at = scan
+        moment = taken_at or started_at or (observations[0].observed_at if observations else None)
+        if moment is None:
+            return None
+        return ObservationBatch(snapshot_id=snapshot_id or scan_id, scan_id=scan_id,
+                                organisation=organisation or "", taken_at=moment, observations=observations)
 
     def counts(self) -> dict[str, int]:
         with self._connect() as conn:
