@@ -85,13 +85,6 @@ class _Classifier:
 
     def node(self, change: ChangeType, el: Element, before: Element | None) -> tuple[ChangeCategory, Severity, str]:
         label, p = el.label, el.props
-        if change is ChangeType.MODIFIED and before is not None \
-                and p.get("environment") != before.props.get("environment"):
-            old_env, new_env = before.props.get("environment"), p.get("environment")
-            production = Environment.PRODUCTION.value in (old_env, new_env)
-            return (ChangeCategory.ENVIRONMENT, Severity.MEDIUM if production else Severity.LOW,
-                    f"{label} {el.key} environment changed from {old_env or 'unclassified'} "
-                    f"to {new_env or 'unclassified'}")
         if label in _HOSTS:
             if change is ChangeType.ADDED:
                 login = " (login portal)" if p.get("is_login_portal") else ""
@@ -251,17 +244,31 @@ def diff_batches(t1: ObservationBatch, t2: ObservationBatch, *, cmdb: set[str] |
     classify = _Classifier(t2.taken_at, cmdb, expiry_window_days)
     changes: list[DriftChange] = []
     for change, el, old in raw:
-        category, severity, title = (classify.node if el.kind == "node" else classify.edge)(change, el, old)
+        fields = []
+        evidence = sorted(el.evidence_ids)
         if change is ChangeType.MODIFIED and old is not None:
             fields = _field_changes(old.props, el.props)
-            if el.label is NodeLabel.TECHNOLOGY and old.key != el.key:
-                fields.insert(0, FieldChange(field="key", before=old.key, after=el.key))
-                title = (f"Technology {el.props.get('product')} changed from version {old.props.get('version')} "
-                         f"to {el.props.get('version')}")
             evidence = sorted({*old.evidence_ids, *el.evidence_ids})
-        else:
-            fields = []
-            evidence = sorted(el.evidence_ids)
+            old_env, new_env = old.props.get("environment"), el.props.get("environment")
+            if el.kind == "node" and old_env != new_env:
+                # Environment and exposure can change together. Keep both independently filterable.
+                env_fields = {"environment", "environment_confidence"}
+                changes.append(DriftChange(
+                    change_type=change, category=ChangeCategory.ENVIRONMENT, label=el.label, key=el.key,
+                    title=f"{el.label} {el.key} environment changed from {old_env or 'unclassified'} "
+                          f"to {new_env or 'unclassified'}",
+                    field_changes=[f for f in fields if f.field in env_fields],
+                    severity=Severity.MEDIUM if Environment.PRODUCTION.value in (old_env, new_env) else Severity.LOW,
+                    evidence_ids=evidence,
+                ))
+                fields = [f for f in fields if f.field not in env_fields]
+                if not fields:
+                    continue
+        category, severity, title = (classify.node if el.kind == "node" else classify.edge)(change, el, old)
+        if el.label is NodeLabel.TECHNOLOGY and old is not None and old.key != el.key:
+            fields.insert(0, FieldChange(field="key", before=old.key, after=el.key))
+            title = (f"Technology {el.props.get('product')} changed from version {old.props.get('version')} "
+                     f"to {el.props.get('version')}")
         changes.append(DriftChange(
             change_type=change, category=category, label=el.label, key=el.key, edge_type=el.edge_type,
             title=title, field_changes=fields, severity=severity, evidence_ids=evidence,

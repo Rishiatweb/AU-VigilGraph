@@ -34,23 +34,9 @@ def canonical_json(value: Any) -> str:
     return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False, default=str)
 
 
-def _without_negative_zero(value: Any) -> Any:
-    if isinstance(value, float) and value == 0.0:
-        return 0.0
-    if isinstance(value, dict):
-        return {k: _without_negative_zero(v) for k, v in value.items()}
-    if isinstance(value, list):
-        return [_without_negative_zero(v) for v in value]
-    return value
-
-
 def content_hash(value: Any) -> str:
-    """SHA-256 of the canonical JSON form (strings are hashed as-is).
-
-    -0.0 hashes as 0.0: Postgres JSONB keeps no sign on zero, and an evidence ID must still match
-    its payload after the evidence store round trip.
-    """
-    data = value if isinstance(value, str) else canonical_json(_without_negative_zero(value))
+    """SHA-256 of the canonical JSON form (strings are hashed as-is)."""
+    data = value if isinstance(value, str) else canonical_json(value)
     return hashlib.sha256(data.encode("utf-8")).hexdigest()
 
 

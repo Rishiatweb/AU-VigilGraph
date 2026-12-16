@@ -21,6 +21,7 @@ import sys
 from collections import defaultdict
 from typing import Any
 
+from app.layer2_graph.evidence_payload import verified_payload
 from app.layer2_graph.evidence_store import observation_hash
 from app.schemas import NodeRef, Observation, ObservationBatch, RiskInputs
 from app.schemas.observation import content_hash
@@ -103,15 +104,14 @@ def read_db_batch(store, file_batch: ObservationBatch, problems: list[str]) -> O
         rows = conn.execute(
             """SELECT o.observation_id, o.scan_id, o.source, o.kind, o.label, o.key, o.edge, o.properties,
                       o.evidence_id, o.confidence, o.evidence_status, o.observed_at, o.derived_from,
-                      o.observation_hash, e.evidence_type, e.payload, e.source_url
+                      o.observation_hash, e.evidence_type, e.payload, e.payload_json, e.source_url
                FROM observations o JOIN evidence e USING (evidence_id) WHERE o.scan_id = %s""",
             (file_batch.scan_id,),
         ).fetchall()
     rebuilt = []
     for (oid, scan_id, source, kind, label, key, edge, props, eid, conf, status, at, derived, ohash,
-         etype, payload, url) in rows:
-        if isinstance(payload, dict) and set(payload) == {"__text__"}:
-            payload = payload["__text__"]
+         etype, payload, original, url) in rows:
+        payload = verified_payload(eid, payload, original)
         obs = Observation.model_validate({
             "observation_id": oid, "scan_id": scan_id, "source": source, "kind": kind, "label": label,
             "key": key, "edge": edge, "properties": props, "confidence": conf, "evidence_status": status,

@@ -1,13 +1,13 @@
 {
-  "snapshot_id": "96506979-31d8-58d2-ae4a-2e6fbe7c52d4",
-  "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
+  "snapshot_id": "a50b0d50-6e76-5b4f-a1d1-c6b2aea60fb3",
+  "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
   "organisation": "FinBank Demo",
   "taken_at": "2026-12-19T10:00:00Z",
   "description": "Synthetic T2 snapshot, one week after T1. Storyboard changes: exposed UAT API, dangling CNAME, fourth-party script on the login page, new KEV-listed vulnerability, certificate near expiry, shadow subdomain absent from the CMDB, decommissioned archive host.",
   "observations": [
     {
-      "observation_id": "986e2b32-bdf4-5f5f-912b-9ebd8519a1b9",
-      "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
+      "observation_id": "fe7401cf-8f92-5f82-bca5-c160c8a62bac",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
       "source": "twin",
       "kind": "node",
       "label": "Organisation",
@@ -38,8 +38,8 @@
       "derived_from": []
     },
     {
-      "observation_id": "de68f3d5-b9f6-5088-83ac-3cad71fc4e19",
-      "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
+      "observation_id": "f9712678-6c07-5577-b843-b471540b1cd0",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
       "source": "twin",
       "kind": "node",
       "label": "RootDomain",
@@ -64,8 +64,8 @@
       "derived_from": []
     },
     {
-      "observation_id": "a8d1e3a2-0151-5161-b3e8-fcf0fb0d6255",
-      "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
+      "observation_id": "866f5fe6-8675-5faf-b20e-be3440089ce0",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
       "source": "twin",
       "kind": "edge",
       "label": null,
@@ -101,8 +101,8 @@
       "derived_from": []
     },
     {
-      "observation_id": "84ddefab-3057-52f2-be15-2a8bf0d506f6",
-      "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
+      "observation_id": "fb82eff0-d790-54a6-adf9-877132393342",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
       "source": "twin",
       "kind": "node",
       "label": "Subdomain",
@@ -133,8 +133,8 @@
       "derived_from": []
     },
     {
-      "observation_id": "7c5745a8-c9f3-51b7-bd83-469f0d926520",
-      "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
+      "observation_id": "1687eacf-c576-5ba0-9c27-ca13586dffc3",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
       "source": "twin",
       "kind": "edge",
       "label": null,
@@ -170,8 +170,8 @@
       "derived_from": []
     },
     {
-      "observation_id": "e4de748a-fc06-5f09-b93a-00b51846875a",
-      "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
+      "observation_id": "db3e4610-b095-5a32-b364-384c24798dd9",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
       "source": "twin",
       "kind": "node",
       "label": "Subdomain",
@@ -202,8 +202,8 @@
       "derived_from": []
     },
     {
-      "observation_id": "6f02498f-96d6-548c-93a7-07377676902c",
-      "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
+      "observation_id": "a7ae294e-8943-5373-badd-7cdad69abfdd",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
       "source": "twin",
       "kind": "edge",
       "label": null,
@@ -239,8 +239,8 @@
       "derived_from": []
     },
     {
-      "observation_id": "f4869719-0cae-5cf6-bc70-6974715c83f0",
-      "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
+      "observation_id": "e2b85f4f-01ef-5280-8c4a-779dfac7b633",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
       "source": "twin",
       "kind": "node",
       "label": "Subdomain",
@@ -271,8 +271,8 @@
       "derived_from": []
     },
     {
-      "observation_id": "ff6445cb-f2ad-5c97-bcb1-13ab6d12bc1d",
-      "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
+      "observation_id": "7898395c-c916-53bd-8ccd-5932dc125453",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
       "source": "twin",
       "kind": "edge",
       "label": null,
@@ -308,8 +308,8 @@
       "derived_from": []
     },
     {
-      "observation_id": "ae3b7dff-2e20-5d05-8b12-d1e92ef2df34",
-      "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
+      "observation_id": "85973596-29d0-57a1-b75b-08816d922072",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
       "source": "twin",
       "kind": "node",
       "label": "Subdomain",
@@ -340,8 +340,8 @@
       "derived_from": []
     },
     {
-      "observation_id": "133e6a22-7987-5250-a11b-df9fc4f771c8",
-      "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
+      "observation_id": "20a3f5f6-6149-5566-a321-7598a326ff94",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
       "source": "twin",
       "kind": "edge",
       "label": null,
@@ -377,8 +377,8 @@
       "derived_from": []
     },
     {
-      "observation_id": "dde438c0-5ce6-5b26-be27-8c8d01535e29",
-      "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
+      "observation_id": "f7615bf7-0538-57cb-8c40-1d918b05f9d8",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
       "source": "twin",
       "kind": "node",
       "label": "Subdomain",
@@ -409,8 +409,8 @@
       "derived_from": []
     },
     {
-      "observation_id": "d5ec97b9-cddc-5b23-90b5-9f4411fa4184",
-      "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
+      "observation_id": "4f71c48e-ad69-5234-99cf-e1354003c448",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
       "source": "twin",
       "kind": "edge",
       "label": null,
@@ -446,8 +446,8 @@
       "derived_from": []
     },
     {
-      "observation_id": "38e3fd51-5bab-5622-9537-e30fc87157ae",
-      "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
+      "observation_id": "d72249f3-8caf-5f75-8800-799e0631e390",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
       "source": "twin",
       "kind": "node",
       "label": "Subdomain",
@@ -478,8 +478,8 @@
       "derived_from": []
     },
     {
-      "observation_id": "99f15e75-26e9-50f1-acb5-ffa52343a927",
-      "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
+      "observation_id": "ac6dec83-56d6-5fdf-bc82-ee3bc4faba06",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
       "source": "twin",
       "kind": "edge",
       "label": null,
@@ -515,8 +515,8 @@
       "derived_from": []
     },
     {
-      "observation_id": "fc14cbf0-69fb-5347-8e7e-7c44db92534f",
-      "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
+      "observation_id": "5448dcd1-197c-5f47-b034-e4b5dd1f133e",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
       "source": "twin",
       "kind": "node",
       "label": "Subdomain",
@@ -547,8 +547,8 @@
       "derived_from": []
     },
     {
-      "observation_id": "9859394b-ead7-53a7-aa08-5e62a7e6b096",
-      "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
+      "observation_id": "4fe660ad-0f67-5e73-8052-325d38b65703",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
       "source": "twin",
       "kind": "edge",
       "label": null,
@@ -584,8 +584,8 @@
       "derived_from": []
     },
     {
-      "observation_id": "8c3a157a-4e26-529d-a634-8c965f656426",
-      "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
+      "observation_id": "12515899-608d-5b92-b1a4-0bf1516dffd6",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
       "source": "twin",
       "kind": "node",
       "label": "Subdomain",
@@ -616,8 +616,8 @@
       "derived_from": []
     },
     {
-      "observation_id": "d3a27321-d8e8-500b-b720-bf1c7508d30a",
-      "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
+      "observation_id": "fe2ebb2c-ab96-5ff2-a550-37d5575f751e",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
       "source": "twin",
       "kind": "edge",
       "label": null,
@@ -653,8 +653,8 @@
       "derived_from": []
     },
     {
-      "observation_id": "12b30122-a5d9-5bf1-8d15-9425ce8660ba",
-      "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
+      "observation_id": "3d621a7f-1ec7-50ba-846f-99911b24fa75",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
       "source": "twin",
       "kind": "node",
       "label": "Subdomain",
@@ -685,8 +685,8 @@
       "derived_from": []
     },
     {
-      "observation_id": "bb54088a-57ba-5303-a367-6bb231500123",
-      "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
+      "observation_id": "92e9a1cd-59ea-5679-9aa8-14bc27017048",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
       "source": "twin",
       "kind": "edge",
       "label": null,
@@ -722,8 +722,8 @@
       "derived_from": []
     },
     {
-      "observation_id": "f2023e1e-ad50-5e12-ab23-66f3689e4bbf",
-      "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
+      "observation_id": "d995d94f-a02a-5e4c-ad12-29d90953367b",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
       "source": "twin",
       "kind": "node",
       "label": "Subdomain",
@@ -754,8 +754,8 @@
       "derived_from": []
     },
     {
-      "observation_id": "66e646e2-15b0-5d3d-878f-75c30942d70c",
-      "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
+      "observation_id": "88285ab5-4ce6-5033-8cf7-35ff1e1f7859",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
       "source": "twin",
       "kind": "edge",
       "label": null,
@@ -791,8 +791,8 @@
       "derived_from": []
     },
     {
-      "observation_id": "dc7e76aa-543c-5182-9251-aa117d993c44",
-      "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
+      "observation_id": "9e14eee5-fd20-52f5-8c20-f7d16ceb1cf5",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
       "source": "twin",
       "kind": "node",
       "label": "Subdomain",
@@ -823,8 +823,8 @@
       "derived_from": []
     },
     {
-      "observation_id": "fe880f6a-ee32-5010-aea5-281720754d07",
-      "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
+      "observation_id": "b6761522-d97e-5170-b502-f31187927526",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
       "source": "twin",
       "kind": "edge",
       "label": null,
@@ -860,8 +860,8 @@
       "derived_from": []
     },
     {
-      "observation_id": "86f52fa1-5799-51dd-8025-8d6aba1a308b",
-      "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
+      "observation_id": "53ece252-c9bb-5989-8df3-52c2e263adcf",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
       "source": "twin",
       "kind": "node",
       "label": "Subdomain",
@@ -892,8 +892,8 @@
       "derived_from": []
     },
     {
-      "observation_id": "fda5d3ff-8826-52c7-94ac-6e93cf0c3d16",
-      "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
+      "observation_id": "6f9b2d14-acc2-5652-9526-febde4b810c7",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
       "source": "twin",
       "kind": "edge",
       "label": null,
@@ -929,8 +929,8 @@
       "derived_from": []
     },
     {
-      "observation_id": "cad2a610-0ccd-56f7-b22c-468c475a322d",
-      "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
+      "observation_id": "6a9afd70-3555-5077-85c5-b74565966472",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
       "source": "twin",
       "kind": "node",
       "label": "Subdomain",
@@ -961,8 +961,8 @@
       "derived_from": []
     },
     {
-      "observation_id": "c8bdcee9-63d6-520e-99e7-a2d5dcbcab28",
-      "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
+      "observation_id": "a01f172a-98aa-573e-abd2-2b663c5828bb",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
       "source": "twin",
       "kind": "edge",
       "label": null,
@@ -998,8 +998,8 @@
       "derived_from": []
     },
     {
-      "observation_id": "ce9b7ef5-7737-5750-a072-d769b9566f9c",
-      "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
+      "observation_id": "363e9385-fdeb-51f9-83cb-ebe5b732aa1f",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
       "source": "twin",
       "kind": "node",
       "label": "Subdomain",
@@ -1030,8 +1030,8 @@
       "derived_from": []
     },
     {
-      "observation_id": "75727319-fe63-518f-8ef9-7c3a82a6fa22",
-      "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
+      "observation_id": "c7929d05-4a17-543d-96ee-5bf70a47d558",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
       "source": "twin",
       "kind": "edge",
       "label": null,
@@ -1067,8 +1067,8 @@
       "derived_from": []
     },
     {
-      "observation_id": "d7cff12c-365d-51d5-b470-c36d86c73d33",
-      "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
+      "observation_id": "78bac306-f76d-5bad-90eb-b17031972c75",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
       "source": "twin",
       "kind": "node",
       "label": "Subdomain",
@@ -1099,8 +1099,8 @@
       "derived_from": []
     },
     {
-      "observation_id": "4819e951-b571-5799-a74e-7a38acc32524",
-      "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
+      "observation_id": "4a6b0a42-96ee-59ec-9987-af8ef241072e",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
       "source": "twin",
       "kind": "edge",
       "label": null,
@@ -1136,8 +1136,8 @@
       "derived_from": []
     },
     {
-      "observation_id": "47c85a21-6284-599c-82c0-f32ff58cf502",
-      "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
+      "observation_id": "9720722d-9dee-5596-9ec4-59921b6e2791",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
       "source": "twin",
       "kind": "node",
       "label": "Subdomain",
@@ -1168,8 +1168,8 @@
       "derived_from": []
     },
     {
-      "observation_id": "590e9636-0e43-51c5-a9fc-f2dc47fccb0e",
-      "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
+      "observation_id": "11fe0659-3994-5e5f-872e-21bac93166ee",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
       "source": "twin",
       "kind": "edge",
       "label": null,
@@ -1205,8 +1205,8 @@
       "derived_from": []
     },
     {
-      "observation_id": "415c003f-82d6-55d9-ae5c-1391a9e76f53",
-      "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
+      "observation_id": "2f003fae-2d77-5d0e-bf8a-7a3a6d83630a",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
       "source": "twin",
       "kind": "node",
       "label": "Subdomain",
@@ -1237,8 +1237,8 @@
       "derived_from": []
     },
     {
-      "observation_id": "3b4612a7-2a61-58a5-b40f-f9315e96ab3b",
-      "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
+      "observation_id": "6b92bab4-5489-5e64-9cd8-abdedd8d3ebc",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
       "source": "twin",
       "kind": "edge",
       "label": null,
@@ -1274,8 +1274,8 @@
       "derived_from": []
     },
     {
-      "observation_id": "1eb344e4-446b-5464-b7c7-bb1c33b139b9",
-      "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
+      "observation_id": "cd683d2d-bb55-5af1-bd3f-7cbb5799e26f",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
       "source": "twin",
       "kind": "node",
       "label": "Subdomain",
@@ -1306,8 +1306,8 @@
       "derived_from": []
     },
     {
-      "observation_id": "087e0319-7718-522a-a35c-a672a8b63c94",
-      "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
+      "observation_id": "b6daf576-02a2-5d46-b484-dd458b0c6793",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
       "source": "twin",
       "kind": "edge",
       "label": null,
@@ -1343,8 +1343,8 @@
       "derived_from": []
     },
     {
-      "observation_id": "ab07f12b-e7f3-531c-8842-38cd92639c8f",
-      "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
+      "observation_id": "2f71630b-aa15-595c-af44-b5ee7f9d3bc4",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
       "source": "twin",
       "kind": "node",
       "label": "Subdomain",
@@ -1375,8 +1375,8 @@
       "derived_from": []
     },
     {
-      "observation_id": "d871eac1-92c8-5bc4-8183-a2197619ea7b",
-      "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
+      "observation_id": "76a23419-d496-51af-a7c4-a9b94bf455ec",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
       "source": "twin",
       "kind": "edge",
       "label": null,
@@ -1412,8 +1412,8 @@
       "derived_from": []
     },
     {
-      "observation_id": "4be728db-3abe-57de-9e98-a295f7b8b5a3",
-      "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
+      "observation_id": "903cdabe-3dda-5abf-a79b-fe419f63f3c4",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
       "source": "twin",
       "kind": "node",
       "label": "Subdomain",
@@ -1444,8 +1444,8 @@
       "derived_from": []
     },
     {
-      "observation_id": "3f03a6d3-0eb6-50c3-83dc-3675115f574d",
-      "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
+      "observation_id": "19b2bf35-4566-5682-9001-27d8e5e9dc89",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
       "source": "twin",
       "kind": "edge",
       "label": null,
@@ -1481,8 +1481,8 @@
       "derived_from": []
     },
     {
-      "observation_id": "d36b8f41-199f-5404-b054-3f74052fb36d",
-      "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
+      "observation_id": "f3264497-607c-5e4c-beae-eb2f6195badb",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
       "source": "twin",
       "kind": "node",
       "label": "Subdomain",
@@ -1513,8 +1513,8 @@
       "derived_from": []
     },
     {
-      "observation_id": "15d41b10-3ceb-580b-bb1c-2013170055ba",
-      "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
+      "observation_id": "d7fc929c-b558-5951-b8c6-f3f29d6c6da9",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
       "source": "twin",
       "kind": "edge",
       "label": null,
@@ -1550,8 +1550,8 @@
       "derived_from": []
     },
     {
-      "observation_id": "b3eec215-42de-5567-9dbd-34569bbe54df",
-      "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
+      "observation_id": "bb2ab294-56c1-5309-9a94-8f17f0e768c6",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
       "source": "twin",
       "kind": "node",
       "label": "Subdomain",
@@ -1582,8 +1582,8 @@
       "derived_from": []
     },
     {
-      "observation_id": "b2ccd816-d47c-5685-9732-834682ec67cc",
-      "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
+      "observation_id": "8f2e0e35-6733-51a8-b6d2-b939743188d1",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
       "source": "twin",
       "kind": "edge",
       "label": null,
@@ -1619,8 +1619,8 @@
       "derived_from": []
     },
     {
-      "observation_id": "787d2e4f-08dd-5a18-bb47-b83dc8ac798a",
-      "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
+      "observation_id": "0ab36979-d05d-5618-ba76-255a2afc66e2",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
       "source": "twin",
       "kind": "node",
       "label": "Subdomain",
@@ -1651,8 +1651,8 @@
       "derived_from": []
     },
     {
-      "observation_id": "04253d93-1627-5c9c-b8cf-41388f2901fd",
-      "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
+      "observation_id": "4838ce85-3676-5a40-815f-46c0dd9e7b35",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
       "source": "twin",
       "kind": "edge",
       "label": null,
@@ -1688,8 +1688,8 @@
       "derived_from": []
     },
     {
-      "observation_id": "97ffaa93-995a-5049-9d3f-5c06c7fb2405",
-      "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
+      "observation_id": "800d38b1-64a3-5b06-a674-83cb4e86ec9d",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
       "source": "twin",
       "kind": "node",
       "label": "Subdomain",
@@ -1720,8 +1720,8 @@
       "derived_from": []
     },
     {
-      "observation_id": "d36c96ee-491f-5af6-8e03-907e15b3dac8",
-      "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
+      "observation_id": "d409f0ab-050a-5d32-b795-1c63e021e547",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
       "source": "twin",
       "kind": "edge",
       "label": null,
@@ -1757,8 +1757,8 @@
       "derived_from": []
     },
     {
-      "observation_id": "d03960f7-a81b-5ee8-97ed-c276a89d2dc9",
-      "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
+      "observation_id": "9cd1d189-494d-52d2-ac32-0e294c54b0aa",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
       "source": "twin",
       "kind": "node",
       "label": "Subdomain",
@@ -1789,8 +1789,8 @@
       "derived_from": []
     },
     {
-      "observation_id": "6ba704f5-ba47-53c9-89e1-85c31a0baca8",
-      "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
+      "observation_id": "dc82e340-a001-57f5-bec1-160e7f401c88",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
       "source": "twin",
       "kind": "edge",
       "label": null,
@@ -1826,8 +1826,8 @@
       "derived_from": []
     },
     {
-      "observation_id": "4cc96928-4a68-500f-8440-d1fb6038daf1",
-      "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
+      "observation_id": "1118de46-2ecc-586b-a0be-4c18d64df5f6",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
       "source": "twin",
       "kind": "node",
       "label": "Subdomain",
@@ -1858,8 +1858,8 @@
       "derived_from": []
     },
     {
-      "observation_id": "019f320c-49bd-58a0-afc2-64fc5ffe2d25",
-      "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
+      "observation_id": "35f2a894-06c5-59d5-a3c6-90cfbbee4a49",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
       "source": "twin",
       "kind": "edge",
       "label": null,
@@ -1895,8 +1895,8 @@
       "derived_from": []
     },
     {
-      "observation_id": "6df29b53-7e98-5c85-a677-0813375eef92",
-      "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
+      "observation_id": "4bb5ba0d-2aca-5167-ac2c-ef5d8ebfb890",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
       "source": "twin",
       "kind": "node",
       "label": "Subdomain",
@@ -1927,8 +1927,8 @@
       "derived_from": []
     },
     {
-      "observation_id": "02691a8b-7c4e-54a5-ae52-d957bbeac8b0",
-      "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
+      "observation_id": "ab2bc2b6-b00d-5d5e-bafc-bdbf9acb67f3",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
       "source": "twin",
       "kind": "edge",
       "label": null,
@@ -1964,8 +1964,8 @@
       "derived_from": []
     },
     {
-      "observation_id": "0b06bfea-0a69-59f5-8245-d0098579571d",
-      "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
+      "observation_id": "a8ccfab4-bef1-5994-bfe8-f32214081d07",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
       "source": "twin",
       "kind": "node",
       "label": "IPAddress",
@@ -1994,8 +1994,8 @@
       "derived_from": []
     },
     {
-      "observation_id": "a8efa023-3dd5-50f0-a08e-d3d348579582",
-      "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
+      "observation_id": "bfde4c94-650f-5b84-be50-d84bd96edcd3",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
       "source": "twin",
       "kind": "node",
       "label": "TLSCertificate",
@@ -2034,8 +2034,8 @@
       "derived_from": []
     },
     {
-      "observation_id": "d6c42694-0a03-55df-8d9e-598f46e4e32f",
-      "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
+      "observation_id": "1133cebb-0219-5716-872c-ede625066393",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
       "source": "twin",
       "kind": "node",
       "label": "APIEndpoint",
@@ -2076,8 +2076,8 @@
       "derived_from": []
     },
     {
-      "observation_id": "15620b3f-f325-5339-85ed-c178e2efb9d8",
-      "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
+      "observation_id": "eefa7d3c-a039-542b-83f5-6768b2e8fe21",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
       "source": "twin",
       "kind": "node",
       "label": "ThirdPartyVendor",
@@ -2108,8 +2108,8 @@
       "derived_from": []
     },
     {
-      "observation_id": "b2498021-5911-5844-80c1-95e8dacee1bf",
-      "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
+      "observation_id": "ec95655b-6289-5f01-b237-043f5c5738ef",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
       "source": "twin",
       "kind": "node",
       "label": "Technology",
@@ -2144,8 +2144,8 @@
       "derived_from": []
     },
     {
-      "observation_id": "3f53140b-deff-57a4-b43e-d550ba6aafb8",
-      "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
+      "observation_id": "f95a7b0b-5303-5c3b-b09e-4a6a0138eb3a",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
       "source": "twin",
       "kind": "edge",
       "label": null,
@@ -2185,8 +2185,8 @@
       "derived_from": []
     },
     {
-      "observation_id": "e21153fd-bba1-5422-9fdc-fcb2861eb37b",
-      "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
+      "observation_id": "bbbae8f7-cdaf-5ad0-b271-bf9bf9e1f258",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
       "source": "twin",
       "kind": "edge",
       "label": null,
@@ -2226,8 +2226,8 @@
       "derived_from": []
     },
     {
-      "observation_id": "44469d19-3288-5100-80f1-a3ddd0dd5265",
-      "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
+      "observation_id": "7921d56d-1bf5-5948-9004-e4c2fbbe65a9",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
       "source": "twin",
       "kind": "edge",
       "label": null,
@@ -2263,8 +2263,8 @@
       "derived_from": []
     },
     {
-      "observation_id": "231ffe3b-25f1-5d5e-b2f7-7fc8031931b5",
-      "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
+      "observation_id": "285bc83c-e610-5ade-a2bc-0857586f8013",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
       "source": "twin",
       "kind": "edge",
       "label": null,
@@ -2304,8 +2304,8 @@
       "derived_from": []
     },
     {
-      "observation_id": "9f38aa4b-a025-526f-9e67-10cdec2466c4",
-      "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
+      "observation_id": "7402d95a-0aa5-5baa-912b-acee59ce9972",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
       "source": "twin",
       "kind": "edge",
       "label": null,
@@ -2345,8 +2345,8 @@
       "derived_from": []
     },
     {
-      "observation_id": "923d605f-78c3-5f9d-a28c-7d25f1d33067",
-      "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
+      "observation_id": "999bbc90-e1f3-512d-9f34-7568c189c38c",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
       "source": "twin",
       "kind": "edge",
       "label": null,
@@ -2390,8 +2390,8 @@
       "derived_from": []
     },
     {
-      "observation_id": "26b6e385-586b-574b-9bbf-61ab46585e69",
-      "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
+      "observation_id": "9d3bd7a6-6a3e-5af7-ab51-f54143b497c3",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
       "source": "twin",
       "kind": "node",
       "label": "ThirdPartyVendor",
@@ -2422,8 +2422,8 @@
       "derived_from": []
     },
     {
-      "observation_id": "b2d550f2-2fd2-51d6-a0e5-24ce36d1309f",
-      "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
+      "observation_id": "a2b5e89b-c54e-5a0f-9b2c-ad4f976dc0d5",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
       "source": "twin",
       "kind": "node",
       "label": "IPAddress",
@@ -2452,8 +2452,8 @@
       "derived_from": []
     },
     {
-      "observation_id": "9555b61c-4cdf-599f-832a-ace96c54afaa",
-      "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
+      "observation_id": "e88ba3c9-b693-5479-a725-67a0d6106fb6",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
       "source": "twin",
       "kind": "edge",
       "label": null,
@@ -2493,8 +2493,8 @@
       "derived_from": []
     },
     {
-      "observation_id": "d2aa5623-703c-50e5-a1a4-6b4cb0d7f5d0",
-      "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
+      "observation_id": "3a1525ad-b346-5c7d-83f4-234f8cb5a60c",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
       "source": "twin",
       "kind": "node",
       "label": "APIEndpoint",
@@ -2535,8 +2535,8 @@
       "derived_from": []
     },
     {
-      "observation_id": "c3550760-763c-5150-9670-3a058d31f98c",
-      "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
+      "observation_id": "4cc40b69-3c0c-5452-b967-9f666e31abfd",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
       "source": "twin",
       "kind": "edge",
       "label": null,
@@ -2572,8 +2572,8 @@
       "derived_from": []
     },
     {
-      "observation_id": "de7825b8-f2a9-5683-b3fd-ab07673ec2c7",
-      "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
+      "observation_id": "1eabf4ba-77e4-5de2-9a79-ae0cd02c091d",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
       "source": "twin",
       "kind": "node",
       "label": "ThirdPartyVendor",
@@ -2610,8 +2610,8 @@
       "derived_from": []
     },
     {
-      "observation_id": "52049358-0b76-5a04-a996-3e9053ef06f7",
-      "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
+      "observation_id": "f16794f5-9880-54c7-9043-d6ed4f929871",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
       "source": "twin",
       "kind": "node",
       "label": "ThirdPartyVendor",
@@ -2648,8 +2648,8 @@
       "derived_from": []
     },
     {
-      "observation_id": "f7a5cc80-e826-5f23-b052-9754ac44ea84",
-      "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
+      "observation_id": "dff4086a-c3c7-5363-9173-d785f5dd3fb1",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
       "source": "twin",
       "kind": "edge",
       "label": null,
@@ -2693,8 +2693,8 @@
       "derived_from": []
     },
     {
-      "observation_id": "e0db2277-aca4-5b10-8e18-113aa6b0be32",
-      "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
+      "observation_id": "70ca454f-abd9-5b2a-a9c4-ea1cb89addc2",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
       "source": "twin",
       "kind": "edge",
       "label": null,
@@ -2736,8 +2736,8 @@
       "derived_from": []
     },
     {
-      "observation_id": "0b5ce72a-a7b8-536a-8a69-2a5d9945f064",
-      "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
+      "observation_id": "1a2ccefd-aeab-5b9c-a3ff-db0b4be92632",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
       "source": "twin",
       "kind": "node",
       "label": "Technology",
@@ -2772,8 +2772,8 @@
       "derived_from": []
     },
     {
-      "observation_id": "83f7b26a-30fc-5e77-8e40-bcca96ffab89",
-      "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
+      "observation_id": "0b93080d-3a45-5276-8d10-94352353f229",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
       "source": "twin",
       "kind": "edge",
       "label": null,
@@ -2809,8 +2809,8 @@
       "derived_from": []
     },
     {
-      "observation_id": "76c91abb-a937-5912-b717-e825dc83a446",
-      "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
+      "observation_id": "bf724f9c-04f6-5961-8e6b-b458239ff7e0",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
       "source": "twin",
       "kind": "node",
       "label": "Vulnerability",
@@ -2851,8 +2851,8 @@
       "derived_from": []
     },
     {
-      "observation_id": "30e44b7e-29fb-59ea-9ed3-82a053c66b80",
-      "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
+      "observation_id": "072fcd99-dae5-5235-9fd7-011a63c4bc66",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
       "source": "twin",
       "kind": "edge",
       "label": null,
@@ -2892,8 +2892,8 @@
       "derived_from": []
     },
     {
-      "observation_id": "4524ed3d-273a-5904-ba2a-e75030c533b0",
-      "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
+      "observation_id": "c2ac045b-6999-54d4-b5ff-10c051537372",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
       "source": "twin",
       "kind": "node",
       "label": "TLSCertificate",
@@ -2930,8 +2930,8 @@
       "derived_from": []
     },
     {
-      "observation_id": "c7724f0f-80c4-5c1b-95c8-96215a71dd3c",
-      "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
+      "observation_id": "e26769de-0b60-595a-a350-c14a45f668df",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
       "source": "twin",
       "kind": "edge",
       "label": null,
@@ -2971,16 +2971,14 @@
       "derived_from": []
     },
     {
-      "observation_id": "84dae351-71f9-5a2d-81cb-31b8fdfc310c",
-      "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
+      "observation_id": "789138b1-5cae-5f37-81ed-5821607ed66e",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
       "source": "twin",
       "kind": "node",
       "label": "Subdomain",
       "key": "beta.finbank-demo.internal",
       "edge": null,
       "properties": {
-        "attribution_score": 0.92,
-        "attribution_decision": "Owned",
         "page_title": "FinBank Demo | Beta Login",
         "is_login_portal": true
       },
@@ -2993,12 +2991,10 @@
           "key": "beta.finbank-demo.internal",
           "properties": {
             "page_title": "FinBank Demo | Beta Login",
-            "is_login_portal": true,
-            "attribution_decision": "Owned",
-            "attribution_score": 0.92
+            "is_login_portal": true
           }
         },
-        "content_hash": "5788fc25d2cf234dcb379facf6ca2a2edea56f34a69ab890ad4e301aa23a5d36",
+        "content_hash": "59f78a4c880d4c3f38471f45185c0ae4dc6420b1b5d6b5ff8fed3dbca80054cb",
         "source_url": null
       },
       "confidence": 1.0,
@@ -3007,8 +3003,8 @@
       "derived_from": []
     },
     {
-      "observation_id": "48d62db7-7ff0-56ab-beed-9f69a89af80a",
-      "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
+      "observation_id": "bd99003f-7666-57fe-8838-121d184ee26c",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
       "source": "twin",
       "kind": "edge",
       "label": null,
@@ -3044,8 +3040,8 @@
       "derived_from": []
     },
     {
-      "observation_id": "3fd9432d-e6a8-51f8-9fcf-5fd51bcebe71",
-      "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
+      "observation_id": "63e28527-aa09-551a-9a0d-f57bae7c00b5",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
       "source": "twin",
       "kind": "node",
       "label": "IPAddress",
@@ -3074,8 +3070,8 @@
       "derived_from": []
     },
     {
-      "observation_id": "cbda7f9a-56d8-56e0-aee2-4a9800e51225",
-      "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
+      "observation_id": "ce4273e9-af88-5b3c-a87f-9014fd50f169",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
       "source": "twin",
       "kind": "edge",
       "label": null,
@@ -3113,6 +3109,194 @@
       "evidence_status": "Observed",
       "observed_at": "2026-12-19T10:00:00Z",
       "derived_from": []
+    },
+    {
+      "observation_id": "f33940eb-78e1-559f-9743-d22bc98d2fa7",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
+      "source": "twin",
+      "kind": "node",
+      "label": "TLSCertificate",
+      "key": "30a50f6a7a8966fb4acd4ed6f2ebe0da4f114eba4976470c4f28bd77005eb539",
+      "edge": null,
+      "properties": {
+        "subject_cn": "beta.finbank-demo.internal",
+        "subject_org": "FinBank Demo",
+        "sans": [
+          "beta.finbank-demo.internal"
+        ],
+        "issuer_tier": "OV",
+        "not_after": "2027-08-31T00:00:00Z"
+      },
+      "raw_evidence": {
+        "type": "twin_fixture",
+        "payload": {
+          "synthetic": true,
+          "kind": "node",
+          "label": "TLSCertificate",
+          "key": "30a50f6a7a8966fb4acd4ed6f2ebe0da4f114eba4976470c4f28bd77005eb539",
+          "properties": {
+            "subject_cn": "beta.finbank-demo.internal",
+            "subject_org": "FinBank Demo",
+            "issuer_tier": "OV",
+            "sans": [
+              "beta.finbank-demo.internal"
+            ],
+            "not_after": "2027-08-31T00:00:00Z"
+          }
+        },
+        "content_hash": "87513890083433cac574c954bb1d4f4b6999582a942645acaf8bff7561be80da",
+        "source_url": null
+      },
+      "confidence": 1.0,
+      "evidence_status": "Observed",
+      "observed_at": "2026-12-19T10:00:00Z",
+      "derived_from": []
+    },
+    {
+      "observation_id": "3d1fe60a-58b8-5dd2-a01a-05e9202a9689",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
+      "source": "twin",
+      "kind": "edge",
+      "label": null,
+      "key": null,
+      "edge": {
+        "type": "PROTECTED_BY",
+        "from_label": "Subdomain",
+        "from_key": "beta.finbank-demo.internal",
+        "to_label": "TLSCertificate",
+        "to_key": "30a50f6a7a8966fb4acd4ed6f2ebe0da4f114eba4976470c4f28bd77005eb539"
+      },
+      "properties": {
+        "protection_type": "tls"
+      },
+      "raw_evidence": {
+        "type": "twin_fixture",
+        "payload": {
+          "synthetic": true,
+          "kind": "edge",
+          "edge": {
+            "type": "PROTECTED_BY",
+            "from_label": "Subdomain",
+            "from_key": "beta.finbank-demo.internal",
+            "to_label": "TLSCertificate",
+            "to_key": "30a50f6a7a8966fb4acd4ed6f2ebe0da4f114eba4976470c4f28bd77005eb539"
+          },
+          "properties": {
+            "protection_type": "tls"
+          }
+        },
+        "content_hash": "63502395f648f091495100269154ace318ba71b35cb7a15a8b195ab7bc99147c",
+        "source_url": null
+      },
+      "confidence": 1.0,
+      "evidence_status": "Observed",
+      "observed_at": "2026-12-19T10:00:00Z",
+      "derived_from": []
+    },
+    {
+      "observation_id": "09dc8676-116e-5f9e-a509-69ed222e7f20",
+      "scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
+      "source": "rule",
+      "kind": "node",
+      "label": "Subdomain",
+      "key": "beta.finbank-demo.internal",
+      "edge": null,
+      "properties": {
+        "attribution_score": 0.9,
+        "attribution_decision": "Owned"
+      },
+      "raw_evidence": {
+        "type": "model_output",
+        "payload": {
+          "contract_version": "au-vigilgraph.ml-attribution-result/1.0",
+          "request_id": null,
+          "collection_run_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
+          "asset": {
+            "asset_id": "Subdomain:beta.finbank-demo.internal",
+            "asset_type": "Subdomain",
+            "value": "beta.finbank-demo.internal"
+          },
+          "candidate_organisation": {
+            "org_id": "Organisation:finbank demo",
+            "name": "FinBank Demo"
+          },
+          "decision": "Owned",
+          "evidence_status": "Inferred",
+          "score_model": {
+            "rule_set_version": "attribution-rules/1.2.1",
+            "model_version": null,
+            "support_score": 0.9,
+            "conflict_score": 0.0,
+            "ownership_threshold": 0.75,
+            "conflict_threshold": 0.6,
+            "calibration": "uncalibrated_heuristic",
+            "measures": "Saturating sum of hand-set weights over distinct supporting (or contradicting) signal types, scaled by source confidence and evidence status. It orders candidates by how hard their evidence would be to produce by accident. It is NOT a probability of ownership and has not been calibrated against labelled data."
+          },
+          "reasons": [
+            {
+              "code": "corroborated_by_independent_signals",
+              "message": "2 independent signal types support the candidate organisation: tls_cert_subject_org, tls_san.",
+              "observation_ids": [
+                "f33940eb-78e1-559f-9743-d22bc98d2fa7/tls_cert_subject_org/0",
+                "f33940eb-78e1-559f-9743-d22bc98d2fa7/tls_san/0"
+              ]
+            },
+            {
+              "code": "support_meets_ownership_threshold",
+              "message": "Support score 0.9 against threshold 0.75.",
+              "observation_ids": [
+                "f33940eb-78e1-559f-9743-d22bc98d2fa7/tls_cert_subject_org/0",
+                "f33940eb-78e1-559f-9743-d22bc98d2fa7/tls_san/0"
+              ]
+            }
+          ],
+          "supporting_evidence": [
+            {
+              "observation_id": "f33940eb-78e1-559f-9743-d22bc98d2fa7/tls_cert_subject_org/0",
+              "observation_type": "tls_cert_subject_org",
+              "value": "FinBank Demo",
+              "source": "twin",
+              "source_confidence": 1.0,
+              "collected_at": "2026-12-19T10:00:00Z",
+              "evidence_ref": {
+                "evidence_id": "87513890083433cac574c954bb1d4f4b6999582a942645acaf8bff7561be80da",
+                "artifact_sha256": "87513890083433cac574c954bb1d4f4b6999582a942645acaf8bff7561be80da"
+              },
+              "evidence_status": "Observed",
+              "signal_tier": "strong",
+              "counted": true,
+              "weight_contributed": 0.6
+            },
+            {
+              "observation_id": "f33940eb-78e1-559f-9743-d22bc98d2fa7/tls_san/0",
+              "observation_type": "tls_san",
+              "value": "beta.finbank-demo.internal",
+              "source": "twin",
+              "source_confidence": 1.0,
+              "collected_at": "2026-12-19T10:00:00Z",
+              "evidence_ref": {
+                "evidence_id": "87513890083433cac574c954bb1d4f4b6999582a942645acaf8bff7561be80da",
+                "artifact_sha256": "87513890083433cac574c954bb1d4f4b6999582a942645acaf8bff7561be80da"
+              },
+              "evidence_status": "Observed",
+              "signal_tier": "moderate",
+              "counted": true,
+              "weight_contributed": 0.3
+            }
+          ],
+          "conflicting_evidence": [],
+          "ignored_observations": [],
+          "shadow_asset_candidate": null
+        },
+        "content_hash": "2dfcb14c440c0a87aa2a3939a341e52ced9b665a1f5df07cbb90acd42eee037b",
+        "source_url": null
+      },
+      "confidence": 0.9,
+      "evidence_status": "Inferred",
+      "observed_at": "2026-12-19T10:00:00Z",
+      "derived_from": [
+        "87513890083433cac574c954bb1d4f4b6999582a942645acaf8bff7561be80da"
+      ]
     }
   ]
 }

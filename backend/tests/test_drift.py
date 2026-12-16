@@ -43,7 +43,8 @@ def test_t2_file_matches_the_generator():
 def test_t2_is_a_connected_synthetic_snapshot():
     raw = (TWIN / "snapshot_t2_drift.json").read_text(encoding="utf-8")
     assert '"environment"' not in raw  # evaluation labels stay out of snapshots
-    assert {o.source for o in T2.observations} == {"twin"} and T2.taken_at > T1.taken_at
+    assert {o.source for o in T2.observations} == {"twin", "rule"} and T2.taken_at > T1.taken_at
+    assert all(o.evidence_status == "Inferred" for o in T2.observations if o.source == "rule")
     nodes = {(o.label, o.key) for o in T2.observations if o.kind == "node"}
     endpoints = {(o.edge.from_label, o.edge.from_key) for o in T2.observations if o.edge} | {
         (o.edge.to_label, o.edge.to_key) for o in T2.observations if o.edge}
@@ -53,6 +54,30 @@ def test_t2_is_a_connected_synthetic_snapshot():
     new = {o.evidence_id for o in T2.observations} - {o.evidence_id for o in T1.observations}
     assert not [o for o in T2.observations if o.evidence_id in new and o.edge
                 and o.edge.type == "LOADS_SCRIPT" and o.edge.to_label == "Technology"]
+
+
+def test_beta_ownership_is_inferred_from_the_served_certificate():
+    from app.layer2_graph.attribution_connector import CandidateProfile, build_request, result_to_observations
+    from app.layer3_ai.attribution_ml import attribute_asset
+    from app.schemas import NodeRef
+
+    beta = f"beta.{ROOT}"
+    host, inferred = [o for o in T2.observations if o.key == beta]
+    assert host.source == "twin" and host.evidence_status == "Observed"
+    assert {"attribution_score", "attribution_decision"}.isdisjoint(host.properties)
+    (edge,) = [o.edge for o in T2.observations if o.edge and o.edge.from_key == beta
+               and o.edge.type == "PROTECTED_BY" and o.edge.to_label == "TLSCertificate"]
+    cert = next(o for o in T2.observations if o.key == edge.to_key)
+    asset = NodeRef(label="Subdomain", key=beta)
+    candidate = CandidateProfile(org_key=T2.organisation.lower(), name=T2.organisation, root_domains=(ROOT,))
+    request = build_request(asset, candidate, [host, cert], cmdb=None, collection_run_id=T2.scan_id)
+    result = attribute_asset(request.payload)
+    assert result["decision"] == "Owned" and result["shadow_asset_candidate"] is None
+    assert inferred.derived_from == [cert.evidence_id] and inferred.evidence_status == "Inferred"
+    assert [inferred] == result_to_observations(result, asset=asset, scan_id=T2.scan_id, inferred_at=T2.taken_at)
+    assert attribute_asset(build_request(asset, candidate, [host], cmdb=None).payload)["decision"] == "Insufficient"
+    observed_only = T2.model_copy(update={"observations": [o for o in T2.observations if o.source == "twin"]})
+    assert not any(c.category is ChangeCategory.SHADOW_ASSET for c in diff_batches(T1, observed_only, cmdb=CMDB).changes)
 
 
 def test_unchanged_records_keep_their_evidence_ids():
@@ -312,6 +337,28 @@ def test_environment_transitions_have_their_own_category():
     assert [c.key for c in only.changes] == [host] and only.summary == {ChangeCategory.ENVIRONMENT: 1}
 
 
+def test_environment_transition_does_not_hide_api_exposure():
+    from app.api.v1.drift import filter_changes
+
+    endpoint = f"https://api.{ROOT}/api/v2/example"
+    old = obs("s", AT1, "APIEndpoint", endpoint, {
+        "environment": "QA", "environment_confidence": 0.8, "auth_scheme": "JWT", "documented": True,
+    })
+    new = obs("t", AT2, "APIEndpoint", endpoint, {
+        "environment": "UAT", "environment_confidence": 0.9, "auth_scheme": "Unauthenticated", "documented": False,
+    }, payload="after")
+    diff = diff_batches(batch("s", AT1, [old]), batch("t", AT2, [new]))
+    assert diff.summary == {ChangeCategory.API: 1, ChangeCategory.ENVIRONMENT: 1}
+    api, env = diff.changes
+    assert api.severity is Severity.HIGH and env.severity is Severity.LOW
+    assert {f.field for f in api.field_changes} == {"auth_scheme", "documented"}
+    assert {f.field for f in env.field_changes} == {"environment", "environment_confidence"}
+    assert api.evidence_ids == env.evidence_ids == sorted([old.evidence_id, new.evidence_id])
+    assert filter_changes(diff, None, Severity.HIGH).changes == [api]
+    assert filter_changes(diff, [ChangeCategory.API], Severity.INFO).changes == [api]
+    assert filter_changes(diff, [ChangeCategory.ENVIRONMENT], Severity.INFO).changes == [env]
+
+
 @pytest.mark.parametrize(("score", "title", "severity"), [
     (None, "(no CVSS score)", Severity.MEDIUM),
     (0.0, "(CVSS 0.0)", Severity.LOW),
@@ -325,11 +372,32 @@ def test_missing_cvss_is_not_zero(score, title, severity):
 
 
 def test_negative_zero_keeps_its_evidence_id_through_jsonb():
-    from app.schemas import RawEvidence
+    from app.layer2_graph.evidence_payload import verified_payload
+    from app.schemas import RawEvidence, content_hash
 
-    stored = RawEvidence(type="http_headers", payload={"longitude": -0.0})
-    # JSONB drops the sign of zero; the ID must still match the payload read back.
-    assert RawEvidence(type="http_headers", payload={"longitude": 0.0}, content_hash=stored.content_hash)
+    # The ID from before the upgrade must still verify against the original JSON.
+    eid = content_hash('{"longitude":-0.0}')
+    restored = verified_payload(eid, {"longitude": 0.0}, None)
+    assert RawEvidence(type="http_headers", payload=restored, content_hash=eid)
+
+
+@pytest.mark.parametrize(("stored", "original"), [
+    ({"__text__": "plain text"}, "plain text"),
+    ({"__text__": "object"}, {"__text__": "object"}),
+    ({"counts": [10**20]}, {"counts": [1e20]}),
+    ({"a": [0.0, 0.0], "b": [10**20, 10**20]}, {"a": [0.0, -0.0], "b": [1e20, 10**20]}),
+    ([0.0] * 8, [-0.0] * 8),
+])
+def test_legacy_evidence_is_disambiguated_by_its_original_digest(stored, original):
+    from app.layer2_graph.evidence_payload import EvidenceIntegrityError, verified_payload
+    from app.schemas import canonical_json, content_hash
+
+    payload = verified_payload(content_hash(original), stored, None)
+    assert canonical_json(payload) == canonical_json(original)
+    with pytest.raises(EvidenceIntegrityError):
+        verified_payload(content_hash("different evidence"), stored, None)
+    with pytest.raises(EvidenceIntegrityError):
+        verified_payload(content_hash(original), stored, {"unexpected": "replacement"})
 
 
 def test_subgraph_risk_comes_from_the_risk_scorer():
@@ -352,6 +420,17 @@ def test_subgraph_risk_comes_from_the_risk_scorer():
     (node,) = hits.elements.nodes
     assert (node.data.key, node.data.risk_score) == ("hot.example", 85)
     assert subgraph(view, min_risk=50).elements.nodes == []  # unscored hosts do not pass a risk floor
+
+    later = finding("cold.example", 91, "f4").model_copy(update={"scan_id": "later"})
+    mixed = [later, *findings]
+    historical = subgraph(view, findings=iter(mixed))
+    assert {n.data.key: n.data.risk_score for n in historical.elements.nodes} == {
+        "cold.example": 20, "hot.example": 85,
+    }
+    assert subgraph(view, findings=mixed, min_risk=50).elements == hits.elements
+    cumulative = GraphView(scan_id=None, nodes=view.nodes, edges=[])
+    (winner,) = subgraph(cumulative, findings=mixed, min_risk=90).elements.nodes
+    assert (winner.data.key, winner.data.risk_score) == ("cold.example", 91)
 
 
 # --- graph queries on a scan view (no database) -------------------------------------------------
@@ -607,3 +686,51 @@ def test_scan_batch_keeps_stored_evidence_ids(test_stack):
     load_batch(batch("geo", AT1, [geo]), graph, store, manifest_id=manifest_id)
     (restored,) = store.scan_batch("geo").observations
     assert restored.evidence_id == geo.evidence_id and store.get_evidence(restored.evidence_id)
+
+
+@pytest.mark.integration
+@integration
+def test_evidence_round_trip_in_scan_lookup_and_drift(drift_client):
+    from app.layer1_osint.worker import load_batch
+    from app.schemas import canonical_json
+
+    client, (graph, store, manifest_id) = drift_client
+    payloads = ["literal", {"__text__": "literal"}, {"n": 1e20},
+                {"positions": [-0.0, 0.0, 1e20, 10**20, {"n": -1.725e21}]}]
+    records = [obs("after", AT2, "Subdomain", f"p{i}.{ROOT}", {}, payload=p) for i, p in enumerate(payloads)]
+    before = batch("before", AT1, [])
+    after = batch("after", AT2, records)
+    for snapshot in (before, after, after):
+        load_batch(snapshot, graph, store, manifest_id=manifest_id)
+
+    restored = {o.key: o for o in store.scan_batch(after.scan_id).observations}
+    for expected in records:
+        actual = restored[expected.key]
+        assert actual.evidence_id == expected.evidence_id
+        (lookup,) = store.get_evidence(actual.evidence_id)
+        for evidence in (actual.raw_evidence, lookup.raw_evidence):
+            assert canonical_json(evidence.payload) == canonical_json(expected.raw_evidence.payload)
+            assert evidence.content_hash == expected.evidence_id
+    response = client.get("/api/v1/drift/diff", params={"t1": before.scan_id, "t2": after.scan_id})
+    assert response.status_code == 200, response.text
+    assert {c["key"]: c["evidence_ids"] for c in response.json()["changes"]} == {
+        o.key: [o.evidence_id] for o in records
+    }
+
+
+def test_drift_rejects_unverifiable_evidence():
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+
+    from fastapi import HTTPException
+
+    from app.api.v1.drift import drift_diff
+    from app.layer2_graph.evidence_payload import EvidenceIntegrityError
+
+    store = Mock()
+    store.scan_status.return_value = "completed"
+    store.scan_batch.side_effect = EvidenceIntegrityError("digest mismatch")
+    request = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(store=store)))
+    with pytest.raises(HTTPException) as caught:
+        drift_diff(request, t1="before", t2="after")
+    assert caught.value.status_code == 409

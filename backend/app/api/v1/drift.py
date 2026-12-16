@@ -7,6 +7,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Query, Request
 
+from app.layer2_graph.evidence_store import EvidenceIntegrityError
 from app.layer3_risk.drift_engine import EXPIRY_WINDOW_DAYS, diff_batches
 from app.schemas import ChangeCategory, DriftDiffResponse
 from app.schemas.findings import Severity
@@ -56,7 +57,10 @@ def drift_diff(
     incomplete = [f"{scan} ({status})" for scan, status in statuses.items() if status != ScanStatus.COMPLETED]
     if incomplete:
         raise HTTPException(status_code=409, detail=f"scan not completed: {', '.join(incomplete)}")
-    before, after = state.store.scan_batch(t1), state.store.scan_batch(t2)
+    try:
+        before, after = state.store.scan_batch(t1), state.store.scan_batch(t2)
+    except EvidenceIntegrityError as exc:
+        raise HTTPException(status_code=409, detail="stored scan evidence failed integrity verification") from exc
     if before is None or after is None:
         raise HTTPException(status_code=404, detail="scan has no stored snapshot")
     org = organisation_key(before.organisation)
