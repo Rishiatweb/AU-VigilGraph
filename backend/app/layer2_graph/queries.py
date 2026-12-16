@@ -199,7 +199,9 @@ def subgraph(view: GraphView, *, organisation: str | None = None, environment: s
     if not 1 <= depth <= 4:
         raise ValueError("depth must be between 1 and 4")
     limit = max(1, min(limit, MAX_NODES))
-    scores = highest_by_asset(findings)
+    # Choose the winner *within* the requested scan. A later result for this asset
+    # must not change either the historical risk filter or the displayed score.
+    scores = highest_by_asset(f for f in findings if view.scan_id is None or f.scan_id == view.scan_id)
     owned = _owned_hosts(view, organisation.lower()) if organisation else None
     seeds = [ref for ref, n in view.nodes.items() if ref[0] in _HOSTS
              and (owned is None or ref in owned)

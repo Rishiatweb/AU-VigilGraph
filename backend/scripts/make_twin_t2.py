@@ -21,7 +21,8 @@ Storyboard changes:
   6. Shadow subdomain: beta, a login portal absent from the CMDB.
   7. Removed asset: archive was decommissioned (node and its OWNS edge are gone).
 
-Labels and environments are not written into the snapshot (evaluation labels stay separate).
+Evaluation labels stay separate. Beta's attribution is an Inferred observation
+derived from the synthetic certificate through the same connector as a stored scan.
 """
 
 from __future__ import annotations
@@ -34,7 +35,9 @@ from pathlib import Path
 from typing import Any
 
 from app.layer1_osint.base import ObservationFactory
-from app.schemas import EdgeType, NodeLabel, Observation, ObservationBatch, Source
+from app.layer2_graph.attribution_connector import CandidateProfile, build_request, result_to_observations
+from app.layer3_ai.attribution_ml import attribute_asset
+from app.schemas import EdgeType, NodeLabel, NodeRef, Observation, ObservationBatch, Source
 
 TWIN = Path(__file__).resolve().parents[2] / "demo_twin"
 T1_FILE = TWIN / "snapshot_t1_baseline.json"
@@ -42,8 +45,10 @@ T2_FILE = TWIN / "snapshot_t2_drift.json"
 
 ROOT = "finbank-demo.internal"
 TAKEN_AT = datetime(2026, 12, 19, 10, 0, tzinfo=timezone.utc)
-T2_SCAN_ID = str(uuid.uuid5(uuid.NAMESPACE_URL, "urn:au-vigilgraph:twin:finbank-demo:t2:scan"))
-T2_SNAPSHOT_ID = str(uuid.uuid5(uuid.NAMESPACE_URL, "urn:au-vigilgraph:twin:finbank-demo:t2:snapshot"))
+# The evidence store is append-only. Reusing the preview scan would retain its
+# Observed beta verdict alongside the corrected Inferred observation.
+T2_SCAN_ID = str(uuid.uuid5(uuid.NAMESPACE_URL, "urn:au-vigilgraph:twin:finbank-demo:t2:v2:scan"))
+T2_SNAPSHOT_ID = str(uuid.uuid5(uuid.NAMESPACE_URL, "urn:au-vigilgraph:twin:finbank-demo:t2:v2:snapshot"))
 
 L, E = NodeLabel, EdgeType
 REMOVED_HOSTS = {f"archive.{ROOT}"}
@@ -51,6 +56,7 @@ DANGLING_EDGE = (E.CNAME_DELEGATES, f"status.{ROOT}", "status.example")
 WIDGETLIB = "cpe:2.3:a:widgetlib_demo:widgetlib:2.1.0:*:*:*:*:*:*:*"
 CVE = "CVE-2099-41001"
 PAYMENTS_CERT = hashlib.sha256(b"synthetic:t2:payments.finbank-demo.internal").hexdigest()
+BETA_CERT = hashlib.sha256(b"synthetic:t2:beta.finbank-demo.internal").hexdigest()
 
 
 def _twin_evidence(kind: str, properties: dict[str, Any], *, label: NodeLabel | None = None, key: str | None = None,
@@ -70,9 +76,11 @@ class Builder:
         self.f = ObservationFactory(T2_SCAN_ID, TAKEN_AT)
         self.out: list[Observation] = []
 
-    def node(self, label: NodeLabel, key: str, properties: dict[str, Any], confidence: float = 1.0) -> None:
+    def node(self, label: NodeLabel, key: str, properties: dict[str, Any], confidence: float = 1.0) -> Observation:
         evidence = _twin_evidence("node", properties, label=label, key=key)
-        self.out.append(self.f.node(Source.TWIN, label, key, properties, evidence, confidence))
+        observation = self.f.node(Source.TWIN, label, key, properties, evidence, confidence)
+        self.out.append(observation)
+        return observation
 
     def edge(self, edge_type: EdgeType, from_label: NodeLabel, from_key: str, to_label: NodeLabel, to_key: str,
              properties: dict[str, Any], confidence: float = 1.0) -> None:
@@ -99,7 +107,7 @@ def carry_over(b: Builder, t1: ObservationBatch) -> None:
         b.edge(e.type, e.from_label, e.from_key, e.to_label, e.to_key, props, o.confidence)
 
 
-def storyboard(b: Builder) -> None:
+def storyboard(b: Builder, organisation: str) -> None:
     uat = f"uat-cards.{ROOT}"
     api = f"https://{uat}/api/v2/cards"
     b.node(L.IP_ADDRESS, "192.0.2.77", {"version": 4})
@@ -135,20 +143,29 @@ def storyboard(b: Builder) -> None:
     b.edge(E.PROTECTED_BY, L.SUBDOMAIN, payments, L.TLS_CERTIFICATE, PAYMENTS_CERT, {"protection_type": "tls"})
 
     beta = f"beta.{ROOT}"
-    # The attribution result the pipeline gives a new host under the organisation's own root domain;
-    # a shadow-asset alert needs an Owned decision as well as the CMDB miss.
-    b.node(L.SUBDOMAIN, beta, {"page_title": "FinBank Demo | Beta Login", "is_login_portal": True,
-                               "attribution_decision": "Owned", "attribution_score": 0.92})
+    host = b.node(L.SUBDOMAIN, beta, {"page_title": "FinBank Demo | Beta Login", "is_login_portal": True})
     b.edge(E.OWNS, L.ROOT_DOMAIN, ROOT, L.SUBDOMAIN, beta, {})
     b.node(L.IP_ADDRESS, "192.0.2.88", {"version": 4})
     b.edge(E.RESOLVES_TO, L.SUBDOMAIN, beta, L.IP_ADDRESS, "192.0.2.88", {"record_type": "A"})
+    cert = b.node(L.TLS_CERTIFICATE, BETA_CERT, {
+        "subject_cn": beta, "subject_org": organisation, "issuer_tier": "OV", "sans": [beta],
+        "not_after": "2027-08-31T00:00:00Z",
+    })
+    b.edge(E.PROTECTED_BY, L.SUBDOMAIN, beta, L.TLS_CERTIFICATE, BETA_CERT, {"protection_type": "tls"})
+
+    # ADR-006 keeps ownership separate from the inventory lookup performed at diff time.
+    asset = NodeRef(label=L.SUBDOMAIN, key=beta)
+    candidate = CandidateProfile(org_key=organisation.lower(), name=organisation, root_domains=(ROOT,))
+    request = build_request(asset, candidate, [host, cert], cmdb=None, collection_run_id=T2_SCAN_ID)
+    b.out.extend(result_to_observations(attribute_asset(request.payload), asset=asset,
+                                        scan_id=T2_SCAN_ID, inferred_at=TAKEN_AT))
 
 
 def build() -> ObservationBatch:
     t1 = ObservationBatch.model_validate_json(T1_FILE.read_bytes())
     b = Builder()
     carry_over(b, t1)
-    storyboard(b)
+    storyboard(b, t1.organisation)
     return ObservationBatch(
         snapshot_id=T2_SNAPSHOT_ID, scan_id=T2_SCAN_ID, organisation=t1.organisation, taken_at=TAKEN_AT,
         description="Synthetic T2 snapshot, one week after T1. Storyboard changes: exposed UAT API, dangling "
