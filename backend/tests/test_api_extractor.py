@@ -441,6 +441,7 @@ def test_incomplete_document_check_leaves_documented_unset(tmp_path):
     # The WSDL documents its own service, and only that.
     assert eps[f"{NB}/legacy/Svc.asmx"]["documented"] is True
     assert any("not recorded" in s for s in api.stats.skipped)
+    assert f"api {NB}: documentation status left unknown" in api.stats.skipped
     assert stats.undocumented == 0
 
 
@@ -458,8 +459,33 @@ def test_absent_answers_complete_the_check(status):
     """[#75] control: 404, 410 and 204 on every path establish that the origin has no document."""
     live_routes = routes(**{f"{NB}/{p}": httpx.Response(status) for p in ("openapi.json", "swagger.json",
                                                                           "v3/api-docs")})
-    obs, _, stats = collect(Net(live_routes))
+    obs, api, stats = collect(Net(live_routes))
     assert endpoints(obs)[f"{NB}/api/v1/accounts"]["documented"] is False and stats.undocumented > 0
+    assert not any(NB in note and "status left unknown" in note for note in api.stats.skipped)
+
+
+@pytest.mark.parametrize("found", [True, False], ids=["later_document", "still_incomplete"])
+def test_fallback_reports_one_final_status_per_origin(tmp_path, found):
+    """Keep both failed paths in the summary, even when the last path establishes coverage."""
+    live_routes = routes(**{
+        f"{NB}/openapi.json": httpx.Response(403),
+        f"{NB}/swagger.json": httpx.Response(302, headers={"location": "https://docs.other.example/spec"}),
+        f"{NB}/v3/api-docs": httpx.Response(200, content=SPEC) if found else httpx.Response(404),
+    })
+    live, recorded, _ = collect(Net(live_routes), mode=SourceMode.RECORD, folder=tmp_path)
+    replay, offline, _ = collect(Net({}), mode=SourceMode.REPLAY, folder=tmp_path)
+    assert endpoints(live) == endpoints(replay)
+    assert recorded.stats.skipped == offline.stats.skipped
+    account = endpoints(live)[f"{NB}/api/v1/accounts"]
+    reasons = [f"api {NB}/openapi.json: HTTP 403", f"api {NB}/swagger.json: OutOfScopeRedirectError"]
+    if found:
+        assert account["documented"] is True and account["doc_url"] == f"{NB}/v3/api-docs"
+    else:
+        assert "documented" not in account
+        reasons.append(f"api {NB}: documentation status left unknown")
+    assert [note for note in offline.stats.skipped if NB in note] == reasons
+    # The unreachable origin on the same page keeps its own independent outcome.
+    assert offline.stats.skipped.count(f"api https://down.{ROOT}: documentation status left unknown") == 1
 
 
 def test_all_probes_answering_without_a_document_is_conclusive():
@@ -491,4 +517,4 @@ def test_inconclusive_probe_leaves_documented_unset(first):
     eps = endpoints(obs)
     assert "documented" not in eps[f"{NB}/api/v1/accounts"] and "documented" not in eps[f"{NB}/api/v1/statements"]
     assert stats.undocumented == 0
-    assert any("documentation status left unknown" in s for s in api.stats.skipped)
+    assert api.stats.skipped.count(f"api {NB}: documentation status left unknown") == 1

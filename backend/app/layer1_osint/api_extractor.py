@@ -656,17 +656,18 @@ class ApiExtractor:
             url = origin + path
             record = await self.fetch(url)
             if record is None:
-                return  # not authorised, or missing from a replay: incomplete
+                conclusive = False
+                break  # fetch already reported the refusal or missing replay
             if record.get("outcome") == "error":
-                self.stats.skipped.append(f"api {url}: {record.get('type')}; documentation status left unknown")
+                self.stats.skipped.append(f"api {url}: {record.get('type')}")
+                conclusive = False
                 if record.get("type") != "OutOfScopeRedirectError":
-                    return  # unreachable: incomplete
-                conclusive = False  # the answer is somewhere this scan may not look
+                    break  # unreachable
                 continue
             status = record.get("status")
             if record.get("truncated") or status not in _NO_DOCUMENT_STATUSES | {200}:
                 reason = "truncated" if record.get("truncated") else f"HTTP {status}"
-                self.stats.skipped.append(f"api {url}: {reason}; documentation status left unknown")
+                self.stats.skipped.append(f"api {url}: {reason}")
                 conclusive = False
                 continue  # a later path may still hold a document
             if status != 200:
@@ -679,6 +680,9 @@ class ApiExtractor:
             return
         if conclusive:
             out.checked_origins.add(origin)
+        else:
+            # Only the final outcome applies to the origin. A later document can resolve a failed path.
+            self.stats.skipped.append(f"api {origin}: documentation status left unknown")
 
     async def _wsdl(self, out: ApiCollection) -> None:
         per_host: dict[str, int] = {}
