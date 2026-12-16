@@ -423,6 +423,24 @@ def test_incomplete_document_check_leaves_documented_unset(tmp_path):
     assert stats.undocumented == 0
 
 
+@pytest.mark.parametrize("status", [401, 403, 408])
+def test_denied_or_timed_out_probe_stays_unknown_after_replay(tmp_path, status):
+    """[#75] the recorded denial replays to the same unknown documentation status."""
+    live_routes = routes(**{f"{NB}/openapi.json": httpx.Response(status, text="no")})
+    collect(Net(live_routes), mode=SourceMode.RECORD, folder=tmp_path)
+    obs, _, stats = collect(Net({}), mode=SourceMode.REPLAY, folder=tmp_path)
+    assert "documented" not in endpoints(obs)[f"{NB}/api/v1/accounts"] and stats.undocumented == 0
+
+
+@pytest.mark.parametrize("status", [404, 410, 204])
+def test_absent_answers_complete_the_check(status):
+    """[#75] control: 404, 410 and 204 on every path establish that the origin has no document."""
+    live_routes = routes(**{f"{NB}/{p}": httpx.Response(status) for p in ("openapi.json", "swagger.json",
+                                                                          "v3/api-docs")})
+    obs, _, stats = collect(Net(live_routes))
+    assert endpoints(obs)[f"{NB}/api/v1/accounts"]["documented"] is False and stats.undocumented > 0
+
+
 def test_all_probes_answering_without_a_document_is_conclusive():
     live_routes = routes()
     del live_routes[f"{NB}/openapi.json"]
@@ -437,9 +455,16 @@ def test_all_probes_answering_without_a_document_is_conclusive():
     httpx.Response(200, content=b"{" + b" " * (2 * 1024 * 1024 + 16), headers={"content-type": "application/json"}),
     httpx.Response(503, text="maintenance"),
     httpx.Response(429, text="slow down"),
-], ids=["truncated_200", "http_503", "http_429"])
+    httpx.Response(401, text="sign in", headers={"www-authenticate": "Bearer"}),
+    httpx.Response(403, text="forbidden"),
+    httpx.Response(407, text="proxy authentication required"),
+    httpx.Response(408, text="request timeout"),
+    httpx.Response(302, headers={"location": "https://docs.other.example/openapi.json"}),
+], ids=["truncated_200", "http_503", "http_429", "http_401", "http_403", "http_407", "http_408",
+        "out_of_scope_redirect"])
 def test_inconclusive_probe_leaves_documented_unset(first):
-    """[review] a truncated 200 (or a 5xx / 429) followed by two 404s is not a completed check."""
+    """[review, #75] a truncated 200, 5xx, 429, access denial (401, 403, 407), timeout (408) or an
+    unfollowed redirect, followed by two 404s, is not a completed check."""
     live_routes = routes(**{f"{NB}/openapi.json": first})
     obs, api, stats = collect(Net(live_routes))
     eps = endpoints(obs)

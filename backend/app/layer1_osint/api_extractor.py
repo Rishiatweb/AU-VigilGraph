@@ -507,6 +507,10 @@ def _body(record: dict[str, Any]) -> bytes:
     return base64.b64decode(record.get("body_b64") or "")
 
 
+#: Answers that establish a document path holds no document (with a complete 200 that is not one).
+_NO_DOCUMENT_STATUSES = frozenset({204, 404, 410})
+
+
 class ApiExtractor:
     def __init__(self, scope: Scope, guard: HttpGuard | None, mode: SourceMode = SourceMode.LIVE,
                  folder: Path | None = None) -> None:
@@ -643,25 +647,29 @@ class ApiExtractor:
 
     async def _documents_at(self, out: ApiCollection, origin: str) -> None:
         """Probe the document paths in order. The origin counts as checked only when a document was
-        found or every path gave a conclusive answer. A missing or unreachable answer, a truncated
-        body, a server error (5xx) or rate limiting (429) leaves its documentation status unknown."""
+        found or every path answered conclusively that it holds none: a complete 200 without a
+        document, 204, 404 or 410. Anything else leaves the documentation status unknown: a missing
+        or unreachable answer, access denied (401, 403, 407), a timeout (408), rate limiting (429), a
+        server error (5xx), a redirect that could not be followed, or a truncated body."""
         conclusive = True
         for path in SPEC_PATHS:
             url = origin + path
             record = await self.fetch(url)
             if record is None:
                 return  # not authorised, or missing from a replay: incomplete
-            if record.get("outcome") == "error" and record.get("type") != "OutOfScopeRedirectError":
-                self.stats.skipped.append(f"api {url}: {record.get('type')}")
-                return  # unreachable: incomplete
+            if record.get("outcome") == "error":
+                self.stats.skipped.append(f"api {url}: {record.get('type')}; documentation status left unknown")
+                if record.get("type") != "OutOfScopeRedirectError":
+                    return  # unreachable: incomplete
+                conclusive = False  # the answer is somewhere this scan may not look
+                continue
             status = record.get("status")
-            if record.get("outcome") == "response" and (record.get("truncated") or status == 429
-                                                        or (isinstance(status, int) and status >= 500)):
+            if record.get("truncated") or status not in _NO_DOCUMENT_STATUSES | {200}:
                 reason = "truncated" if record.get("truncated") else f"HTTP {status}"
                 self.stats.skipped.append(f"api {url}: {reason}; documentation status left unknown")
                 conclusive = False
                 continue  # a later path may still hold a document
-            if record.get("outcome") != "response" or status != 200:
+            if status != 200:
                 continue
             doc = parse_openapi(_body(record), record["url"])
             if doc is None:
