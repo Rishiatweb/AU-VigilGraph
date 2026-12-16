@@ -523,7 +523,7 @@ class ApiExtractor:
     async def _live(self, url: str) -> str:
         assert self.guard is not None
         try:
-            record = {**_response_record(await self.guard.fetch(url)), "requested_url": url}
+            record = _response_record(await self.guard.fetch(url), url)
         except ManifestExpiredError:
             raise  # the scan must stop, not record a failure
         except (GuardError, httpx.HTTPError) as exc:

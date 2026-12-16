@@ -362,6 +362,48 @@ async def test_signed_url_values_never_reach_evidence():
 
 
 @pytest.mark.anyio
+async def test_recordings_keep_no_query_values(tmp_path):
+    """[#74] record mode persists sanitised URL metadata (final and requested URLs, redirect chains,
+    URL-valued headers, out-of-scope targets) and replays it to the same observations."""
+    routes = {
+        f"https://netbanking.{ROOT}/": httpx.Response(302, headers={
+            "location": f"https://netbanking.{ROOT}/login?state=STATE-TOKEN-1&sig=SIG-TOKEN-2"}),
+        f"https://netbanking.{ROOT}/login?state=STATE-TOKEN-1&sig=SIG-TOKEN-2": httpx.Response(200, text=(
+            "<title>Login</title><link rel=icon href='/fav.ico?v=ICON-TOKEN-3'>"), headers={
+            "content-type": "text/html", "content-location": "/login?session=LOC-TOKEN-5",
+            "link": f"<https://netbanking.{ROOT}/next?key=LINK-TOKEN-7>; rel=next"}),
+        f"https://netbanking.{ROOT}/fav.ico?v=ICON-TOKEN-3": httpx.Response(200, content=ICO),
+        f"https://mail.{ROOT}/": httpx.Response(302, headers={
+            "location": "https://login.microsoftonline.com/t/oauth2/authorize?scope=openid&state=OUT-TOKEN-6"}),
+    }
+    hosts = (f"netbanking.{ROOT}", f"mail.{ROOT}")
+    recorder = fingerprinter(Net(routes), mode=SourceMode.RECORD, folder=tmp_path)
+    recorded = [await recorder.fingerprint(h) for h in hosts]
+    saved = "".join(f.read_text(encoding="utf-8") for f in sorted((tmp_path / "http").iterdir()))
+    for token in ("STATE-TOKEN-1", "SIG-TOKEN-2", "ICON-TOKEN-3", "LOC-TOKEN-5", "OUT-TOKEN-6", "LINK-TOKEN-7"):
+        assert token not in saved and token not in json.dumps(recorded), token
+    assert "login?state=[redacted]&sig=[redacted]" in saved and "fav.ico?v=[redacted]" in saved
+    offline = Net({})
+    replayer = HttpFingerprinter(SCOPE, None, SourceMode.REPLAY, tmp_path)
+    replayed = [await replayer.fingerprint(h) for h in hosts]
+    assert offline.seen == [] and replayed == recorded
+    for before, after in zip(recorded, replayed):
+        assert [o.observation_id for o in build(after)[0]] == [o.observation_id for o in build(before)[0]]
+    # The protocol was read before the query values went.
+    auth = edges(build(replayed[1])[0], EdgeType.AUTHENTICATES_VIA)
+    assert auth[(f"mail.{ROOT}", "microsoftonline.com")]["protocol"] == "oidc"
+
+
+@pytest.mark.anyio
+async def test_live_and_recorded_fingerprints_match(tmp_path):
+    """[#74] sanitising at record creation keeps live and record mode identical."""
+    live = await fingerprinter(Net(login_routes())).fingerprint(f"netbanking.{ROOT}")
+    recorded = await fingerprinter(Net(login_routes()), mode=SourceMode.RECORD,
+                                   folder=tmp_path).fingerprint(f"netbanking.{ROOT}")
+    assert live == recorded
+
+
+@pytest.mark.anyio
 async def test_vendor_evidence_headers_are_sanitised():
     """[review] the CDN/WAF vendor node and its PROTECTED_BY edge copy headers through safe_headers."""
     net = Net({f"https://www.{ROOT}/": httpx.Response(200, text="<title>FinBank</title>", headers=[

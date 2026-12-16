@@ -328,18 +328,27 @@ def auth_protocol(url: str) -> str:
 # ---------------------------------------------------------------------------
 
 
-def _response_record(resp: GuardedResponse) -> dict[str, Any]:
+# A response or error record is what a recording persists, and live, record and replay modes all
+# read the same record, so its URL metadata is sanitised here, once: the final and requested URL,
+# the redirect chain, URL-valued headers (Location, Content-Location, Refresh, Link) and error
+# messages and targets lose query values and credentials. The body is kept as fetched.
+
+
+def _response_record(resp: GuardedResponse, requested_url: str) -> dict[str, Any]:
     headers = [[k, redact_set_cookie(v) if k.lower() == "set-cookie" else v] for k, v in resp.header_items]
-    return {"outcome": "response", "url": resp.url, "status": resp.status_code, "headers": headers,
-            "redirect_chain": resp.redirect_chain, "truncated": resp.truncated,
+    return {"outcome": "response", "url": safe_url(resp.url), "requested_url": safe_url(requested_url),
+            "status": resp.status_code, "headers": safe_headers(headers),
+            "redirect_chain": [safe_url(u) for u in resp.redirect_chain], "truncated": resp.truncated,
             "body_b64": base64.b64encode(resp.body).decode("ascii")}
 
 
 def _error_record(url: str, exc: Exception) -> dict[str, Any]:
-    record: dict[str, Any] = {"outcome": "error", "url": url, "type": type(exc).__name__,
-                              "message": str(exc) or type(exc).__name__}
+    record: dict[str, Any] = {"outcome": "error", "url": safe_url(url), "type": type(exc).__name__,
+                              "message": safe_text(str(exc) or type(exc).__name__)}
     if isinstance(exc, OutOfScopeRedirectError):
-        record.update(target=exc.target, chain=exc.chain)
+        # The protocol is read from the raw query (scope=openid, SAMLRequest) before its values go.
+        record.update(target=safe_url(exc.target), chain=[safe_url(u) for u in exc.chain],
+                      auth_protocol=auth_protocol(exc.target))
     return record
 
 
@@ -364,7 +373,7 @@ class HttpFingerprinter:
     async def _get(self, url: str) -> dict[str, Any]:
         assert self.guard is not None
         try:
-            return {**_response_record(await self.guard.fetch(url)), "requested_url": url}
+            return _response_record(await self.guard.fetch(url), url)
         except ManifestExpiredError:
             raise  # the scan must stop, not record a failure
         except (GuardError, httpx.HTTPError) as exc:
@@ -606,6 +615,7 @@ class HttpObservationBuilder:
                                     "discovered_via": ["oauth_redirect"]}, evidence, CONF_VENDOR))
             out.append(self.f.edge(Source.HTTP_FINGERPRINT, EdgeType.AUTHENTICATES_VIA, self.host_label(host), host,
                                    NodeLabel.THIRD_PARTY_VENDOR, vendor,
-                                   {"protocol": auth_protocol(target), "redirect_host": target_host},
+                                   {"protocol": page.get("auth_protocol") or auth_protocol(target),
+                                    "redirect_host": target_host},
                                    evidence, CONF_VENDOR))
         return out
