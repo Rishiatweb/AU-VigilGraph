@@ -11,6 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.config import Settings, get_settings
 from app.layer0_governance.control_room import ControlRoom, HaltedError, control_room
+from app.layer3_ai.graph_grounding import SIGNALS, Signal, check_judgement
 from app.layer3_ai.honeytoken_guard import CanaryDetected, check_prompt
 from app.schemas import ApplicabilityJudgement
 
@@ -19,6 +20,7 @@ URLS = {
     "groq": "https://api.groq.com/openai/v1/chat/completions",
 }
 PROMPTS = Path(__file__).with_name("prompts")
+MAX_FACTS = 32
 Task = Literal["report", "flag", "correlation", "simulation", "applicability"]
 
 
@@ -32,13 +34,13 @@ class Fact(Strict):
     signal: Literal["vendor_match", "duplicate_origin", "no_direct_match", "not_evaluated", "unverified_mention",
                     "baseline_available", "simulated_interruption", "simulated_recovery",
                     "independent_fallback_assumed", "missing_prerequisite", "conflicting_evidence",
-                    "insufficient_evidence"]
+                    "insufficient_evidence"] | Signal
     count: int = Field(default=1, ge=1, le=100000)
 
 
 class Request(Strict):
     task: Task
-    facts: list[Fact] = Field(min_length=1, max_length=32)
+    facts: list[Fact] = Field(min_length=1, max_length=MAX_FACTS)
 
 
 class Summary(Strict):
@@ -93,7 +95,7 @@ def _offline(request: Request, version: str) -> Result:
     return Result(provider="offline", model=None, prompt_version=version, answer=answer)
 
 
-def _validate(response: httpx.Response, output: type[BaseModel], references: dict[str, str]):
+def _validate(response: httpx.Response, output: type[BaseModel], references: dict[str, str], request: Request):
     choice = response.json()["choices"][0]
     message = choice["message"]
     if choice.get("finish_reason") != "stop" or message.get("refusal") or message.get("tool_calls"):
@@ -110,7 +112,9 @@ def _validate(response: httpx.Response, output: type[BaseModel], references: dic
     if isinstance(answer, Summary) and (not answer.summary.strip() or not answer.limitations.strip()):
         raise ValueError("Incomplete summary")
     if isinstance(answer, ApplicabilityJudgement):
-        # The demo vocabulary supplies no positive prerequisite proof.
+        if any(f.signal in SIGNALS for f in request.facts):
+            return check_judgement(answer, ((f.signal, f.evidence_id) for f in request.facts))
+        # Older, generic review requests supply no positive prerequisite proof.
         if answer.verdict != "uncertain" or not answer.rationale.strip():
             raise ValueError("Unsupported verdict")
     return answer
@@ -130,6 +134,8 @@ class Gateway:
         request = Request.model_validate(request.model_dump())
         applicability = request.task == "applicability"
         version = "cve_filter_v1" if applicability else "supply_chain_narrative_v1"
+        if applicability and any(f.signal in SIGNALS for f in request.facts):
+            version = "cve_filter_v2"
         output = ApplicabilityJudgement if applicability else Summary
 
         def event(outcome, provider="offline", model=None, **detail):
@@ -203,8 +209,10 @@ class Gateway:
                 event("rejected", provider, model)
                 break
             try:
-                answer = _validate(response, output, aliases)
+                answer = _validate(response, output, aliases, request)
             except (ValueError, KeyError, IndexError, TypeError, AttributeError):
+                if applicability:
+                    event("unsupported_claim", provider, model)
                 event("invalid", provider, model)
                 break
             event("completed", provider, model)
