@@ -214,9 +214,18 @@ def safe_url(url: str | None) -> str | None:
     return urlunsplit((parts.scheme, netloc, parts.path, query, ""))
 
 
-_URL_IN_TEXT = re.compile(r"(?:https?|wss?)://[^\s'\"<>]+")
+# Match the authority too when a scheme is omitted (//user:pass@host). For a
+# relative path, only its query or fragment needs to pass through safe_url.
+_URL_IN_TEXT = re.compile(r'(?:(?:https?|wss?):)?//[^\s"<>]+|\?[^\s"<>]+|(?<=\S)#[^\s"<>]*', re.I)
 
 
 def safe_text(text: str) -> str:
-    """``safe_url`` applied to every URL inside free text, such as an error message."""
-    return _URL_IN_TEXT.sub(lambda m: safe_url(m.group(0)) or "", text)
+    """Sanitise absolute and relative URL references embedded in a message."""
+    def replace(match: re.Match[str]) -> str:
+        # An apostrophe is legal inside a URL. Only preserve a closing quote at the end.
+        ref = match[0]
+        if ref.endswith("'"):
+            return (safe_url(ref[:-1]) or "") + "'"
+        return safe_url(ref) or ""
+
+    return _URL_IN_TEXT.sub(replace, text)
