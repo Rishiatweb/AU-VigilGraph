@@ -10,7 +10,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from app.api.v1 import drift, scans, scope
+from app.api.v1 import drift, graph, scans, scope
 from app.config import get_settings
 from app.layer1_osint.worker import clients
 from app.layer3_ai.llm_gateway import Gateway
@@ -37,6 +37,7 @@ app = FastAPI(
 app.include_router(scope.router, prefix="/api/v1")
 app.include_router(scans.router, prefix="/api/v1")
 app.include_router(drift.router, prefix="/api/v1")
+app.include_router(graph.router, prefix="/api/v1")
 
 
 @app.get("/healthz", tags=["ops"])
