@@ -404,6 +404,27 @@ def test_signed_url_values_never_reach_evidence():
     assert endpoints(obs)[f"{NB}/api/v1/accounts"]["doc_url"] == f"{NB}/docs/openapi.json?token=[redacted]"
 
 
+def test_recorded_api_files_keep_no_query_values(tmp_path):
+    """[#74] document redirects and signed script URLs are persisted without query values; replay matches."""
+    page = PAGE.replace('/static/app.js"', '/static/app.js?sig=SCRIPT-SIGNATURE-123"')
+    live_routes = routes(**{
+        f"{NB}/": httpx.Response(200, text=page, headers={"content-type": "text/html"}),
+        f"{NB}/static/app.js?sig=SCRIPT-SIGNATURE-123": httpx.Response(
+            200, text=APP_JS, headers={"content-type": "application/javascript"}),
+        f"{NB}/openapi.json": httpx.Response(302, headers={"location": f"{NB}/docs/openapi.json?token=DOC-TOKEN-456"}),
+        f"{NB}/docs/openapi.json?token=DOC-TOKEN-456": httpx.Response(200, content=SPEC),
+    })
+    live, recorded, _ = collect(Net(live_routes), mode=SourceMode.RECORD, folder=tmp_path)
+    saved = "".join(f.read_text(encoding="utf-8") for f in sorted(tmp_path.rglob("*.json")))
+    for token in ("SCRIPT-SIGNATURE-123", "DOC-TOKEN-456"):
+        assert token not in saved, token
+    assert "openapi.json?token=[redacted]" in saved
+    offline = Net({})
+    replayed, api, _ = collect(offline, mode=SourceMode.REPLAY, folder=tmp_path)
+    assert offline.seen == [] and api.stats.skipped == recorded.stats.skipped
+    assert sorted(o.observation_id for o in live) == sorted(o.observation_id for o in replayed)
+
+
 def test_incomplete_document_check_leaves_documented_unset(tmp_path):
     """[review] a 404 followed by a missing replay record is not a completed check."""
     import hashlib
