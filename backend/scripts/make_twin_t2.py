@@ -135,7 +135,10 @@ def storyboard(b: Builder) -> None:
     b.edge(E.PROTECTED_BY, L.SUBDOMAIN, payments, L.TLS_CERTIFICATE, PAYMENTS_CERT, {"protection_type": "tls"})
 
     beta = f"beta.{ROOT}"
-    b.node(L.SUBDOMAIN, beta, {"page_title": "FinBank Demo | Beta Login", "is_login_portal": True})
+    # The attribution result the pipeline gives a new host under the organisation's own root domain;
+    # a shadow-asset alert needs an Owned decision as well as the CMDB miss.
+    b.node(L.SUBDOMAIN, beta, {"page_title": "FinBank Demo | Beta Login", "is_login_portal": True,
+                               "attribution_decision": "Owned", "attribution_score": 0.92})
     b.edge(E.OWNS, L.ROOT_DOMAIN, ROOT, L.SUBDOMAIN, beta, {})
     b.node(L.IP_ADDRESS, "192.0.2.88", {"version": 4})
     b.edge(E.RESOLVES_TO, L.SUBDOMAIN, beta, L.IP_ADDRESS, "192.0.2.88", {"record_type": "A"})

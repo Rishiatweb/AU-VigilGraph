@@ -68,6 +68,12 @@ def drift_diff(
     # The inventory only describes its own organisation; another organisation gets no shadow classification.
     cmdb = inventory.get(org) if inventory is not None else None
     diff = diff_batches(before, after, cmdb=cmdb, expiry_window_days=expiry_window_days)
+    return filter_changes(diff, category, min_severity)
+
+
+def filter_changes(diff: DriftDiffResponse, category: list[ChangeCategory] | None,
+                   min_severity: Severity) -> DriftDiffResponse:
+    """Keep the changes in ``category`` (all when empty) at or above ``min_severity``; recount the summary."""
     wanted = set(category or [])
     floor = _ORDER.index(min_severity)
     changes = [c for c in diff.changes if (not wanted or c.category in wanted) and _ORDER.index(c.severity) >= floor]

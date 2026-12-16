@@ -105,8 +105,9 @@ def test_evidence_ids_point_to_the_right_snapshot():
 def test_no_change_and_reverse():
     assert diff_batches(T1, T1).changes == []
     back = diff_batches(T2, T1, cmdb=CMDB)
-    # archive is one of the hosts the CMDB omits, so reappearing it is a shadow asset.
-    assert by_title(back, f"New host archive.{ROOT}").category is ChangeCategory.SHADOW_ASSET
+    # archive is one of the hosts the CMDB omits, but it has no Owned decision: not a shadow asset.
+    archive = by_title(back, f"New host archive.{ROOT}")
+    assert archive.category is ChangeCategory.ASSET and "attribution: not assessed" in archive.title
     kinds = {(c.change_type, c.key) for c in back.changes}
     assert (ChangeType.REMOVED, f"beta.{ROOT}") in kinds and (ChangeType.REMOVED, "CVE-2099-41001") in kinds
     assert not any(c.category is ChangeCategory.KEV for c in back.changes)  # delisting is not a new listing
@@ -271,6 +272,86 @@ def test_cmdb_applies_only_to_its_organisation(tmp_path):
     assert inventory == {"finbank demo": {"a.example"}, "other co": {"b.example"}}
     assert organisation_key("  FinBank   demo ") == "finbank demo"
     assert load_cmdb(tmp_path / "missing.csv") is None
+
+
+@pytest.mark.parametrize(("props", "category", "severity"), [
+    ({"attribution_decision": "Owned"}, ChangeCategory.SHADOW_ASSET, Severity.HIGH),
+    ({"attribution_decision": "NotOwned"}, ChangeCategory.ASSET, Severity.LOW),
+    ({"attribution_decision": "Disputed"}, ChangeCategory.ASSET, Severity.LOW),
+    ({"attribution_decision": "Insufficient"}, ChangeCategory.ASSET, Severity.LOW),
+    ({}, ChangeCategory.ASSET, Severity.LOW),
+    ({"attribution_decision": "Owned", "in_cmdb": True}, ChangeCategory.ASSET, Severity.LOW),
+])
+def test_shadow_alerts_need_an_owned_decision_and_a_cmdb_miss(props, category, severity):
+    host = obs("t", AT2, "Subdomain", f"new.{ROOT}", {"is_login_portal": True, **props})
+    (change,) = diff_batches(batch("s", AT1, []), batch("t", AT2, [host]), cmdb=CMDB).changes
+    assert (change.category, change.severity) == (category, severity)
+
+
+def test_owned_host_without_a_cmdb_lookup_is_not_a_shadow_asset():
+    host = obs("t", AT2, "Subdomain", f"new.{ROOT}", {"attribution_decision": "Owned"})
+    (change,) = diff_batches(batch("s", AT1, []), batch("t", AT2, [host])).changes
+    assert change.category is ChangeCategory.ASSET  # no inventory consulted, no in_cmdb: nothing to claim
+    explicit = obs("t", AT2, "Subdomain", f"new.{ROOT}", {"attribution_decision": "Owned", "in_cmdb": False})
+    (change,) = diff_batches(batch("s", AT1, []), batch("t", AT2, [explicit])).changes
+    assert change.category is ChangeCategory.SHADOW_ASSET
+
+
+def test_environment_transitions_have_their_own_category():
+    from app.api.v1.drift import filter_changes
+
+    host = f"cards.{ROOT}"
+    t1 = batch("s", AT1, [obs("s", AT1, "Subdomain", host, {"environment": "Production"})])
+    t2 = batch("t", AT2, [obs("t", AT2, "Subdomain", host, {"environment": "UAT"}, payload="uat"),
+                          obs("t", AT2, "Subdomain", f"other.{ROOT}", {}, payload="other")])
+    diff = diff_batches(t1, t2)
+    env = by_title(diff, "environment changed")
+    assert (env.category, env.severity) == (ChangeCategory.ENVIRONMENT, Severity.MEDIUM)
+    assert env.title == f"Subdomain {host} environment changed from Production to UAT"
+    only = filter_changes(diff, [ChangeCategory.ENVIRONMENT], Severity.INFO)
+    assert [c.key for c in only.changes] == [host] and only.summary == {ChangeCategory.ENVIRONMENT: 1}
+
+
+@pytest.mark.parametrize(("score", "title", "severity"), [
+    (None, "(no CVSS score)", Severity.MEDIUM),
+    (0.0, "(CVSS 0.0)", Severity.LOW),
+    (8.1, "(CVSS 8.1)", Severity.HIGH),
+])
+def test_missing_cvss_is_not_zero(score, title, severity):
+    props = {"cvss_score": score} if score is not None else {}
+    vuln = obs("t", AT2, "Vulnerability", "CVE-2099-30001", props, source="threat_feed")
+    (change,) = diff_batches(batch("s", AT1, []), batch("t", AT2, [vuln])).changes
+    assert change.title.endswith(title) and change.severity is severity
+
+
+def test_negative_zero_keeps_its_evidence_id_through_jsonb():
+    from app.schemas import RawEvidence
+
+    stored = RawEvidence(type="http_headers", payload={"longitude": -0.0})
+    # JSONB drops the sign of zero; the ID must still match the payload read back.
+    assert RawEvidence(type="http_headers", payload={"longitude": 0.0}, content_hash=stored.content_hash)
+
+
+def test_subgraph_risk_comes_from_the_risk_scorer():
+    from app.layer2_graph.graph_view import GraphView, ViewNode
+    from app.layer2_graph.queries import subgraph
+    from app.schemas import Finding
+
+    hot, cold = ("Subdomain", "hot.example"), ("Subdomain", "cold.example")
+    view = GraphView(scan_id="s", nodes={hot: ViewNode(*hot), cold: ViewNode(*cold, props={})}, edges=[])
+
+    def finding(key, score, fid):
+        return Finding(finding_id=fid, scan_id="s", type="certificate_expiry", title="t",
+                       asset={"label": "Subdomain", "key": key}, risk_score=score,
+                       risk_inputs={"exposure": 1, "criticality": 1, "blast_radius": 1, "confidence": 1},
+                       evidence_ids=["e"],
+                       confidence=0.9, evidence_status="Observed", first_seen=AT1, last_seen=AT1)
+
+    findings = [finding("hot.example", 85, "f1"), finding("hot.example", 40, "f2"), finding("cold.example", 20, "f3")]
+    hits = subgraph(view, min_risk=50, findings=findings)
+    (node,) = hits.elements.nodes
+    assert (node.data.key, node.data.risk_score) == ("hot.example", 85)
+    assert subgraph(view, min_risk=50).elements.nodes == []  # unscored hosts do not pass a risk floor
 
 
 # --- graph queries on a scan view (no database) -------------------------------------------------
@@ -514,3 +595,15 @@ def test_ingestion_breaks_ties_like_the_drift_engine(test_stack):
         with graph._driver.session() as session:
             stored = session.run("MATCH (n:Subdomain {key: $k}) RETURN n.page_title AS t", k=host).single()["t"]
         assert stored == expected
+
+
+@pytest.mark.integration
+@integration
+def test_scan_batch_keeps_stored_evidence_ids(test_stack):
+    from app.layer1_osint.worker import load_batch
+
+    graph, store, manifest_id = test_stack
+    geo = obs("geo", AT1, "Subdomain", f"geo.{ROOT}", {}, payload={"longitude": -0.0})
+    load_batch(batch("geo", AT1, [geo]), graph, store, manifest_id=manifest_id)
+    (restored,) = store.scan_batch("geo").observations
+    assert restored.evidence_id == geo.evidence_id and store.get_evidence(restored.evidence_id)

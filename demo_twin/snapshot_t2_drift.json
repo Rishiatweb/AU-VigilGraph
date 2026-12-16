@@ -2971,7 +2971,7 @@
       "derived_from": []
     },
     {
-      "observation_id": "7d957306-2ed0-5633-8a69-9dc1c8773a72",
+      "observation_id": "84dae351-71f9-5a2d-81cb-31b8fdfc310c",
       "scan_id": "44ace90d-12cb-566f-8047-7df3ce845bfc",
       "source": "twin",
       "kind": "node",
@@ -2979,6 +2979,8 @@
       "key": "beta.finbank-demo.internal",
       "edge": null,
       "properties": {
+        "attribution_score": 0.92,
+        "attribution_decision": "Owned",
         "page_title": "FinBank Demo | Beta Login",
         "is_login_portal": true
       },
@@ -2991,10 +2993,12 @@
           "key": "beta.finbank-demo.internal",
           "properties": {
             "page_title": "FinBank Demo | Beta Login",
-            "is_login_portal": true
+            "is_login_portal": true,
+            "attribution_decision": "Owned",
+            "attribution_score": 0.92
           }
         },
-        "content_hash": "59f78a4c880d4c3f38471f45185c0ae4dc6420b1b5d6b5ff8fed3dbca80054cb",
+        "content_hash": "5788fc25d2cf234dcb379facf6ca2a2edea56f34a69ab890ad4e301aa23a5d36",
         "source_url": null
       },
       "confidence": 1.0,

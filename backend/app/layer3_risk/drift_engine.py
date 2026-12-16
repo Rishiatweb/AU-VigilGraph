@@ -29,7 +29,9 @@ from app.schemas import (
     NodeLabel,
     ObservationBatch,
 )
+from app.schemas.common import Environment
 from app.schemas.findings import Severity
+from app.schemas.nodes import AttributionDecision
 
 __all__ = ["EXPIRY_WINDOW_DAYS", "diff_batches", "snapshot_state"]
 
@@ -72,14 +74,36 @@ class _Classifier:
     def __init__(self, t2_taken_at: datetime, cmdb: set[str] | None, window: int) -> None:
         self.at, self.cmdb, self.window = t2_taken_at, cmdb, window
 
+    def _cmdb_match(self, el: Element) -> bool | None:
+        """Whether a completed inventory lookup found the host: the node's own ``in_cmdb`` when set,
+        else the CMDB export of this organisation; None when no lookup was made."""
+        if isinstance(el.props.get("in_cmdb"), bool):
+            return el.props["in_cmdb"]
+        if self.cmdb is not None:
+            return el.key in self.cmdb
+        return None
+
     def node(self, change: ChangeType, el: Element, before: Element | None) -> tuple[ChangeCategory, Severity, str]:
         label, p = el.label, el.props
+        if change is ChangeType.MODIFIED and before is not None \
+                and p.get("environment") != before.props.get("environment"):
+            old_env, new_env = before.props.get("environment"), p.get("environment")
+            production = Environment.PRODUCTION.value in (old_env, new_env)
+            return (ChangeCategory.ENVIRONMENT, Severity.MEDIUM if production else Severity.LOW,
+                    f"{label} {el.key} environment changed from {old_env or 'unclassified'} "
+                    f"to {new_env or 'unclassified'}")
         if label in _HOSTS:
             if change is ChangeType.ADDED:
                 login = " (login portal)" if p.get("is_login_portal") else ""
-                if self.cmdb is not None and el.key not in self.cmdb:
+                matched, decision = self._cmdb_match(el), p.get("attribution_decision")
+                # Attribution contract (osint-ml-attribution-v1 2.4): a shadow asset needs an Owned
+                # decision and a completed inventory lookup that did not find the host.
+                if matched is False and decision == AttributionDecision.OWNED.value:
                     return (ChangeCategory.SHADOW_ASSET, Severity.HIGH if login else Severity.MEDIUM,
                             f"New host {el.key}{login} is not in the CMDB")
+                if matched is False:
+                    return (ChangeCategory.ASSET, Severity.LOW,
+                            f"New host {el.key}{login}, not in the CMDB (attribution: {decision or 'not assessed'})")
                 return ChangeCategory.ASSET, Severity.LOW, f"New host {el.key}{login}"
             if change is ChangeType.REMOVED:
                 return ChangeCategory.ASSET, Severity.INFO, f"Host {el.key} is no longer observed"
@@ -103,9 +127,12 @@ class _Classifier:
                 return ChangeCategory.KEV, Severity.CRITICAL, f"{el.key} is now KEV-listed{added}"
             if change is ChangeType.REMOVED:
                 return ChangeCategory.VULNERABILITY, Severity.INFO, f"{el.key} no longer matched"
-            score = p.get("cvss_score") or 0
-            severity = Severity.HIGH if score >= 7 else Severity.MEDIUM if score >= 4 else Severity.LOW
+            score = p.get("cvss_score")
             verb = "New" if change is ChangeType.ADDED else "Changed"
+            if score is None:
+                # Unscored is not "scored zero": it needs an analyst, so it ranks medium.
+                return ChangeCategory.VULNERABILITY, Severity.MEDIUM, f"{verb} vulnerability {el.key} (no CVSS score)"
+            severity = Severity.HIGH if score >= 7 else Severity.MEDIUM if score >= 4 else Severity.LOW
             return ChangeCategory.VULNERABILITY, severity, f"{verb} vulnerability {el.key} (CVSS {score})"
         if label is NodeLabel.TLS_CERTIFICATE:
             subject = p.get("subject_cn") or el.key[:16]

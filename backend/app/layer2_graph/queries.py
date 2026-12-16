@@ -17,19 +17,23 @@ what an earlier scan shows.
 from __future__ import annotations
 
 from collections import deque
+from collections.abc import Iterable
 from datetime import datetime, timezone
 
 from pydantic import Field
 
+from app.layer3_risk.risk_scorer import highest_by_asset
 from app.schemas import (
     CyEdge,
     CyEdgeData,
     CyElements,
     CyNode,
     CyNodeData,
+    Finding,
     NodeLabel,
     SubgraphResponse,
     node_id,
+    severity_for,
 )
 from app.schemas.common import Contract
 
@@ -182,19 +186,25 @@ def _owned_hosts(view: GraphView, organisation: str) -> set[NodeRef]:
 
 
 def subgraph(view: GraphView, *, organisation: str | None = None, environment: str | None = None,
-             min_risk: float | None = None, depth: int = 4, limit: int = 500) -> SubgraphResponse:
+             min_risk: float | None = None, findings: Iterable[Finding] = (), depth: int = 4,
+             limit: int = 500) -> SubgraphResponse:
     """The organisation's hosts (optionally filtered) and what they reach within ``depth`` outgoing
     hops, without following ``OWNS`` into other hosts. The default depth of 4 reaches a vulnerability
     through a fourth-party script (host -> vendor -> vendor -> technology -> vulnerability).
-    ``truncated`` is set when ``limit`` cut nodes."""
+    ``truncated`` is set when ``limit`` cut nodes.
+
+    Risk is the risk scorer's per-asset score (``highest_by_asset`` over ``findings``); nodes carry
+    no risk property. ``min_risk`` keeps hosts whose score reaches it, so an unscored host is left out.
+    """
     if not 1 <= depth <= 4:
         raise ValueError("depth must be between 1 and 4")
     limit = max(1, min(limit, MAX_NODES))
+    scores = highest_by_asset(findings)
     owned = _owned_hosts(view, organisation.lower()) if organisation else None
     seeds = [ref for ref, n in view.nodes.items() if ref[0] in _HOSTS
              and (owned is None or ref in owned)
              and (environment is None or n.props.get("environment") == environment)
-             and (min_risk is None or (n.props.get("risk_score") or 0) >= min_risk)]
+             and (min_risk is None or (node_id(*ref) in scores and scores[node_id(*ref)].risk_score >= min_risk))]
     distance = {ref: 0 for ref in seeds}
     queue = deque(seeds)
     while queue:
@@ -213,9 +223,11 @@ def subgraph(view: GraphView, *, organisation: str | None = None, environment: s
     nodes = []
     for ref in kept:
         n = view.nodes[ref]
+        score = scores.get(node_id(n.label, n.key))
         nodes.append(CyNode(data=CyNodeData(
             id=node_id(n.label, n.key), label=n.label, key=n.key, display=n.props.get("name") or n.key,
-            risk_score=n.props.get("risk_score"), severity=n.props.get("severity"),
+            risk_score=score.risk_score if score else None,
+            severity=(score.severity or severity_for(score.risk_score)) if score else None,
             environment=n.props.get("environment"), is_shadow=n.is_shadow, confidence=n.confidence,
             evidence_status=n.evidence_status, first_seen=n.first_seen, last_seen=n.last_seen,
         ), classes="shadow" if n.is_shadow else ""))
