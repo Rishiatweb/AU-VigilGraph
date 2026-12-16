@@ -24,6 +24,7 @@ from app.layer1_osint.http_fingerprint import (
     murmur3_32,
     parse_page,
     redact_set_cookie,
+    safe_headers,
 )
 from app.layer1_osint.tech_signatures import detect
 from app.schemas import EdgeType, NodeLabel, ScopeManifest
@@ -392,6 +393,82 @@ async def test_recordings_keep_no_query_values(tmp_path):
     # The protocol was read before the query values went.
     auth = edges(build(replayed[1])[0], EdgeType.AUTHENTICATES_VIA)
     assert auth[(f"mail.{ROOT}", "microsoftonline.com")]["protocol"] == "oidc"
+
+
+@pytest.mark.anyio
+async def test_recording_sanitises_relative_header_targets_and_reporting_urls(tmp_path):
+    host = f"netbanking.{ROOT}"
+    headers = [
+        ("Location", "//user:MARK-1@assets.example/path?key=MARK-2#MARK-3"),
+        ("Content-Location", "/home?sig=first;MARK-4#MARK-5"),
+        ("Link", '<//demo:MARK-6@assets.example/file?sig=MARK-7>; rel=next, </old#MARK-8>; rel=prev'),
+        ("Refresh", '0; URL="/login#access_token=MARK-9"'),
+        ("Content-Security-Policy", "report-uri /report?k=MARK-10; script-src https://js.example"),
+        ("Report-To", r'{"endpoints":[{"url":"https:\/\/report.example/log?key=MARK-11"}]}'),
+        ("Reporting-Endpoints", 'default="https://report.example/log?token=MARK-12"'),
+    ]
+    response = httpx.Response(200, content=b"ok", headers=headers)
+    net = Net({f"https://{host}/": response})
+    record = await fingerprinter(net, mode=SourceMode.RECORD, folder=tmp_path).fingerprint(host)
+    saved = (tmp_path / "http" / f"{host}.json").read_text(encoding="utf-8")
+    assert "MARK-" not in saved
+    clean = dict(record["attempts"][0]["headers"])
+    assert clean["location"] == "//assets.example/path?key=[redacted]"
+    assert clean["content-location"] == "/home?sig=[redacted]"
+    assert clean["link"] == "<//assets.example/file?sig=[redacted]>; rel=next, </old>; rel=prev"
+    assert clean["refresh"] == '0; URL="/login"'
+    assert clean["content-security-policy"] == "report-uri /report?k=[redacted]; script-src https://js.example"
+    assert clean["report-to"] == clean["reporting-endpoints"] == "[redacted]"
+    replay = await HttpFingerprinter(SCOPE, None, SourceMode.REPLAY, tmp_path).fingerprint(host)
+    assert replay == record
+    # Older files may have raw URLs in the CSP, which is also copied into host properties.
+    replay["attempts"][0]["headers"] = response.headers.multi_items()
+    legacy_obs = build(replay)[0]
+    assert legacy_obs == build(record)[0]
+    assert all("MARK-" not in o.model_dump_json() for o in legacy_obs)
+
+
+@pytest.mark.parametrize(("header", "raw", "expected"), [
+    ("Link", '</p?sig=abc\'MARK>; anchor="//u:MARK@h.example/old?x=MARK"; rel=next',
+     '</p?sig=[redacted]>; anchor="//h.example/old?x=[redacted]"; rel=next'),
+    ("Refresh", "0; url='/doc?sig=MARK#token'", "0; url='/doc?sig=[redacted]'"),
+    ("Refresh", "0; url=/doc?sig=a'MARK", "0; url=/doc?sig=[redacted]"),
+    ("Content-Security-Policy-Report-Only", "report-uri /csp?k=MARK; default-src 'self'",
+     "report-uri /csp?k=[redacted]; default-src 'self'"),
+])
+def test_header_redaction_preserves_structure_and_is_idempotent(header, raw, expected):
+    clean = safe_headers([[header, raw]])
+    assert clean == [[header, expected]]
+    assert safe_headers(clean) == clean
+
+
+@pytest.mark.anyio
+async def test_recording_does_not_copy_relative_query_from_transport_error(tmp_path):
+    host = f"netbanking.{ROOT}"
+
+    def timeout(request):
+        if request.url.path == "/":
+            return httpx.Response(200, text="<link rel=icon href='/fav.ico?sig=RELATIVE-MARK'>",
+                                  headers={"content-type": "text/html"})
+        raise httpx.ReadTimeout("Timed out on " + request.url.raw_path.decode(), request=request)
+
+    record = await fingerprinter(timeout, mode=SourceMode.RECORD, folder=tmp_path).fingerprint(host)
+    assert "RELATIVE-MARK" not in (tmp_path / "http" / f"{host}.json").read_text(encoding="utf-8")
+    assert record["favicon"]["type"] == "ReadTimeout"
+    assert record["favicon"]["url"] == f"https://{host}/fav.ico?sig=[redacted]"
+    assert record["favicon"]["url"] in record["favicon"]["message"]
+    assert await HttpFingerprinter(SCOPE, None, SourceMode.REPLAY, tmp_path).fingerprint(host) == record
+
+
+@pytest.mark.anyio
+async def test_legacy_error_replay_sanitises_skipped_reason(tmp_path):
+    host = f"netbanking.{ROOT}"
+    (tmp_path / "http").mkdir()
+    error = {"outcome": "error", "type": "ReadTimeout", "message": "Timed out on /index?token=MARK"}
+    (tmp_path / "http" / f"{host}.json").write_text(json.dumps({"host": host, "attempts": [error]}), encoding="utf-8")
+    replay = HttpFingerprinter(SCOPE, None, SourceMode.REPLAY, tmp_path)
+    await replay.fingerprint(host)
+    assert replay.stats.skipped == [f"http {host}: ReadTimeout: Timed out on /index?token=[redacted]"]
 
 
 @pytest.mark.anyio

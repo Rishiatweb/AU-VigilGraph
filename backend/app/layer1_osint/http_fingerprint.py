@@ -250,18 +250,25 @@ def redact_set_cookie(value: str) -> str:
     return f"{name}=<redacted>" + (f";{rest}" if rest else "")
 
 
-#: Response headers whose value is a URL that may carry tokens (OAuth state, signed links).
-_URL_HEADERS = frozenset({"location", "content-location", "refresh", "link"})
-
-
-_HEADER_QUERY_VALUE = re.compile(r"([?&][^=&\s;<>\"']+=)[^&\s;<>\"'#]+")
+def _safe_header(name: str, value: str) -> str:
+    if name in {"location", "content-location"}:
+        return safe_url(value) or ""
+    if name in {"link", "refresh"}:
+        # Link can contain several targets as well as a quoted anchor URL.
+        return safe_text(value)
+    if name in {"report-to", "reporting-endpoints"}:
+        # Replay needs neither the reporting configuration nor its potentially escaped credentials.
+        return "[redacted]"
+    if name in {"content-security-policy", "content-security-policy-report-only"}:
+        # A report-uri can be relative. Its query must stop at the next directive.
+        return ";".join(safe_text(directive) for directive in value.split(";"))
+    return value
 
 
 def safe_headers(headers: list[list[str]]) -> list[list[str]]:
     """Headers as stored in evidence: URL-valued headers (absolute or relative) lose their query values
     and credentials."""
-    return [[k, _HEADER_QUERY_VALUE.sub(r"\1[redacted]", safe_text(v)) if k.lower() in _URL_HEADERS else v]
-            for k, v in headers]
+    return [[k, _safe_header(k.lower(), v)] for k, v in headers]
 
 
 def cookie_flags(headers: list[list[str]]) -> list[dict[str, Any]]:
@@ -343,8 +350,11 @@ def _response_record(resp: GuardedResponse, requested_url: str) -> dict[str, Any
 
 
 def _error_record(url: str, exc: Exception) -> dict[str, Any]:
-    record: dict[str, Any] = {"outcome": "error", "url": safe_url(url), "type": type(exc).__name__,
-                              "message": safe_text(str(exc) or type(exc).__name__)}
+    # Transport messages can echo arbitrary request data. Keep the type and the sanitised URL.
+    requested = safe_url(url)
+    message = safe_text(str(exc)) if isinstance(exc, GuardError) else f"Request failed for {requested}"
+    record: dict[str, Any] = {"outcome": "error", "url": requested, "type": type(exc).__name__,
+                              "message": message or type(exc).__name__}
     if isinstance(exc, OutOfScopeRedirectError):
         # The protocol is read from the raw query (scope=openid, SAMLRequest) before its values go.
         record.update(target=safe_url(exc.target), chain=[safe_url(u) for u in exc.chain],
@@ -415,7 +425,7 @@ class HttpFingerprinter:
         if page["outcome"] == "response":
             self.stats.pages += 1
         elif page["type"] != "OutOfScopeRedirectError":
-            self.stats.skipped.append(f"http {host}: {page['type']}: {page['message']}")
+            self.stats.skipped.append(f"http {host}: {page['type']}: {safe_text(page['message'])}")
         return record
 
 
@@ -476,7 +486,8 @@ class HttpObservationBuilder:
                 return out, 0, sum(o.label is NodeLabel.THIRD_PARTY_VENDOR for o in out)
             return out, 0, 0
 
-        headers: list[list[str]] = page["headers"]
+        # Older recordings may still have raw values. Clean them before deriving properties or evidence.
+        headers = safe_headers(page["headers"])
         body = base64.b64decode(page["body_b64"])
         final_url = page["url"]
         shown = safe_url(final_url)  # every stored copy of a URL loses its query values
@@ -490,7 +501,7 @@ class HttpObservationBuilder:
 
         payload: dict[str, Any] = {
             "requested_url": safe_url(page.get("requested_url")), "final_url": shown,
-            "status": page["status"], "headers": safe_headers(headers),
+            "status": page["status"], "headers": headers,
             "redirect_chain": [safe_url(u) for u in page["redirect_chain"]],
             "truncated": page["truncated"], "body_sha256": hashlib.sha256(body).hexdigest(), "body_bytes": len(body),
         }
@@ -589,7 +600,7 @@ class HttpObservationBuilder:
         for vendor, kind in sorted(edge_vendors(headers).items()):
             ev = {"type": "http_headers", "source_url": shown,
                   "payload": {"page_url": shown,
-                              "headers": safe_headers([[k, v] for k, v in headers if k.lower() != "set-cookie"])}}
+                              "headers": [[k, v] for k, v in headers if k.lower() != "set-cookie"]}}
             out.append(self.f.node(Source.HTTP_FINGERPRINT, NodeLabel.THIRD_PARTY_VENDOR, vendor,
                                    {k: v for k, v in vendor_props(vendor, "cname", "cdn").items()
                                     if k != "discovered_via"},
