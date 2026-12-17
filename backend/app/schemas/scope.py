@@ -145,7 +145,11 @@ class ScanRecord(Contract):
 
 class HaltRequest(Contract):
     reason: str = Field(min_length=3)
-    requested_by: str
+    requested_by: str = Field(min_length=1)
+
+
+class ResumeRequest(Contract):
+    requested_by: str = Field(min_length=1)
 
 
 class ControlRoomState(Contract):

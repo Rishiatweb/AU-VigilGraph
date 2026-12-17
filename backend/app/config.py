@@ -36,6 +36,13 @@ class Settings(BaseSettings):
     )
     verify_max_hosts: int = Field(default=100, gt=0, description="Upper bound on hosts contacted per verify scan.")
 
+    # Scheduled scans (#18). 0 turns the schedule off. The job scans under the manifest given here, or
+    # the twin's signed manifest when blank; mode 'twin' reloads scan_schedule_snapshot.
+    scan_schedule_minutes: float = Field(default=0, ge=0, description="Minutes between scheduled scans; 0 = off.")
+    scan_schedule_mode: Literal["twin", "passive", "passive_and_verify"] = "passive"
+    scan_schedule_manifest_id: str = ""
+    scan_schedule_snapshot: str = "snapshot_t1_baseline.json"
+
     llm_enabled: bool = False
     llm_provider: Literal["openrouter", "groq"] = "openrouter"
     llm_allow_failover: bool = False

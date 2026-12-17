@@ -23,7 +23,7 @@ from pathlib import Path
 import anyio
 
 from app.config import Settings, get_settings
-from app.layer0_governance.control_room import ControlRoom, control_room
+from app.layer0_governance.control_room import ControlRoom, HaltedError, control_room
 from app.layer0_governance.http_guard import GuardEvent
 from app.layer0_governance.manifest import ManifestError, Scope, manifest_sha256, verify_manifest
 from app.layer1_osint.passive_ct_dns import CollectorStats, SourceMode, build_collector
@@ -87,15 +87,19 @@ def load_batch(
         scan_id=batch.scan_id, manifest_id=manifest_id, mode=mode, status=ScanStatus.RUNNING,
         started_at=utcnow(),
     )
-    store.upsert_scan(scan, batch=batch)
-    try:
-        new_evidence, new_obs = store.put_observations(batch.observations)
-        room.check()
-        graph.ingest(batch)
-    except Exception as exc:
-        failed = scan.model_copy(update={"status": ScanStatus.FAILED, "finished_at": utcnow(), "error": str(exc)})
-        store.upsert_scan(failed, batch=batch)
-        raise
+    with room.track_scan(batch.scan_id):
+        store.upsert_scan(scan, batch=batch)
+        try:
+            new_evidence, new_obs = store.put_observations(batch.observations)
+            room.check()
+            graph.ingest(batch)
+        except HaltedError as exc:
+            record_halted(store, scan, exc, batch=batch)
+            raise
+        except Exception as exc:
+            failed = scan.model_copy(update={"status": ScanStatus.FAILED, "finished_at": utcnow(), "error": str(exc)})
+            store.upsert_scan(failed, batch=batch)
+            raise
     done = scan.model_copy(
         update={"status": ScanStatus.COMPLETED, "finished_at": utcnow(), "observation_count": len(batch.observations)}
     )
@@ -122,24 +126,42 @@ def run_passive_scan(
     cloud-range enrichment of what was found. With ``verify``, the manifest-authorised
     hosts then get the TLS / PQC audit and HTTP fingerprint. Loaded as one batch; every
     contact (allowed, throttled or refused) goes to the audit log."""
-    collector = build_collector(scope, source_mode, folder, room=room)
-    batch = collector.collect(scan_id or f"scan-passive-{uuid.uuid4()}")
-    enricher = build_enricher(scope, source_mode, folder, room=room)
-    batch = enricher.enrich(batch)
-    verification = None
-    if verify:
-        verifier = build_verifier(scope, source_mode, folder, room=room, on_event=_audit_contact(store),
-                                  openssl=openssl, max_hosts=max_verify_hosts)
-
-        async def run() -> ObservationBatch:
-            async with verifier:
-                return await verifier.verify(batch)
-
-        batch = anyio.run(run)
-        verification = verifier.stats
+    scan_id = scan_id or f"scan-passive-{uuid.uuid4()}"
     mode = ScanMode.PASSIVE_AND_VERIFY if verify else ScanMode.PASSIVE
-    result = load_batch(batch, graph, store, manifest_id=scope.manifest.manifest_id, mode=mode, room=room)
+    started = ScanRecord(scan_id=scan_id, manifest_id=scope.manifest.manifest_id, mode=mode,
+                         status=ScanStatus.RUNNING, started_at=utcnow())
+    try:
+        with room.track_scan(scan_id):
+            collector = build_collector(scope, source_mode, folder, room=room)
+            batch = collector.collect(scan_id)
+            enricher = build_enricher(scope, source_mode, folder, room=room)
+            batch = enricher.enrich(batch)
+            verification = None
+            if verify:
+                verifier = build_verifier(scope, source_mode, folder, room=room, on_event=_audit_contact(store),
+                                          openssl=openssl, max_hosts=max_verify_hosts)
+
+                async def run() -> ObservationBatch:
+                    async with verifier:
+                        # A halt cancels verification in flight, not only before the next request.
+                        return await room.run_revocable(verifier.verify(batch), kind="scan")
+
+                batch = anyio.run(run)
+                verification = verifier.stats
+            result = load_batch(batch, graph, store, manifest_id=scope.manifest.manifest_id, mode=mode, room=room)
+    except HaltedError as exc:
+        if store.scan_status(scan_id) != ScanStatus.HALTED:  # load_batch records its own halts
+            record_halted(store, started, exc)
+        raise
     return result, PassiveScanStats(collector.stats, enricher.stats, verification)
+
+
+def record_halted(store: EvidenceStore, scan: ScanRecord, exc: HaltedError, *,
+                  batch: ObservationBatch | None = None) -> None:
+    """Mark a scan stopped by the Control Room (not failed) and audit the cancellation."""
+    halted = scan.model_copy(update={"status": ScanStatus.HALTED, "finished_at": utcnow(), "error": str(exc)})
+    store.upsert_scan(halted, batch=batch)
+    store.audit("worker", "scan.halted", scan.scan_id, {"mode": str(scan.mode), "reason": str(exc)})
 
 
 def _audit_contact(store: EvidenceStore) -> Callable[[GuardEvent], None]:

@@ -16,6 +16,7 @@ import psycopg
 from psycopg.types.json import Json, Jsonb
 
 from app.schemas import (
+    ControlRoomState,
     EvidenceRecord,
     Observation,
     ObservationBatch,
@@ -25,6 +26,10 @@ from app.schemas import (
 )
 
 from .evidence_payload import EvidenceIntegrityError, needs_original_json, verified_payload
+
+
+#: Audit actions for Control Room changes; the latest one is the state restored after a restart.
+CONTROL_HALT, CONTROL_RESUME = "control_room.halt", "control_room.resume"
 
 
 class ObservationConflictError(ValueError):
@@ -224,6 +229,15 @@ class EvidenceStore:
                 "INSERT INTO audit_log (actor, action, target, detail) VALUES (%s, %s, %s, %s)",
                 (actor, action, target, Jsonb(json.loads(json.dumps(detail or {}, default=str)))),
             )
+
+    def last_control_state(self) -> ControlRoomState | None:
+        """The most recent Control Room halt or resume in the audit log, or None if there is none."""
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT detail FROM audit_log WHERE action IN (%s, %s) ORDER BY audit_id DESC LIMIT 1",
+                (CONTROL_HALT, CONTROL_RESUME),
+            ).fetchone()
+        return ControlRoomState.model_validate(row[0]) if row else None
 
     def wipe(self) -> None:
         """Remove all rows (TRUNCATE bypasses the append-only row triggers). Dev and tests only."""
