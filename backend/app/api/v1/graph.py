@@ -14,6 +14,7 @@ from collections.abc import Callable, Iterable
 
 from fastapi import APIRouter, HTTPException, Query, Request
 
+from app.layer2_graph.evidence_store import EvidenceIntegrityError
 from app.layer2_graph.graph_view import GraphView
 from app.layer2_graph.queries import (
     DEFAULT_VENDOR_HOPS,
@@ -27,7 +28,7 @@ from app.layer2_graph.queries import (
     subgraph,
     supply_chain_paths,
 )
-from app.schemas import Environment, Finding, SubgraphResponse
+from app.schemas import Environment, Finding, ScanStatus, SubgraphResponse
 
 router = APIRouter(prefix="/graph", tags=["graph"])
 
@@ -38,11 +39,22 @@ FindingsSource = Callable[[str | None], Iterable[Finding]]
 
 
 def _view(request: Request, scan_id: str | None) -> GraphView:
+    """The requested view, with the drift endpoint's checks: 404 for an unknown scan, 409 for a
+    scan that did not complete (it holds only part of what it would have observed, so an empty
+    or partial graph would mislead) and 409 when its stored evidence fails verification."""
     state = request.app.state
+    if scan_id is not None:
+        status = state.store.scan_status(scan_id)
+        if status is None:
+            raise HTTPException(status_code=404, detail=f"unknown scan: {scan_id}")
+        if status != ScanStatus.COMPLETED:
+            raise HTTPException(status_code=409, detail=f"scan not completed: {scan_id} ({status})")
     try:
         return graph_view(state.graph, state.store, scan_id)
     except UnknownScanError:
         raise HTTPException(status_code=404, detail=f"unknown scan: {scan_id}") from None
+    except EvidenceIntegrityError as exc:
+        raise HTTPException(status_code=409, detail="stored scan evidence failed integrity verification") from exc
 
 
 def _findings(request: Request, scan_id: str | None) -> list[Finding] | None:

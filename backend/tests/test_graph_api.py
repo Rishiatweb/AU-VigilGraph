@@ -25,10 +25,20 @@ AT = dt.datetime(2026, 12, 19, 10, tzinfo=dt.timezone.utc)
 class FakeStore:
     """Scan views are rebuilt from the evidence store; the cumulative view is never asked for here."""
 
-    def __init__(self, *batches: ObservationBatch) -> None:
+    def __init__(self, *batches: ObservationBatch, statuses: dict[str, str] | None = None,
+                 corrupt: bool = False) -> None:
         self.batches = {b.scan_id: b for b in batches}
+        self.statuses = {b.scan_id: "completed" for b in batches} | (statuses or {})
+        self.corrupt = corrupt
+
+    def scan_status(self, scan_id: str) -> str | None:
+        return self.statuses.get(scan_id)
 
     def scan_batch(self, scan_id: str) -> ObservationBatch | None:
+        if self.corrupt:
+            from app.layer2_graph.evidence_store import EvidenceIntegrityError
+
+            raise EvidenceIntegrityError("stored evidence e1 does not match its ID")
         return self.batches.get(scan_id)
 
 
@@ -135,6 +145,23 @@ def test_unknown_scan_is_404(route):
     assert response.status_code == 404 and "nope" in response.json()["detail"]
 
 
+@pytest.mark.parametrize("route", ["subgraph", "supply-chain", "dangling-cnames"])
+@pytest.mark.parametrize("status", ["running", "halted", "failed", "queued"])
+def test_incomplete_scan_is_409(route, status):
+    """[review #89] a scan that did not complete would show an empty or partial graph."""
+    partial = T2.model_copy(update={"scan_id": f"partial-{status}", "observations": []})
+    api = client(FakeStore(T1, partial, statuses={partial.scan_id: status}))
+    response = api.get(f"/api/v1/graph/{route}", params={"scan_id": partial.scan_id})
+    assert response.status_code == 409 and status in response.json()["detail"]
+    assert api.get(f"/api/v1/graph/{route}", params={"scan_id": T1.scan_id}).status_code == 200
+
+
+@pytest.mark.parametrize("route", ["subgraph", "supply-chain", "dangling-cnames"])
+def test_evidence_integrity_failure_is_409_not_500(route):
+    response = client(FakeStore(T1, corrupt=True)).get(f"/api/v1/graph/{route}", params={"scan_id": T1.scan_id})
+    assert response.status_code == 409 and "integrity" in response.json()["detail"]
+
+
 # --- against the databases (integration) -------------------------------------------------------
 
 integration = pytest.mark.skipif(os.environ.get("VIGIL_INTEGRATION") != "1", reason="set VIGIL_INTEGRATION=1")
@@ -173,6 +200,6 @@ def test_graph_routes_on_the_stored_scans(test_stack):
 def test_main_app_serves_the_graph_routes():
     from app.main import app
 
-    paths = {r.path for r in app.routes}
+    paths = set(app.openapi()["paths"])  # included routers carry no .path on newer FastAPI
     assert {"/api/v1/graph/subgraph", "/api/v1/graph/supply-chain", "/api/v1/graph/dangling-cnames"} <= paths
 
