@@ -11,7 +11,10 @@ Python sockets (HTTP clients, the Neo4j driver) except to the two databases, so 
 cannot reach the internet even by mistake. The model gateway's offline
 fallback is exercised once to show what the demo shows without a provider.
 
-**This wipes the graph and evidence store it connects to.** Run it against the demo stack only.
+**This wipes the graph and evidence store it connects to** (the audit log, and with it any
+Control Room halt, is kept). The manifest and both snapshots are checked before anything is
+wiped, and the shared halt is rechecked before every reset and snapshot load. Run it against
+the demo stack only.
 
 Determinism: every graph timestamp comes from the snapshot files, evidence IDs are content
 hashes and the drift engine sorts its output, so the T1 graph, T2 graph and drift digests are
@@ -92,6 +95,21 @@ def preflight(settings, store) -> None:
         raise DemoRefused("LLM_ENABLED is true; the demo runs offline only")
 
 
+def demo_inputs(settings):
+    """Verify the manifest and parse both snapshots *before* anything is wiped."""
+    from app.layer0_governance.manifest import ManifestError, verify_manifest
+    from app.layer1_osint.worker import read_snapshot
+    from app.schemas import SignedManifest
+
+    twin: Path = settings.twin_dir
+    try:
+        signed = SignedManifest.model_validate_json((twin / "signed_manifest.json").read_text(encoding="utf-8"))
+        verify_manifest(signed, settings.trusted_keys)
+        return signed, read_snapshot(twin / T1_FILE), read_snapshot(twin / T2_FILE)
+    except (OSError, ValueError, ManifestError) as exc:
+        raise DemoRefused(f"demo inputs are not usable; nothing was wiped: {exc}") from exc
+
+
 def offline_fallback(settings) -> dict[str, Any]:
     """What the gateway answers with inference disabled: the deterministic offline result."""
     from app.layer0_governance.control_room import ControlRoom
@@ -102,28 +120,33 @@ def offline_fallback(settings) -> dict[str, Any]:
     return {"provider": result.provider, "model": result.model, "prompt_version": result.prompt_version}
 
 
-def run_once(graph, store, settings, *, pause: float = 0, sleep: Callable[[float], None] = time.sleep,
+def run_once(graph, store, settings, inputs, room, *, pause: float = 0, sleep: Callable[[float], None] = time.sleep,
              log: Callable[[str], None] = lambda _: None) -> dict[str, Any]:
-    """Reset, T1, check and score, pause, T2, drift. Returns the report; ``problems`` lists failures."""
+    """Reset, T1, check and score, pause, T2, drift. Returns the report; ``problems`` lists failures.
+
+    ``room`` is attached to the store: the shared halt is rechecked before the reset and before each
+    snapshot load (and by ``load_batch`` itself), so a halt issued during the pause stops the run."""
     from scripts.check_t1_seed import checkpoint, graph_problems, graph_summary, read_db_batch, read_graph, \
         row_problems
 
     from app.api.v1.drift import load_cmdb, organisation_key
-    from app.layer0_governance.control_room import ControlRoom
-    from app.layer1_osint.worker import load_batch, read_snapshot, register_manifest
+    from app.layer0_governance.manifest import manifest_sha256
+    from app.layer1_osint.worker import load_batch
     from app.layer3_risk.drift_engine import diff_batches
 
     twin: Path = settings.twin_dir
-    room = ControlRoom()  # this process's work; the persisted halt was checked in preflight
+    signed, t1, t2 = inputs
     problems: list[str] = []
     report: dict[str, Any] = {"problems": problems}
 
-    log("reset: wiping the demo graph and evidence store")
+    room.check()
+    log("reset: wiping the demo graph and evidence store (the audit log and its halts are kept)")
     graph.wipe()
-    store.wipe()
-    manifest_id = register_manifest(twin / "signed_manifest.json", store, settings.trusted_keys)
+    store.wipe(keep_audit=True)
+    store.save_manifest(signed, manifest_sha256(signed))
+    manifest_id = signed.manifest.manifest_id
 
-    t1, t2 = read_snapshot(twin / T1_FILE), read_snapshot(twin / T2_FILE)
+    room.check()
     log(f"T1: loading {len(t1.observations)} observations")
     loaded = load_batch(t1, graph, store, manifest_id=manifest_id, room=room)
     stored_t1 = read_db_batch(store, t1, problems)
@@ -137,6 +160,7 @@ def run_once(graph, store, settings, *, pause: float = 0, sleep: Callable[[float
         log(f"pause: {pause:g} s before T2")
         sleep(pause)
 
+    room.check()
     log(f"T2: loading {len(t2.observations)} observations")
     loaded = load_batch(t2, graph, store, manifest_id=manifest_id, room=room)
     nodes, edges = read_graph(graph)
@@ -173,28 +197,52 @@ def digests(report: dict[str, Any]) -> dict[str, Any]:
 def run_demo(graph, store, settings, *, runs: int = 1, pause: float = 0, write_expected: bool = False,
              sleep: Callable[[float], None] = time.sleep, log: Callable[[str], None] = lambda _: None,
              allowed: set[tuple[str, int]] | None = None) -> dict[str, Any]:
-    """``allowed``: the database endpoints the egress guard lets through (default: from settings)."""
+    """``allowed``: the database endpoints the egress guard lets through (default: from settings).
+    A halt during the demo stops it: ``halted`` gives the reason and the remaining runs are skipped."""
+    from app.layer0_governance.control_room import ControlRoom, HaltedError
+
     preflight(settings, store)
-    out: dict[str, Any] = {"runs": [], "problems": []}
+    inputs = demo_inputs(settings)
+    room = ControlRoom()
+    room.attach(store, sync_every=0)  # every check reads the shared state: halts from the API count
+    out: dict[str, Any] = {"runs": [], "problems": [], "halted": None}
     out["offline_fallback"] = offline_fallback(settings)
     if out["offline_fallback"]["provider"] != "offline":
         out["problems"].append("the model gateway did not fall back to its offline answer")
-    with egress_guard(allowed if allowed is not None else database_endpoints(settings)) as refused:
-        for i in range(runs):
-            log(f"run {i + 1} of {runs}")
-            report = run_once(graph, store, settings, pause=pause, sleep=sleep, log=log)
-            out["runs"].append(report)
-            out["problems"].extend(f"run {i + 1}: {p}" for p in report["problems"])
+    refused: list[str] = []
+    try:
+        with egress_guard(allowed if allowed is not None else database_endpoints(settings)) as attempts:
+            refused = attempts
+            for i in range(runs):
+                log(f"run {i + 1} of {runs}")
+                report = run_once(graph, store, settings, inputs, room, pause=pause, sleep=sleep, log=log)
+                out["runs"].append(report)
+                out["problems"].extend(f"run {i + 1}: {p}" for p in report["problems"])
+    except HaltedError as exc:
+        out["halted"] = str(exc)
+        out["problems"].append(f"halted: {exc}")
+        log(f"halted: {exc}")
+    finally:
+        room.detach()
     out["egress_refused"] = refused
     if refused:
         out["problems"].append(f"outbound connections attempted: {refused}")
     results = [digests(r) for r in out["runs"]]
+    if len(results) < runs:
+        out["problems"].append(f"only {len(results)} of {runs} runs finished")
     if any(r != results[0] for r in results[1:]):
         out["problems"].append("repeat runs differ")
+    out["result"] = results[0] if results else None
     expected_path = settings.twin_dir / EXPECTED_FILE
     if write_expected:
-        expected_path.write_text(json.dumps(results[0], indent=2) + "\n", encoding="utf-8")
-        out["expected"] = "written"
+        # Only a clean run may become the approved baseline.
+        if out["problems"]:
+            out["expected"] = "not written: the run reported problems"
+        else:
+            expected_path.write_text(json.dumps(results[0], indent=2) + "\n", encoding="utf-8")
+            out["expected"] = "written"
+    elif not results:
+        out["expected"] = "not compared"
     elif expected_path.is_file():
         expected = json.loads(expected_path.read_text(encoding="utf-8"))
         out["expected"] = "match" if results[0] == expected else "differs"
@@ -203,7 +251,6 @@ def run_demo(graph, store, settings, *, runs: int = 1, pause: float = 0, write_e
     else:
         out["expected"] = "missing"
         out["problems"].append(f"{EXPECTED_FILE} not found; approve a run with --write-expected")
-    out["result"] = results[0]
     return out
 
 
@@ -229,9 +276,9 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     finally:
         graph.close()
-    print(json.dumps({k: v for k, v in out.items() if k != "runs"} | {"last_run": out["runs"][-1]}, indent=2,
-                     default=str))
-    return 1 if out["problems"] else 0
+    print(json.dumps({k: v for k, v in out.items() if k != "runs"}
+                     | {"last_run": out["runs"][-1] if out["runs"] else None}, indent=2, default=str))
+    return 3 if out["halted"] else 1 if out["problems"] else 0
 
 
 if __name__ == "__main__":

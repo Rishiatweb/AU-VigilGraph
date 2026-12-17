@@ -78,6 +78,30 @@ def test_database_endpoints_come_from_settings():
     assert database_endpoints(cfg) == {("neo4j", 7687), ("postgres", 5432)}
 
 
+def test_inputs_are_checked_before_anything_is_wiped(tmp_path):
+    """[review #98] a missing manifest refuses the demo with both stores untouched."""
+    import shutil
+
+    from scripts.run_demo import run_demo
+
+    for name in ("snapshot_t1_baseline.json", "snapshot_t2_drift.json"):
+        shutil.copy(TWIN / name, tmp_path / name)  # no signed_manifest.json
+
+    class Untouched:
+        wiped = False
+
+        def wipe(self, **_):
+            self.wiped = True
+
+        def last_control_state(self):
+            return None
+
+    graph, store = Untouched(), Untouched()
+    with pytest.raises(DemoRefused, match="nothing was wiped"):
+        run_demo(graph, store, Settings(_env_file=None, llm_enabled=False, twin_dir=tmp_path))
+    assert not graph.wiped and not store.wiped
+
+
 # --- against the test databases (integration) --------------------------------------------------
 
 integration = pytest.mark.skipif(os.environ.get("VIGIL_INTEGRATION") != "1", reason="set VIGIL_INTEGRATION=1")
@@ -106,3 +130,42 @@ def test_two_runs_match_each_other_and_the_approved_result(test_stack):
                 ControlRoomState(halted=True, reason="Demo stop", requested_by="operator").model_dump(mode="json"))
     with pytest.raises(DemoRefused):
         run_demo(graph, store, get_settings(), allowed=allowed)
+
+
+def twin_copy(tmp_path: Path) -> Path:
+    import shutil
+
+    shutil.copytree(TWIN, tmp_path / "twin", ignore=shutil.ignore_patterns("recordings"))
+    return tmp_path / "twin"
+
+
+@pytest.mark.integration
+@integration
+def test_halt_during_the_pause_stops_the_demo_and_survives_the_reset(test_stack, tmp_path):
+    """[review #98] a halt issued (by the API) during the T1 pause stops T2 and is not erased;
+    --write-expected keeps the approved file when the run reports problems."""
+    from tests.conftest import TEST_DATABASE_URL, TEST_NEO4J_URI
+
+    from app.config import get_settings
+    from app.layer0_governance.control_room import ControlRoom
+    from scripts.run_demo import run_demo
+
+    graph, store, _ = test_stack
+    allowed = {(urlsplit(u).hostname, urlsplit(u).port) for u in (TEST_NEO4J_URI, TEST_DATABASE_URL)}
+    twin = twin_copy(tmp_path)
+    approved = (twin / "demo_expected.json").read_bytes()
+    api_room = ControlRoom()
+    api_room.attach(store)
+
+    def operator_halts(_seconds):
+        api_room.halt("Demo stop", "operator")
+
+    t2 = load("snapshot_t2_drift.json")
+    out = run_demo(graph, store, get_settings().model_copy(update={"twin_dir": twin}), runs=2, pause=5,
+                   sleep=operator_halts, write_expected=True, allowed=allowed)
+    assert out["halted"] and "Demo stop" in out["halted"] and out["runs"] == []
+    assert store.scan_status(t2.scan_id) is None  # T2 never loaded
+    assert store.last_control_state().halted  # the halt record is still there
+    assert out["expected"].startswith("not written") and (twin / "demo_expected.json").read_bytes() == approved
+    with pytest.raises(DemoRefused, match="Demo stop"):  # and the next demo refuses to start
+        run_demo(graph, store, get_settings().model_copy(update={"twin_dir": twin}), allowed=allowed)
