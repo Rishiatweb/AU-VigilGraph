@@ -9,6 +9,7 @@ from app.config import Settings, get_settings
 from app.layer3_risk.demo_reference import load_scenario, public_example_bytes
 from app.layer3_risk.risk_scorer import score_risk
 from app.schemas import RiskInputs
+from scripts.check_reference_coverage import coverage_report
 
 
 def test_offline_scoring_examples_and_provenance():
@@ -56,6 +57,36 @@ def test_snapshot_change_is_detected(tmp_path):
     (tmp_path / "advisories.json").write_bytes(b"{}")
     with pytest.raises(ValueError, match="digest"):
         public_example_bytes(tmp_path)
+    with pytest.raises(ValueError, match="digest"):
+        coverage_report(tmp_path)
+
+
+def test_public_product_gaps_are_unknown_and_source_dates_are_preserved():
+    report = coverage_report()
+    public = report["public_scoring_only"]
+    assert [(row["cve_id"], row["nvd_modified"]) for row in public["records"]] == [
+        ("CVE-2021-44228", "2026-08-11T19:33:44.513"),
+        ("CVE-2021-45105", "2026-08-25T16:28:27.310"),
+    ]
+    assert public["kev_catalog_version"] == "2026.12.11"
+    assert public["kev_published"] == "2026-12-11T20:18:40.5654Z"
+    for row in public["records"]:
+        assert row["product_metadata"] == "missing" and row["product_match"] == "unknown"
+        assert row["epss_date"] == "2026-12-12"
+        for timestamp in (row["nvd_retrieved_at"], public["first_retrieved_at"], public["kev_retrieved_at"]):
+            assert datetime.fromisoformat(timestamp).date() == date(2026, 12, 13)
+    assert "finbank_demo" not in json.dumps(public)
+    assert "evidence_ids" not in json.dumps(report)
+
+
+def test_fictional_reference_covers_only_the_exact_example_version():
+    example = coverage_report()["fictional_product_example"]
+    assert example["synthetic"] is True and example["advisory_id"] == "DEMO-UI-001"
+    assert example["as_of"] == "2026-12-12"
+    assert [(item["technology_key"].split(":")[5], item["product_match"]) for item in example["examples"]] == [
+        ("1.0", "match"), ("1.1", "no_match"),
+    ]
+    assert "CVE-" not in json.dumps(example)
 
 
 def test_independent_scenario():
