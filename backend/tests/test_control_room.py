@@ -31,6 +31,8 @@ class FakeStore:
         self.room, self.halt_on_put, self.last = room, halt_on_put, last
         self.scans: dict[str, ScanRecord] = {}
         self.events: list[tuple] = []
+        self.fail_audit = False
+        self.on_put = None
 
     def upsert_scan(self, scan, *, batch=None):
         self.scans[scan.scan_id] = scan
@@ -42,20 +44,28 @@ class FakeStore:
     def put_observations(self, observations):
         if self.halt_on_put:
             self.room.halt("Operator stop", "operator")
+        if self.on_put:
+            self.on_put()
         return 0, 0
 
     def audit(self, actor, action, target=None, detail=None):
+        if self.fail_audit:
+            raise ConnectionError("audit log unavailable")
         self.events.append((actor, action, target, detail or {}))
+        if action.startswith("control_room."):
+            self.last = ControlRoomState.model_validate(detail)
 
     def last_control_state(self):
         return self.last
 
 
 class FakeGraph:
-    def __init__(self) -> None:
-        self.ingested = 0
+    def __init__(self, during_ingest=None) -> None:
+        self.ingested, self.during_ingest = 0, during_ingest
 
     def ingest(self, batch):
+        if self.during_ingest:
+            self.during_ingest()
         self.ingested += 1
 
     def counts(self):
@@ -183,6 +193,28 @@ def test_passive_scan_started_during_a_halt_is_recorded_as_halted():
     assert [e[1] for e in store.events] == ["scan.halted"]
 
 
+def test_halt_during_ingestion_is_never_completed():
+    """[review #97] graph.ingest does not check the room; the ticket check after it does."""
+    room, store = ControlRoom(), FakeStore()
+    graph = FakeGraph(during_ingest=lambda: room.halt("Operator stop", "operator"))
+    with pytest.raises(HaltedError):
+        load_batch(T1, graph, store, manifest_id="m", room=room)
+    assert store.scans[T1.scan_id].status is ScanStatus.HALTED
+    assert not [e for e in store.events if e[1] == "scan.loaded"]
+
+
+def test_quick_halt_and_resume_still_stops_the_interrupted_scan():
+    """[review #97] a resume does not revive a scan the halt interrupted."""
+    room, store, graph = ControlRoom(), FakeStore(), FakeGraph()
+    store.on_put = lambda: (room.halt("Operator stop", "operator"), room.resume("operator"))
+    with pytest.raises(HaltedError, match="interrupted scan"):
+        load_batch(T1, graph, store, manifest_id="m", room=room)
+    assert not room.halted and graph.ingested == 0
+    assert store.scans[T1.scan_id].status is ScanStatus.HALTED
+    load_batch(T1, graph, FakeStore(), manifest_id="m", room=room)  # a new run proceeds after resume
+    assert graph.ingested == 1
+
+
 # --- API and audit ------------------------------------------------------------------------------
 
 
@@ -196,7 +228,7 @@ def api(room: ControlRoom, store=None, scheduler=None) -> TestClient:
 
 def test_routes_halt_resume_and_audit_every_change():
     room, store = ControlRoom(), FakeStore()
-    control_room_api.connect_audit(room, store)
+    room.attach(store, sync_every=0)
     client = api(room, store)
     assert client.get("/api/v1/control-room").json()["halted"] is False
     halted = client.post("/api/v1/control-room/halt", json={"reason": "Demo stop", "requested_by": "operator"})
@@ -214,14 +246,106 @@ def test_halt_survives_a_restart():
     before = ControlRoomState(halted=True, reason="Demo stop", requested_by="operator",
                               changed_at=dt.datetime(2026, 12, 18, tzinfo=dt.timezone.utc))
     room, store = ControlRoom(), FakeStore(last=before)
-    control_room_api.connect_audit(room, store)
+    room.attach(store)
     assert room.halted and room.state().reason == "Demo stop"
-    assert store.events == []  # restoring is not a new change
+    assert store.events == []  # adopting the persisted state is not a new change
     with pytest.raises(HaltedError):
         room.check()
     resumed = ControlRoom()
-    control_room_api.connect_audit(resumed, FakeStore(last=before.model_copy(update={"halted": False})))
+    resumed.attach(FakeStore(last=before.model_copy(update={"halted": False})))
     assert not resumed.halted
+
+
+def test_failed_resume_write_keeps_the_room_halted():
+    """[review #97] a resume is applied only after it is recorded."""
+    room, store = ControlRoom(), FakeStore()
+    room.attach(store, sync_every=0)
+    room.halt("Demo stop", "operator")
+    store.fail_audit = True
+    with pytest.raises(ConnectionError):
+        room.resume("operator")
+    assert room.halted and store.last.halted
+    client = api(room, store)
+    response = client.post("/api/v1/control-room/resume", json={"requested_by": "operator"})
+    assert response.status_code == 503 and "still halted" in response.json()["detail"]
+    assert client.get("/api/v1/control-room").json()["halted"] is True
+    # A failed halt write still stops work locally (stopping is the safe direction).
+    other, broken = ControlRoom(), FakeStore()
+    broken.fail_audit = True
+    other.attach(broken, sync_every=0)
+    halted = api(other, broken).post("/api/v1/control-room/halt", json={"reason": "Stop now", "requested_by": "op"})
+    assert halted.status_code == 503 and other.halted
+    with pytest.raises(HaltedError):
+        other.check()  # the stale persisted "not halted" does not undo the local halt
+
+
+def test_halt_during_a_resume_write_wins():
+    """[review #97] writes are serialised and a halt that arrives meanwhile is kept."""
+    room, store = ControlRoom(), FakeStore()
+    room.attach(store, sync_every=0)
+    room.halt("First stop", "operator")
+    writing, release = threading.Event(), threading.Event()
+    audit = store.audit
+
+    def slow_audit(*args):
+        if args[1] == "control_room.resume":
+            writing.set()
+            release.wait(5)
+        audit(*args)
+
+    store.audit = slow_audit
+    resumer = threading.Thread(target=room.resume, args=("operator",))
+    resumer.start()
+    writing.wait(5)
+    halter = threading.Thread(target=room.halt, args=("Second stop", "operator"))
+    halter.start()
+    time.sleep(0.05)
+    assert room.halted  # the halt applied at once, while the resume was still being written
+    release.set()
+    resumer.join(5)
+    halter.join(5)
+    assert room.halted and room.state().reason == "Second stop"
+    assert [e[1] for e in store.events][-2:] == ["control_room.resume", "control_room.halt"]  # in order
+    assert store.last.halted
+
+
+def test_standalone_worker_obeys_a_halt_persisted_by_another_process():
+    """[review #97] a worker process adopts the shared halt at start and during a scan."""
+    halted = ControlRoomState(halted=True, reason="API stop", requested_by="operator", changed_at=dt.datetime.now(
+        dt.timezone.utc))
+    worker_room, store = ControlRoom(), FakeStore(last=halted)
+    worker_room.attach(store, sync_every=0)
+    with pytest.raises(HaltedError, match="API stop"):
+        load_batch(T1, FakeGraph(), store, manifest_id="m", room=worker_room)
+
+    # Mid-scan: the API process records a halt while this worker writes observations.
+    worker_room, store, graph = ControlRoom(), FakeStore(), FakeGraph()
+    worker_room.attach(store, sync_every=0)
+    store.on_put = lambda: setattr(store, "last", halted.model_copy(update={"changed_at": dt.datetime.now(
+        dt.timezone.utc)}))
+    with pytest.raises(HaltedError):
+        load_batch(T1, graph, store, manifest_id="m", room=worker_room)
+    assert graph.ingested == 0 and store.scans[T1.scan_id].status is ScanStatus.HALTED
+
+
+def test_worker_cli_exits_when_halted(monkeypatch, capsys):
+    from app.layer0_governance import control_room as module
+    from app.layer1_osint import worker
+
+    halted = ControlRoomState(halted=True, reason="API stop", requested_by="operator",
+                              changed_at=dt.datetime.now(dt.timezone.utc))
+    store, graph = FakeStore(last=halted), FakeGraph()
+    graph.close = lambda: None
+    store.get_manifest = lambda _id: None
+    monkeypatch.setattr(worker, "clients", lambda settings: (graph, store))
+    monkeypatch.setattr(worker, "register_manifest", lambda *a: "m")
+    saved = module.control_room.state()
+    try:
+        assert worker.main(["seed", str(TWIN / "snapshot_t1_baseline.json")]) == 3
+    finally:
+        module.control_room.detach()
+        module.control_room._state = saved
+    assert "API stop" in capsys.readouterr().err and graph.ingested == 0
 
 
 def test_trigger_during_halt_is_409():
@@ -314,9 +438,52 @@ def test_schedule_route():
 def test_main_app_serves_the_control_room():
     from app.main import app
 
-    paths = {r.path for r in app.routes}
+    paths = set(app.openapi()["paths"])  # included routers carry no .path on newer FastAPI
     assert {"/api/v1/control-room", "/api/v1/control-room/halt", "/api/v1/control-room/resume",
             "/api/v1/scans/schedule"} <= paths
+
+
+def test_scheduler_survives_audit_failures():
+    """[review #97] a failed start audit skips the run; the next interval retries."""
+    room, clock, calls = ControlRoom(), Clock(), []
+    store = FakeStore()
+    s = ScanScheduler(lambda: calls.append(1) or ScanRecord(scan_id="s", manifest_id="m", mode="twin",
+                                                            status="completed"),
+                      dt.timedelta(minutes=10), room=room, audit=store.audit, mode="twin", now=clock)
+    store.fail_audit = True
+    assert s.tick() == "failed" and calls == []
+    assert "start not audited" in s.state().last_error and s.state().runs == 0
+    store.fail_audit = False
+    clock.t += dt.timedelta(minutes=10)
+    assert s.tick() == "completed" and calls == [1]
+    # A finish audit that fails is reported, not raised.
+    clock.t += dt.timedelta(minutes=10)
+    room.halt("Demo stop", "operator")
+    store.fail_audit = True
+    assert s.tick() == "skipped_halted"
+
+
+def test_scheduler_loop_reports_errors_and_stops_on_cancel():
+    room, clock = ControlRoom(), Clock()
+    s = scheduler(lambda: None, room, [], clock)
+    ticks = []
+
+    def broken_tick():
+        ticks.append(1)
+        raise RuntimeError("database gone")
+
+    s.tick = broken_tick
+
+    async def main():
+        task = asyncio.create_task(s.serve(poll_seconds=0.01))
+        await asyncio.sleep(0.1)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+    asyncio.run(main())
+    assert len(ticks) > 1  # the loop kept going after the first failure
+    assert s.state().last_outcome == "failed" and "database gone" in s.state().last_error
 
 
 # --- against the databases (integration) -------------------------------------------------------
@@ -341,7 +508,7 @@ def test_halt_is_persisted_and_scheduled_twin_scan_respects_it(test_stack):
 
     graph, store, manifest_id = test_stack
     room = ControlRoom()
-    control_room_api.connect_audit(room, store)
+    room.attach(store, sync_every=0)
     settings = get_settings().model_copy(update={"scan_schedule_minutes": 5, "scan_schedule_mode": "twin",
                                                  "scan_schedule_manifest_id": manifest_id})
     state = SimpleNamespace(settings=settings, graph=graph, store=store, room=room)
@@ -352,7 +519,7 @@ def test_halt_is_persisted_and_scheduled_twin_scan_respects_it(test_stack):
     s._state.next_run_at = None  # due again
     assert s.tick() == "skipped_halted"
     restarted = ControlRoom()
-    control_room_api.connect_audit(restarted, store)  # a new process reads the audit log
+    restarted.attach(store)  # a new process reads the audit log
     assert restarted.halted and restarted.state().reason == "Demo stop"
 
     room.resume("operator")

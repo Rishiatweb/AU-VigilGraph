@@ -26,7 +26,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     graph, store = clients(settings)  # also applies Neo4j constraints
     app.state.settings, app.state.graph, app.state.store = settings, graph, store
     app.state.room = control_room
-    persist = control_room_api.connect_audit(control_room, store)  # restores a halt from before a restart
+    control_room.attach(store)  # shares halts with workers; restores one from before a restart
     app.state.llm = Gateway(settings, room=control_room, audit=store.audit)
     app.state.scheduler = scans.build_scheduler(app.state)
     schedule = asyncio.create_task(app.state.scheduler.serve()) if app.state.scheduler else None
@@ -37,7 +37,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             schedule.cancel()
             with contextlib.suppress(asyncio.CancelledError):
                 await schedule
-        control_room.remove_listener(persist)
+        control_room.detach()
         graph.close()
 
 

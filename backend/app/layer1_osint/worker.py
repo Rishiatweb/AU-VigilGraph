@@ -87,12 +87,13 @@ def load_batch(
         scan_id=batch.scan_id, manifest_id=manifest_id, mode=mode, status=ScanStatus.RUNNING,
         started_at=utcnow(),
     )
-    with room.track_scan(batch.scan_id):
+    with room.track_scan(batch.scan_id) as ticket:
         store.upsert_scan(scan, batch=batch)
         try:
             new_evidence, new_obs = store.put_observations(batch.observations)
-            room.check()
+            ticket.check()  # an interrupted scan stays interrupted, even after a quick resume
             graph.ingest(batch)
+            ticket.check()  # a halt during ingestion: never record the scan as completed
         except HaltedError as exc:
             record_halted(store, scan, exc, batch=batch)
             raise
@@ -100,10 +101,9 @@ def load_batch(
             failed = scan.model_copy(update={"status": ScanStatus.FAILED, "finished_at": utcnow(), "error": str(exc)})
             store.upsert_scan(failed, batch=batch)
             raise
-    done = scan.model_copy(
-        update={"status": ScanStatus.COMPLETED, "finished_at": utcnow(), "observation_count": len(batch.observations)}
-    )
-    store.upsert_scan(done, batch=batch)
+        done = scan.model_copy(update={"status": ScanStatus.COMPLETED, "finished_at": utcnow(),
+                                       "observation_count": len(batch.observations)})
+        store.upsert_scan(done, batch=batch)
     store.audit("worker", "scan.loaded", batch.scan_id,
                 {"snapshot_id": batch.snapshot_id, "observations": len(batch.observations)})
     return LoadResult(batch.scan_id, len(batch.observations), new_evidence, new_obs, graph.counts())
@@ -131,11 +131,13 @@ def run_passive_scan(
     started = ScanRecord(scan_id=scan_id, manifest_id=scope.manifest.manifest_id, mode=mode,
                          status=ScanStatus.RUNNING, started_at=utcnow())
     try:
-        with room.track_scan(scan_id):
+        with room.track_scan(scan_id) as ticket:
             collector = build_collector(scope, source_mode, folder, room=room)
             batch = collector.collect(scan_id)
+            ticket.check()
             enricher = build_enricher(scope, source_mode, folder, room=room)
             batch = enricher.enrich(batch)
+            ticket.check()
             verification = None
             if verify:
                 verifier = build_verifier(scope, source_mode, folder, room=room, on_event=_audit_contact(store),
@@ -148,6 +150,7 @@ def run_passive_scan(
 
                 batch = anyio.run(run)
                 verification = verifier.stats
+                ticket.check()
             result = load_batch(batch, graph, store, manifest_id=scope.manifest.manifest_id, mode=mode, room=room)
     except HaltedError as exc:
         if store.scan_status(scan_id) != ScanStatus.HALTED:  # load_batch records its own halts
@@ -198,45 +201,55 @@ def main(argv: list[str] | None = None) -> int:
 
     settings = get_settings()
     graph, store = clients(settings)
+    # Obey the halt shared through PostgreSQL: one issued before or during this run stops it.
+    control_room.attach(store)
     try:
-        if args.command == "reset":
-            graph.wipe()
-            store.wipe()
-            print("graph and evidence store wiped")
-            return 0
-        if args.command == "scan":
-            try:
-                manifest_id = register_manifest(
-                    args.manifest or settings.twin_dir / "signed_manifest.json", store, settings.trusted_keys
-                )
-            except (ValueError, ManifestError) as exc:
-                print(f"error: {exc}", file=sys.stderr)
-                return 1
-            signed = store.get_manifest(manifest_id)
-            assert signed is not None
-            source_mode, folder = (
-                (SourceMode.REPLAY, args.replay) if args.replay
-                else (SourceMode.RECORD, args.record) if args.record
-                else (SourceMode.LIVE, None)
-            )
-            result, stats = run_passive_scan(Scope(signed.manifest), graph, store, scan_id=args.scan_id,
-                                             source_mode=source_mode, folder=folder, verify=args.verify,
-                                             openssl=settings.openssl_bin, max_verify_hosts=settings.verify_max_hosts)
-            print(json.dumps({**result.__dict__, **asdict(stats)}, indent=2))
-            return 0
+        return _run_command(args, settings, graph, store)
+    except HaltedError as exc:
+        print(f"halted: {exc}", file=sys.stderr)
+        return 3
+    finally:
+        control_room.detach()
+        graph.close()
+
+
+def _run_command(args: argparse.Namespace, settings: Settings, graph: GraphClient, store: EvidenceStore) -> int:
+    if args.command == "reset":
+        graph.wipe()
+        store.wipe(keep_audit=True)  # the audit log, and any halt in it, survives a reset
+        print("graph and evidence store wiped; audit log kept")
+        return 0
+    if args.command == "scan":
         try:
-            batch = read_snapshot(args.snapshot)
             manifest_id = register_manifest(
                 args.manifest or settings.twin_dir / "signed_manifest.json", store, settings.trusted_keys
             )
         except (ValueError, ManifestError) as exc:
             print(f"error: {exc}", file=sys.stderr)
             return 1
-        result = load_batch(batch, graph, store, manifest_id=manifest_id)
-        print(json.dumps(result.__dict__, indent=2))
+        signed = store.get_manifest(manifest_id)
+        assert signed is not None
+        source_mode, folder = (
+            (SourceMode.REPLAY, args.replay) if args.replay
+            else (SourceMode.RECORD, args.record) if args.record
+            else (SourceMode.LIVE, None)
+        )
+        result, stats = run_passive_scan(Scope(signed.manifest), graph, store, scan_id=args.scan_id,
+                                         source_mode=source_mode, folder=folder, verify=args.verify,
+                                         openssl=settings.openssl_bin, max_verify_hosts=settings.verify_max_hosts)
+        print(json.dumps({**result.__dict__, **asdict(stats)}, indent=2))
         return 0
-    finally:
-        graph.close()
+    try:
+        batch = read_snapshot(args.snapshot)
+        manifest_id = register_manifest(
+            args.manifest or settings.twin_dir / "signed_manifest.json", store, settings.trusted_keys
+        )
+    except (ValueError, ManifestError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    result = load_batch(batch, graph, store, manifest_id=manifest_id)
+    print(json.dumps(result.__dict__, indent=2))
+    return 0
 
 
 if __name__ == "__main__":

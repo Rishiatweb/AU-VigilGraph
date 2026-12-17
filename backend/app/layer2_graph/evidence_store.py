@@ -25,11 +25,9 @@ from app.schemas import (
     content_hash,
 )
 
+from app.layer0_governance.control_room import CONTROL_HALT, CONTROL_RESUME
+
 from .evidence_payload import EvidenceIntegrityError, needs_original_json, verified_payload
-
-
-#: Audit actions for Control Room changes; the latest one is the state restored after a restart.
-CONTROL_HALT, CONTROL_RESUME = "control_room.halt", "control_room.resume"
 
 
 class ObservationConflictError(ValueError):
@@ -239,8 +237,12 @@ class EvidenceStore:
             ).fetchone()
         return ControlRoomState.model_validate(row[0]) if row else None
 
-    def wipe(self) -> None:
-        """Remove all rows (TRUNCATE bypasses the append-only row triggers). Dev and tests only."""
+    def wipe(self, *, keep_audit: bool = False) -> None:
+        """Remove all rows (TRUNCATE bypasses the append-only row triggers). Dev and tests only.
+
+        ``keep_audit`` keeps the audit log, and with it the Control Room history: a reset must not
+        lift a halt. Tests wipe it to start from a clean state."""
+        tables = "findings, observations, evidence, scans, manifests" + ("" if keep_audit else ", audit_log")
         with self._connect() as conn:
-            conn.execute("TRUNCATE audit_log, findings, observations, evidence, scans, manifests RESTART IDENTITY")
+            conn.execute(f"TRUNCATE {tables} RESTART IDENTITY")
 

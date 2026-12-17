@@ -61,18 +61,22 @@ class ScanScheduler:
         if state.next_run_at is not None and now < state.next_run_at:
             return None
         state.next_run_at = now + self.interval
+        self.room.refresh()  # a halt issued by another process counts too
         if self.room.halted:
             state.skipped += 1
-            self.audit("scheduler", "schedule.skipped", state.mode,
-                       {"reason": "halted", "halt_reason": self.room.state().reason})
+            self._audit("schedule.skipped", {"reason": "halted", "halt_reason": self.room.state().reason})
             return self._finish("skipped_halted", now)
         if not self._running.acquire(blocking=False):
             state.skipped += 1
-            self.audit("scheduler", "schedule.skipped", state.mode, {"reason": "previous run still going"})
+            self._audit("schedule.skipped", {"reason": "previous run still going"})
             return self._finish("skipped_running", now)
         try:
+            # No unaudited scan: if the start cannot be recorded, skip this run and retry next interval.
+            try:
+                self.audit("scheduler", "schedule.started", state.mode, {})
+            except Exception as exc:
+                return self._finish("failed", now, error=f"start not audited, run skipped: {type(exc).__name__}: {exc}")
             state.runs += 1
-            self.audit("scheduler", "schedule.started", state.mode, {})
             try:
                 record = self.job()
             except HaltedError as exc:
@@ -83,6 +87,14 @@ class ScanScheduler:
         finally:
             self._running.release()
 
+    def _audit(self, action: str, detail: dict) -> str | None:
+        """Best-effort audit of the schedule's own bookkeeping; returns the error, if any."""
+        try:
+            self.audit("scheduler", action, self._state.mode, detail)
+        except Exception as exc:
+            return f"audit of {action} failed: {type(exc).__name__}: {exc}"
+        return None
+
     def _finish(self, outcome: Outcome, at: datetime, *, scan_id: str | None = None,
                 error: str | None = None) -> Outcome:
         state = self._state
@@ -90,11 +102,19 @@ class ScanScheduler:
         if scan_id is not None:
             state.last_scan_id = scan_id
         if outcome not in ("skipped_halted", "skipped_running"):
-            self.audit("scheduler", f"schedule.{outcome}", state.mode, {"scan_id": scan_id, "error": error})
+            failed = self._audit(f"schedule.{outcome}", {"scan_id": scan_id, "error": error})
+            if failed:
+                state.last_error = "; ".join(filter(None, (error, failed)))
         return outcome
 
     async def serve(self, poll_seconds: float = 5.0) -> None:
-        """Background loop: wake up, run the job in a thread when due, repeat until cancelled."""
+        """Background loop: wake up, run the job in a thread when due, repeat until cancelled.
+        An unexpected error is reported in the state and the loop carries on; cancelling the
+        task (API shutdown) still stops it."""
         while True:
-            await asyncio.to_thread(self.tick)
+            try:
+                await asyncio.to_thread(self.tick)
+            except Exception as exc:
+                self._state.last_outcome = "failed"
+                self._state.last_error = f"scheduler tick failed: {type(exc).__name__}: {exc}"
             await asyncio.sleep(poll_seconds)
