@@ -59,7 +59,7 @@ The [CMDB](demo_twin/cmdb_inventory.csv) deliberately omits three hosts. The 29 
 
 ## Exposure dashboard
 
-The dashboard defaults to committed synthetic T1 data and provides six inventory views for assets, APIs, infrastructure, vulnerabilities, third parties and CMDB gaps. With the backend running and completed scans available, choose a stored scan to review its findings and source evidence or compare two scans. A CMDB gap is a candidate for ownership review. Unknown TLS readiness stays unknown when no endpoint measurement is available. See the [dashboard guide](frontend/README.md).
+The dashboard defaults to committed synthetic T1 data and provides six inventory views for assets, APIs, infrastructure, vulnerabilities, third parties and CMDB gaps. With the backend running and completed scans available, choose a stored scan to review its findings and source evidence or compare two scans. A CMDB gap is a candidate for ownership review. Unknown TLS readiness stays unknown when no endpoint measurement is available. The threat activity panel shows time-scoped synthetic leads beside the unchanged baseline score. See the [dashboard guide](frontend/README.md) and [threat review priority contract](docs/contracts/threat-review-priority.md).
 
 The risk score uses the documented rules and evidence. The ML comparison is an offline evaluation, not an input to production scores. Keep lead correlation, analyst review and simulated outcomes distinct from observed evidence. The [delivery tracker](https://github.com/Rishiatweb/AU-VigilGraph/issues/28) tracks the remaining work.
 

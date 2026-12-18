@@ -14,6 +14,8 @@ test("T1 overview exposes six stable inventory groups and preserves unknown meas
   assert.equal(data.overview.shadow_asset_count, 3)
   assert.equal(data.overview.pqc_ready_ratio, null)
   assert.equal(data.measured_hosts, 0)
+  assert.equal(data.threat_activity.scan_id, data.overview.scan_id)
+  assert.deepEqual(data.threat_activity.leads, [])
   assert.equal(inventoryRows(data.inventory, "Shadow assets").length, 3)
   assert.equal(inventoryRows(data.inventory, "Vulnerabilities").length, 1)
 })
@@ -38,4 +40,11 @@ test("offline mode reads only the dashboard fixture and rejects mixed snapshot d
   assert.deepEqual(requests, ["/overview-t1.json"])
   await assert.rejects(loadDashboard(signal, "unexpected-scan", null), /Mixed scan data/)
   assert.deepEqual(requests, ["/overview-t1.json", "/api/v1/overview?scan_id=unexpected-scan"])
+})
+
+test("stored dashboard rejects threat activity from another scan", async t => {
+  const mismatched = structuredClone(fixture)
+  mismatched.threat_activity.scan_id = "wrong-scan"
+  t.mock.method(globalThis, "fetch", async () => Response.json(mismatched))
+  await assert.rejects(loadDashboard(signal, fixture.overview.scan_id, null), /Mixed scan data/)
 })

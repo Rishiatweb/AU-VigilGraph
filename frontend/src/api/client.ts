@@ -103,6 +103,22 @@ const row = z.object({
   missing_cmdb: z.boolean().nullable(), risk_score: z.number().min(0).max(100).nullable(),
   confidence: z.number().min(0).max(1), evidence_ids: z.array(digest),
 })
+const baselineFindingRef = z.object({
+  finding_id: id, asset_key: id, risk_score: z.number().min(0).max(100),
+  severity: id, evidence_ids: z.array(digest),
+})
+const threatLead = z.object({
+  vendor: id, event: id, linked_assets: z.array(id), baseline_findings: z.array(baselineFindingRef),
+  newest_report_age_hours: count.nullable(), current_origins: count, stale_origins: count,
+  notice_count: count, same_origin_notice_count: count,
+  review_status: z.enum(["review", "corroborated", "stale", "not_evaluated", "no_direct_match"]),
+  review_priority: z.enum(["analyst_review", "monitor", "no_direct_link"]),
+  analyst_disposition: z.enum(["pending", "confirmed", "dismissed", "needs_more_evidence"]),
+  notice_evidence_ids: z.array(id), asset_evidence_ids: z.array(digest), recommendation: id,
+})
+const threatActivity = z.object({
+  scan_id: id, as_of: id, expired_notice_count: count, leads: z.array(threatLead),
+})
 export const dashboardResponse = z.object({
   overview: z.object({
     scan_id: id, generated_at: id, aggregate_risk_score: z.number().min(0).max(100).nullable(),
@@ -112,11 +128,12 @@ export const dashboardResponse = z.object({
     pqc_ready_ratio: z.number().min(0).max(1).nullable(), top_finding_ids: z.array(id).max(10),
     changes_last_24h: count.nullable(),
   }),
-  inventory: z.array(row), top_findings: z.array(finding).max(10),
+  inventory: z.array(row), top_findings: z.array(finding).max(10), threat_activity: threatActivity,
   tls_hosts: count, measured_hosts: count, drift: driftResponse.nullable(),
 })
 export type DashboardData = z.infer<typeof dashboardResponse>
 export type InventoryRow = z.infer<typeof row>
+export type ThreatLead = z.infer<typeof threatLead>
 
 export async function loadDashboard(signal: AbortSignal, scanId: string | null, previous: string | null) {
   const params = scanId === null ? null : scanQuery(scanId)
@@ -127,7 +144,8 @@ export async function loadDashboard(signal: AbortSignal, scanId: string | null, 
   const path = params ? "/api/v1/overview?" + params : "/overview-t1.json"
   const data = dashboardResponse.parse(await getJson(path, signal))
   const current = data.overview.scan_id
-  if ((scanId !== null && scanId !== current) || data.top_findings.some(f => f.scan_id !== current) ||
+  if ((scanId !== null && scanId !== current) || data.threat_activity.scan_id !== current ||
+      data.top_findings.some(f => f.scan_id !== current) ||
       (data.drift && data.drift.t2_scan_id !== current) || (data.drift?.t1_scan_id ?? null) !== previous) {
     throw new Error("Mixed scan data")
   }

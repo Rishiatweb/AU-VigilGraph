@@ -7,6 +7,7 @@ import { ExecutiveOverview, snapshotDate } from "./components/ExecutiveOverview"
 import { InventoryTables } from "./components/InventoryTables"
 import { Relationships } from "./components/Relationships"
 import { Findings } from "./components/Findings"
+import { ThreatActivity } from "./components/ThreatActivity"
 import "./style.css"
 
 const params = new URLSearchParams(location.search)
@@ -16,7 +17,7 @@ const t1 = "4d4f97cb-8e94-52a9-aa89-c4bde417422d"
 const t2 = "a91bbd21-db18-5f2e-9d2d-f4788d6380c1"
 const choices = [
   ["", "Offline T1"], ["?scan_id=" + t1, "Stored T1"], ["?scan_id=" + t2, "Stored T2"],
-  ["?scan_id=" + t2 + "&previous_scan_id=" + t1, "Compare T1 to T2"],
+  ["?scan_id=" + t2 + "&previous_scan_id=" + t1, "T1 vs T2"],
 ]
 if (!choices.some(([value]) => value === location.search)) choices.push([location.search, "Selected scan"])
 
@@ -90,6 +91,10 @@ function App() {
         {graph.truncated && <p className="notice">Partial graph. Some relationships may be missing.</p>}
         {page === "Overview" && <ExecutiveOverview data={data} onRisk={id => navigate("Findings", id)}
           onMissing={() => navigate("Inventory", "", "Shadow assets")} />}
+        {page === "Overview" && <ThreatActivity data={data.threat_activity}
+          onReview={lead => navigate(lead.baseline_findings.length ? "Findings" : "Relationships",
+            lead.baseline_findings[0]?.finding_id ??
+              (lead.linked_assets[0] ? "Subdomain:" + lead.linked_assets[0] : ""))} />}
         {(page === "Overview" || page === "Inventory") &&
           <InventoryTables key={page + tab} data={data} initialTab={tab}
             visit={(id, risk) => navigate(risk ? "Findings" : "Relationships", id)} />}

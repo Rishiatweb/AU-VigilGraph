@@ -581,6 +581,12 @@
       "remediation": "Confirm the installed version and patch prerequisites before deciding applicability."
     }
   ],
+  "threat_activity": {
+    "scan_id": "4d4f97cb-8e94-52a9-aa89-c4bde417422d",
+    "as_of": "2026-12-12T10:00:00+00:00",
+    "expired_notice_count": 0,
+    "leads": []
+  },
   "tls_hosts": 1,
   "measured_hosts": 0,
   "drift": null

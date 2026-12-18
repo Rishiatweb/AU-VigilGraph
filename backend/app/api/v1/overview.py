@@ -5,11 +5,14 @@ from datetime import timedelta
 from statistics import fmean
 
 from fastapi import APIRouter, HTTPException, Query, Request
+from pydantic import TypeAdapter
 
 from app.api.v1.drift import load_cmdb, organisation_key
 from app.api.v1.findings import review_batch
 from app.layer2_graph.graph_view import GraphView, ViewNode
 from app.layer3_ai.env_classifier import classify_environment
+from app.layer3_ai.lead_review import Notice
+from app.layer3_ai.threat_review import ThreatActivity, build_threat_activity
 from app.layer3_risk.drift_engine import diff_batches
 from app.layer3_risk.review_findings import is_demo, review_findings
 from app.layer3_risk.risk_scorer import highest_by_asset
@@ -47,6 +50,7 @@ class Dashboard(Contract):
     overview: ExecutiveOverview
     inventory: list[InventoryRow]
     top_findings: list[Finding]
+    threat_activity: ThreatActivity
     tls_hosts: int
     measured_hosts: int
     drift: DriftDiffResponse | None
@@ -77,8 +81,12 @@ def _tls(view: GraphView) -> tuple[int, int, float | None]:
     return len(statuses), measured, ready / measured if measured else None
 
 
-def dashboard(batch: ObservationBatch, cmdb: set[str] | None,
-              previous: ObservationBatch | None = None) -> Dashboard:
+def dashboard(
+    batch: ObservationBatch,
+    cmdb: set[str] | None,
+    previous: ObservationBatch | None = None,
+    notices: list[Notice] | None = None,
+) -> Dashboard:
     if not is_demo(batch):
         raise ValueError("The dashboard requires a synthetic FinBank snapshot")
     drift = None
@@ -93,6 +101,7 @@ def dashboard(batch: ObservationBatch, cmdb: set[str] | None,
 
     view = GraphView.from_batch(batch)
     findings = [f for f in review_findings(batch, view) if f.status == "open"]
+    activity = build_threat_activity(batch, findings, notices or [])
     scores = highest_by_asset(findings)
     by_asset = defaultdict(list)
     for obs in batch.observations:
@@ -137,7 +146,7 @@ def dashboard(batch: ObservationBatch, cmdb: set[str] | None,
         kev_finding_count=sum(f.risk_inputs.kev_listed for f in findings), pqc_ready_ratio=ratio,
         top_finding_ids=[f.finding_id for f in findings[:10]], changes_last_24h=recent,
     )
-    return Dashboard(overview=summary, inventory=rows, top_findings=findings[:10],
+    return Dashboard(overview=summary, inventory=rows, top_findings=findings[:10], threat_activity=activity,
                      tls_hosts=total, measured_hosts=measured, drift=drift)
 
 
@@ -147,9 +156,11 @@ def overview(request: Request, scan_id: str = Query(min_length=1),
     state = request.app.state
     batch = review_batch(state.store, scan_id)
     previous = review_batch(state.store, previous_scan_id) if previous_scan_id else None
-    cmdb = load_cmdb(state.settings.twin_dir / "cmdb_inventory.csv")
+    twin = state.settings.twin_dir
+    notices = TypeAdapter(list[Notice]).validate_json((twin / "demo_notices.json").read_bytes())
+    cmdb = load_cmdb(twin / "cmdb_inventory.csv")
     inventory = cmdb.get(organisation_key(batch.organisation)) if cmdb else None
     try:
-        return dashboard(batch, inventory, previous)
+        return dashboard(batch, inventory, previous, notices)
     except ValueError as exc:
         raise HTTPException(422, "Use an earlier scan from the same organisation") from exc
