@@ -57,9 +57,24 @@ Check [FastAPI health](http://127.0.0.1:8000/healthz) before running `docker com
 
 The [CMDB](demo_twin/cmdb_inventory.csv) deliberately omits three hosts. The 29 [environment labels](demo_twin/labels_t1.json) are held out for evaluation. Keep them out of ingested evidence.
 
+## Run the two-snapshot demo
+
+With the stack up (`make up`), `make demo` runs the drift storyboard end to end. It refuses to start while the Control Room is halted or `LLM_ENABLED` is true.
+
+```sh
+make demo                          # or: docker compose exec -T backend python -m scripts.run_demo --runs 2
+make demo DEMO_ARGS="--pause 10"   # wait 10 s between T1 and T2 for a live walkthrough
+```
+
+**It wipes the graph and evidence store first.** It loads [T1](demo_twin/snapshot_t1_baseline.json) and checks it against the file, classifies and scores the T1 hosts, and matches the fictional advisory. Then it loads [T2](demo_twin/snapshot_t2_drift.json) and diffs the two stored scans.
+
+An egress guard refuses every outbound connection except the two databases, and the model gateway answers from its offline fallback. Every graph timestamp comes from the snapshot files and evidence IDs are content hashes. Two runs therefore produce identical graphs and drift, and both must equal the approved digests in [demo_expected.json](demo_twin/demo_expected.json). Expect `"problems": []` and `"expected": "match"`, with seven changes at medium or above, led by the KEV-listed `CVE-2099-41001`.
+
+After an approved change to T1 or T2, run `python -m scripts.run_demo --write-expected` from `backend/` against a disposable stack. The container mounts `demo_twin` read-only.
+
 ## Implementation status
 
-The dashboard currently reads T1 from disk. Connecting it to [graph and evidence responses](https://github.com/Rishiatweb/AU-VigilGraph/issues/19), comparing [T2 changes](https://github.com/Rishiatweb/AU-VigilGraph/issues/14) and [evaluating ML against the rules](https://github.com/Rishiatweb/AU-VigilGraph/issues/20) remain open. The [delivery tracker](https://github.com/Rishiatweb/AU-VigilGraph/issues/28) lists the remaining work.
+The [offline comparison](docs/model-comparison.md) measures the rule baselines and optional trained classifiers on the same fictional test cases. The application keeps its deterministic rules. See [graph and evidence integration](https://github.com/Rishiatweb/AU-VigilGraph/issues/19), [T2 changes](https://github.com/Rishiatweb/AU-VigilGraph/issues/14) and the [delivery tracker](https://github.com/Rishiatweb/AU-VigilGraph/issues/28) for the remaining handoffs.
 
 ## Goals
 

@@ -1,0 +1,32 @@
+{
+  "t1_graph": {
+    "nodes": 36,
+    "edges": 35,
+    "state_hash": "8ca4e2a87fb2c8d825e46f528238cece8b12cc07bd4b80b54fa9cde41793ef78"
+  },
+  "t2_graph": {
+    "nodes": 46,
+    "edges": 45,
+    "state_hash": "2bf580316297dc210c70cdc27d0f71df1690f0413cc363cecba37e67e620698f"
+  },
+  "drift_digest": "bf91dba54d6fa9fb06dc9ff021ee8d379480f9fd03a317e2bf744f3b2148340c",
+  "drift_summary": {
+    "api": 2,
+    "asset": 7,
+    "certificate": 4,
+    "dependency": 5,
+    "kev": 1,
+    "shadow_asset": 1,
+    "technology": 2,
+    "vulnerability": 1
+  },
+  "headline": [
+    "critical: CVE-2099-41001 is now KEV-listed (added 2026-12-17)",
+    "high: New API endpoint https://uat-cards.finbank-demo.internal/api/v2/cards (undocumented, unauthenticated)",
+    "high: Dangling CNAME: status.finbank-demo.internal points to finbank.status.example (CNAME target returns NXDOMAIN)",
+    "high: New host beta.finbank-demo.internal (login portal) is not in the CMDB",
+    "medium: Certificate for payments.finbank-demo.internal expires in 19 days",
+    "medium: login.finbank-demo.internal now loads a script from chatwidget.example without Subresource Integrity",
+    "medium: Fourth-party script: chatwidget.example now loads libcdn.example"
+  ]
+}
