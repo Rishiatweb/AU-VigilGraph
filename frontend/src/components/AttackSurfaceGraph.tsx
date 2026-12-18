@@ -38,8 +38,9 @@ export function AttackSurfaceGraph({ graph, paths, selected, onSelect }: {
           "target-arrow-shape": "triangle", "curve-style": "bezier", "arrow-scale": 0.7 } },
         { selector: "edge[inferred = 1]", style: { "line-style": "dashed" } },
         { selector: ".faded", style: { opacity: 0.12 } },
-        { selector: ".path", style: { "line-color": "#c2362f", "target-arrow-color": "#c2362f", width: 3, "z-index": 9 } },
-        { selector: "node.path", style: { "border-width": 3, "border-color": "#c2362f" } },
+        // Scoped to edges: on a node, `width` is its size, so a shared rule would shrink path nodes.
+        { selector: "edge.path", style: { "line-color": "#c2362f", "target-arrow-color": "#c2362f", width: 3, "z-index": 9 } },
+        { selector: "node.path", style: { "border-width": 3, "border-color": "#c2362f", "z-index": 9 } },
         { selector: ":selected", style: { "border-width": 4, "border-color": "#83e5d4", "line-color": "#128376" } },
       ],
       layout: { name: "cose", animate: false, randomize: false, nodeRepulsion: () => 9000, idealEdgeLength: () => 70 },
@@ -52,7 +53,10 @@ export function AttackSurfaceGraph({ graph, paths, selected, onSelect }: {
     })
     instance.on("tap", evt => { if (evt.target === instance) { onSelect(null); setFocus(null) } })
     cy.current = instance
-    return () => instance.destroy()
+    // The drawer opening or the window resizing changes the box; Cytoscape must be told.
+    const observer = new ResizeObserver(() => instance.resize())
+    observer.observe(box.current)
+    return () => { observer.disconnect(); instance.destroy() }
   }, [graph])
 
   // Type filters, neighbour focus and the highlighted path, applied without re-running the layout.
