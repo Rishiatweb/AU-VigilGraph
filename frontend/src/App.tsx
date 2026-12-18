@@ -45,7 +45,7 @@ function Inventory({ graph }: { graph: Subgraph }) {
         {current ? <article>
           <small>{current.label}</small><h2>{current.display}</h2>
           <p>{current.evidence_status} · {Math.round(current.confidence * 100)}% source confidence</p>
-          <details><summary>Evidence ID</summary><code>{current.properties.evidence_id ?? "Unavailable"}</code></details>
+          <details><summary>Evidence IDs</summary><code>{current.properties.evidence_ids.join(" · ") || "Unavailable"}</code></details>
           <h3>Relationships ({links.length})</h3>
           {links.map(e => {
             const outgoing = e.source === current.id
@@ -54,8 +54,8 @@ function Inventory({ graph }: { graph: Subgraph }) {
             return <div className="link" key={e.id}>
               <small>{outgoing ? "Outgoing" : "Incoming"} · {e.type.replaceAll("_"," ")}</small>
               <button disabled={!other} onClick={() => navigate(target)}>{other?.display ?? target} →</button>
-              <details><summary>{e.evidence_status} · Evidence ID</summary>
-                <code>{e.properties.evidence_id ?? "Unavailable"}</code></details>
+              <details><summary>{e.evidence_status} · Evidence IDs</summary>
+                <code>{e.properties.evidence_ids.join(" · ") || "Unavailable"}</code></details>
             </div>
           })}
         </article> : <article>Choose a different filter or clear the search.</article>}
