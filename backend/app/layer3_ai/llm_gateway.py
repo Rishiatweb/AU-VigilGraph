@@ -195,8 +195,12 @@ class Gateway:
                     async with httpx.AsyncClient(transport=self.transport, trust_env=False,
                                                  timeout=cfg.llm_timeout_seconds) as client:
                         check(provider, model)
-                        response = await client.post(URLS[provider], json=payload,
-                                                     headers={"Authorization": "Bearer " + key})
+                        # A halt cancels the call in flight instead of waiting for the provider.
+                        response = await self.room.run_revocable(client.post(
+                            URLS[provider], json=payload, headers={"Authorization": "Bearer " + key}))
+            except HaltedError:
+                event("halted", provider, model, reason=self.room.state().reason, revoked=True)
+                raise
             except (httpx.TransportError, TimeoutError):
                 check(provider, model)
                 event("unavailable", provider, model)
