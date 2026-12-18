@@ -202,4 +202,3 @@ def test_main_app_serves_the_graph_routes():
 
     paths = set(app.openapi()["paths"])  # included routers carry no .path on newer FastAPI
     assert {"/api/v1/graph/subgraph", "/api/v1/graph/supply-chain", "/api/v1/graph/dangling-cnames"} <= paths
-
