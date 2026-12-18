@@ -16,6 +16,7 @@ import psycopg
 from psycopg.types.json import Json, Jsonb
 
 from app.schemas import (
+    ControlRoomState,
     EvidenceRecord,
     Observation,
     ObservationBatch,
@@ -23,6 +24,8 @@ from app.schemas import (
     SignedManifest,
     content_hash,
 )
+
+from app.layer0_governance.control_room import CONTROL_HALT, CONTROL_RESUME
 
 from .evidence_payload import EvidenceIntegrityError, needs_original_json, verified_payload
 
@@ -225,8 +228,21 @@ class EvidenceStore:
                 (actor, action, target, Jsonb(json.loads(json.dumps(detail or {}, default=str)))),
             )
 
-    def wipe(self) -> None:
-        """Remove all rows (TRUNCATE bypasses the append-only row triggers). Dev and tests only."""
+    def last_control_state(self) -> ControlRoomState | None:
+        """The most recent Control Room halt or resume in the audit log, or None if there is none."""
         with self._connect() as conn:
-            conn.execute("TRUNCATE audit_log, findings, observations, evidence, scans, manifests RESTART IDENTITY")
+            row = conn.execute(
+                "SELECT detail FROM audit_log WHERE action IN (%s, %s) ORDER BY audit_id DESC LIMIT 1",
+                (CONTROL_HALT, CONTROL_RESUME),
+            ).fetchone()
+        return ControlRoomState.model_validate(row[0]) if row else None
+
+    def wipe(self, *, keep_audit: bool = False) -> None:
+        """Remove all rows (TRUNCATE bypasses the append-only row triggers). Dev and tests only.
+
+        ``keep_audit`` keeps the audit log, and with it the Control Room history: a reset must not
+        lift a halt. Tests wipe it to start from a clean state."""
+        tables = "findings, observations, evidence, scans, manifests" + ("" if keep_audit else ", audit_log")
+        with self._connect() as conn:
+            conn.execute(f"TRUNCATE {tables} RESTART IDENTITY")
 

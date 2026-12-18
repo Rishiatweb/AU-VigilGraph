@@ -69,6 +69,7 @@ from .observation import EdgeSpec, EvidenceType, Observation, ObservationBatch, 
 from .scope import (
     ControlRoomState,
     HaltRequest,
+    ResumeRequest,
     ManifestUploadResponse,
     ScanMode,
     ScanRecord,
