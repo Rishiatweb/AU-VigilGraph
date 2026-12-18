@@ -64,8 +64,35 @@ export const driftResponse = z.object({
   changes: z.array(z.object({ change_type: id, category: id, title: id, severity: id, evidence_ids: z.array(id) })),
 })
 
-export async function loadGraph(signal: AbortSignal, source: "fixture" | "api" = "fixture") {
-  const result = await fetch(source === "fixture" ? "/t1.json" : "/api/v1/graph/subgraph", { signal })
-  if (!result.ok) throw new Error("Graph request failed")
-  return graphResponse.parse(await result.json())
+async function getJson(path: string, signal: AbortSignal) {
+  const result = await fetch(path, { signal, cache: "no-store" })
+  if (!result.ok) throw new Error(`Request failed (HTTP ${result.status})`)
+  return result.json()
+}
+
+function scanQuery(scanId: string) {
+  if (!scanId.trim()) throw new Error("Choose a completed scan")
+  return new URLSearchParams({ scan_id: scanId })
+}
+
+export async function loadGraph(signal: AbortSignal, scanId: string | null = null) {
+  const path = scanId === null ? "/t1.json" : "/api/v1/graph/subgraph?" + scanQuery(scanId)
+  const graph = graphResponse.parse(await getJson(path, signal))
+  if (scanId !== null && graph.scan_id !== scanId) throw new Error("Wrong graph scan")
+  return graph
+}
+
+export async function loadFindings(scanId: string, signal: AbortSignal, offset = 0, limit = 10) {
+  const query = scanQuery(scanId)
+  query.set("offset", String(offset))
+  query.set("limit", String(limit))
+  const page = findingsPage.parse(await getJson("/api/v1/findings?" + query, signal))
+  if (page.offset !== offset || page.limit !== limit || page.items.length > limit ||
+      page.items.some(item => item.scan_id !== scanId)) throw new Error("Unexpected findings page")
+  return page
+}
+
+export async function loadEvidence(item: Finding, signal: AbortSignal) {
+  const url = `/api/v1/findings/${encodeURIComponent(item.finding_id)}/evidence?${scanQuery(item.scan_id)}`
+  return traceEvidence(item, await getJson(url, signal))
 }
