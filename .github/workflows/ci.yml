@@ -41,7 +41,13 @@ jobs:
       run:
         working-directory: backend
     steps:
-      - uses: actions/checkout@v4
+      # The repository uses SHA-256 object IDs, which actions/checkout cannot fetch yet. A plain
+      # clone detects the object format. Same-repository branches only (no forks in this project).
+      - name: Checkout
+        working-directory: ${{ github.workspace }}
+        env:
+          REF: ${{ github.head_ref || github.ref_name }}
+        run: git clone --depth 1 --branch "$REF" "https://github.com/${{ github.repository }}.git" .
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -70,7 +76,13 @@ jobs:
       run:
         working-directory: frontend
     steps:
-      - uses: actions/checkout@v4
+      # The repository uses SHA-256 object IDs, which actions/checkout cannot fetch yet. A plain
+      # clone detects the object format. Same-repository branches only (no forks in this project).
+      - name: Checkout
+        working-directory: ${{ github.workspace }}
+        env:
+          REF: ${{ github.head_ref || github.ref_name }}
+        run: git clone --depth 1 --branch "$REF" "https://github.com/${{ github.repository }}.git" .
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
