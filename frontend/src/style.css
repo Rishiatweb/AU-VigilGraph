@@ -37,6 +37,9 @@ code {display:block;padding:8px;background:#f3f5f8;margin-top:5px}
 .artifacts {padding:12px;overflow-wrap:anywhere}
 .artifacts pre {overflow:auto;padding:16px;background:#12263d;color:#f3faf8;border-radius:6px}
 /* Dashboard (#21, #23) */
+main.state {max-width:640px;margin:80px auto;background:white;border:1px solid #d7e0e7;border-radius:12px;padding:24px 28px}
+.state-actions {display:flex;gap:16px;align-items:center;margin-top:12px}
+.state-actions button {border:1px solid #bccbd6;border-radius:6px;padding:6px 14px;font-weight:600}
 header .mode {margin-left:12px;background:transparent;color:#83e5d4;border:1px solid #3d5470;padding:6px 10px;border-radius:6px;font-size:13px;text-decoration:none}
 header select.scan {margin-left:auto;max-width:360px;background:#1d3350;color:white;border-color:#3d5470}
 .banner {display:flex;align-items:center;gap:14px;padding:10px 5%;font-size:13px;flex-wrap:wrap}

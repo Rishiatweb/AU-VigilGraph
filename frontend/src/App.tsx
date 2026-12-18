@@ -166,10 +166,15 @@ function App() {
     loadGraph(request.signal, scanId).then(setGraph).catch(() => { if (!request.signal.aborted) fail(true) })
     return () => request.abort()
   }, [attempt])
-  if (failed) return <main role="alert">Could not load {scanId === null ? "the T1 snapshot" : "the requested API scan"}.
-    <button onClick={() => { fail(false); retry(attempt + 1) }}>Retry</button>
-    {scanId !== null && <a href="?"> Open the offline fixture instead</a>}</main>
-  return graph ? <Dashboard graph={graph} /> : <main role="status">Loading…</main>
+  if (failed) return <main role="alert" className="state">
+    <h2>Could not load {scanId === null ? "the T1 snapshot" : "this scan"}</h2>
+    <p>{scanId === null ? "The bundled fixture did not load." : <>Scan <code className="inline">{scanId}</code> is unknown,
+      not completed, or the API is not reachable. Stored scans never fall back to the fixture.</>}</p>
+    <div className="state-actions">
+      <button onClick={() => { fail(false); retry(attempt + 1) }}>Retry</button>
+      {scanId !== null && <a href="?">Open the offline fixture</a>}
+    </div></main>
+  return graph ? <Dashboard graph={graph} /> : <main role="status" className="state"><p>Loading…</p></main>
 }
 
 createRoot(document.getElementById("root")!).render(<App />)
