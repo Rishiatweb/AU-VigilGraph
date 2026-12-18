@@ -1,7 +1,10 @@
 import { useEffect, useState } from "react"
 import { createRoot } from "react-dom/client"
 import { loadGraph, type Subgraph } from "./api/client"
+import { Findings } from "./components/Findings"
 import "./style.css"
+
+const scanId = new URLSearchParams(location.search).get("scan_id")
 
 function Inventory({ graph }: { graph: Subgraph }) {
   const [query, search] = useState("")
@@ -19,9 +22,10 @@ function Inventory({ graph }: { graph: Subgraph }) {
     select(id)
   }
   return <>
-    <header><strong>VigilGraph</strong><span>FinBank Demo</span><small>Synthetic · T1</small></header>
+    <header><strong>VigilGraph</strong><span>FinBank Demo</span>
+      <small>{scanId === null ? "Synthetic · T1" : "Stored scan · API"}</small></header>
     <main>
-      <div className="title"><div><small>Inventory / Snapshot 01</small><h1>Asset relationships</h1></div>
+      <div className="title"><div><small>Inventory</small><h1>Asset relationships</h1></div>
         <p>{nodes.length} nodes &nbsp; / &nbsp; {edges.length} relationships<br/>
         <time>{new Date(graph.generated_at).toLocaleString("en-GB", {timeZone:"UTC"})} UTC</time></p>
       </div>
@@ -60,7 +64,8 @@ function Inventory({ graph }: { graph: Subgraph }) {
           })}
         </article> : <article>Choose a different filter or clear the search.</article>}
       </section>
-      <footer>Scan {graph.scan_id} · Offline fixture</footer>
+      {scanId !== null && <Findings scanId={scanId} />}
+      <footer>Scan {graph.scan_id} · {scanId === null ? "Offline fixture" : "Stored scan"}</footer>
     </main>
   </>
 }
@@ -71,10 +76,10 @@ function App() {
   const [failed, fail] = useState(false)
   useEffect(() => {
     const request = new AbortController()
-    loadGraph(request.signal).then(setGraph).catch(() => { if (!request.signal.aborted) fail(true) })
+    loadGraph(request.signal, scanId).then(setGraph).catch(() => { if (!request.signal.aborted) fail(true) })
     return () => request.abort()
   }, [attempt])
-  if (failed) return <main role="alert">Could not load the T1 snapshot.
+  if (failed) return <main role="alert">Could not load {scanId === null ? "the T1 snapshot" : "the requested API scan"}.
     <button onClick={() => { fail(false); retry(attempt + 1) }}>Retry</button></main>
   return graph ? <Inventory graph={graph}/> : <main role="status">Loading inventory…</main>
 }

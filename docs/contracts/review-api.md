@@ -25,6 +25,20 @@ the organisation and ownership link. The host-rooted subgraph has 35 nodes and 3
 Use the explicit scan ID for historical results. Missing, incomplete and corrupt scans must be
 distinguished from a successful empty response.
 
+## Serving the responses
+
+Both findings routes require a completed synthetic FinBank scan. They derive candidates from
+the verified observations on each read. The list is sorted by descending score, then finding ID.
+`limit` is 1–100 and `offset` starts at zero. The evidence endpoint checks membership in that
+scan before returning the original artifacts. A missing scan or finding gives 404. Incomplete,
+unverified or unsupported input gives 409. The cumulative graph cannot answer a risk threshold
+without a source for its scores. Queries never write observations or analyst decisions.
+
+The two fictional snapshot scenarios use the existing scorer. The public login exposure of
+0.8, login criticality of 0.6 (other hosts 0.4), and zero assumed downstream impact are demo
+inputs. CVSS and EPSS come from the matching fictional advisory. Risk is inferred, and a candidate
+requires analyst review. A scan cannot silently acquire a later snapshot's score or evidence.
+
 ## Joint review
 
 Please confirm the example, scan-scoped evidence lookup and pagination with Dev A before closing the handoff.
