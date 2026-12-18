@@ -9,8 +9,9 @@ Inferred and are grounded against the graph before display.
 from __future__ import annotations
 
 from enum import StrEnum
+from typing import Literal
 
-from pydantic import AwareDatetime, Field, model_validator
+from pydantic import AwareDatetime, Field, field_validator, model_validator
 
 from .common import Confidence, Contract, EvidenceStatus, RiskScore, UnitScore, utcnow
 from .edges import EdgeRef
@@ -122,7 +123,7 @@ class Applicability(ApplicabilityJudgement):
 
     model: str | None = Field(default=None, description="Gateway model identifier.")
     prompt_version: str | None = Field(default=None, description="e.g. 'cve_filter_v1'.")
-    evidence_status: EvidenceStatus = EvidenceStatus.INFERRED
+    evidence_status: Literal[EvidenceStatus.INFERRED] = EvidenceStatus.INFERRED
     decided_at: AwareDatetime = Field(default_factory=utcnow)
 
 
@@ -146,6 +147,13 @@ class AnalystSignoff(Contract):
     reason: str = Field(min_length=3)
     signed_at: AwareDatetime
     audit_event_id: str
+
+    @field_validator("signoff_id", "finding_id", "analyst_id", "reason", "audit_event_id")
+    @classmethod
+    def _nonblank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("analyst sign-off fields must not be blank")
+        return value
 
 
 class Finding(Contract):

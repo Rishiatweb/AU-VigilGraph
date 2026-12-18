@@ -27,7 +27,8 @@ from app.schemas import (
 
 from app.layer0_governance.control_room import CONTROL_HALT, CONTROL_RESUME
 
-from .evidence_payload import EvidenceIntegrityError, needs_original_json, verified_payload
+from .evidence_payload import EvidenceIntegrityError as EvidenceIntegrityError
+from .evidence_payload import needs_original_json, verified_payload
 
 
 class ObservationConflictError(ValueError):
@@ -221,12 +222,14 @@ class EvidenceStore:
 
     # -- audit ----------------------------------------------------------------
 
-    def audit(self, actor: str, action: str, target: str | None = None, detail: dict[str, Any] | None = None) -> None:
+    def audit(self, actor: str, action: str, target: str | None = None, detail: dict[str, Any] | None = None) -> int:
+        """Append an audit event and return its ID for records that need a durable receipt."""
         with self._connect() as conn:
-            conn.execute(
-                "INSERT INTO audit_log (actor, action, target, detail) VALUES (%s, %s, %s, %s)",
+            row = conn.execute(
+                "INSERT INTO audit_log (actor, action, target, detail) VALUES (%s, %s, %s, %s) RETURNING audit_id",
                 (actor, action, target, Jsonb(json.loads(json.dumps(detail or {}, default=str)))),
-            )
+            ).fetchone()
+            return row[0]
 
     def last_control_state(self) -> ControlRoomState | None:
         """The most recent Control Room halt or resume in the audit log, or None if there is none."""

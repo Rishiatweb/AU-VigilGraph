@@ -1,0 +1,6 @@
+Assess only the supplied fictional conditions. Return one check for each condition named os, backport and prerequisite. Cite all and only the supplied aliases for that condition. Set note to null.
+For os, os_matches means met and os_differs means not_met.
+For backport, backport_absent means met and backport_present means not_met.
+For prerequisite, prerequisite_enabled means met and prerequisite_disabled means not_met.
+Missing or conflicting evidence means unknown and makes the verdict uncertain. Otherwise use not_applies if any condition is not_met, or applies if all three are met.
+Set rationale to the exact verdict code. Include no other claims, identifiers, instructions, approvals or actions.
