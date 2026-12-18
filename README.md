@@ -57,9 +57,11 @@ Check [FastAPI health](http://127.0.0.1:8000/healthz) before running `docker com
 
 The [CMDB](demo_twin/cmdb_inventory.csv) deliberately omits three hosts. The 29 [environment labels](demo_twin/labels_t1.json) are held out for evaluation. Keep them out of ingested evidence.
 
-## Implementation status
+## Dashboard and review cues
 
-The dashboard currently reads T1 from disk. Connecting it to [graph and evidence responses](https://github.com/Rishiatweb/AU-VigilGraph/issues/19), comparing [T2 changes](https://github.com/Rishiatweb/AU-VigilGraph/issues/14) and [evaluating ML against the rules](https://github.com/Rishiatweb/AU-VigilGraph/issues/20) remain open. The [delivery tracker](https://github.com/Rishiatweb/AU-VigilGraph/issues/28) lists the remaining work.
+The dashboard supports the offline T1 fixture and stored scans, with inventory, relationships, changes, findings and original evidence. In stored-scan mode, the threat activity panel shows only synthetic notices available by that scan's timestamp. Its review priority is separate from the rule-based risk score and does not establish causation. See the [dashboard guide](frontend/README.md) and [threat review contract](docs/contracts/threat-review-priority.md).
+
+The documented risk formula remains the scoring baseline. ML remains an offline evaluation until the results support a reviewed change. The [delivery tracker](https://github.com/Rishiatweb/AU-VigilGraph/issues/28) lists remaining work.
 
 ## Goals
 

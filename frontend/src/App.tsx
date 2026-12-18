@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useState } from "react"
 import { createRoot } from "react-dom/client"
 import {
   loadGraph, loadOverview, loadScans, loadSupplyChain,
-  type Overview, type ScanItem, type Subgraph, type SupplyPath,
+  loadThreatActivity, type Overview, type ScanItem, type Subgraph, type SupplyPath, type ThreatActivityData, type ThreatLead,
 } from "./api/client"
 import { ControlRoomBanner } from "./components/ControlRoomBanner"
 import { DriftTimeline } from "./components/DriftTimeline"
@@ -10,6 +10,7 @@ import { EvidenceDrawer } from "./components/EvidenceDrawer"
 import { ExecutiveOverview } from "./components/ExecutiveOverview"
 import { Findings } from "./components/Findings"
 import { InventoryTables } from "./components/InventoryTables"
+import { ThreatActivity } from "./components/ThreatActivity"
 import "./style.css"
 
 // Cytoscape is the largest dependency: load it only when the graph tab opens.
@@ -86,6 +87,7 @@ function Dashboard({ graph }: { graph: Subgraph }) {
   const [selected, select] = useState<string | null>(null)
   const [scans, setScans] = useState<ScanItem[]>([])
   const [overview, setOverview] = useState<Overview>()
+  const [threatActivity, setThreatActivity] = useState<ThreatActivityData>()
   const [paths, setPaths] = useState<SupplyPath[]>([])
   const [apiError, setApiError] = useState<string>()
   const [modeError, setModeError] = useState<string>()
@@ -93,8 +95,12 @@ function Dashboard({ graph }: { graph: Subgraph }) {
   useEffect(() => {
     if (scanId === null) return
     const request = new AbortController()
-    Promise.all([loadScans(request.signal), loadOverview(scanId, request.signal), loadSupplyChain(scanId, request.signal)])
-      .then(([s, o, p]) => { setScans(s); setOverview(o); setPaths(p) })
+    Promise.all([
+      loadScans(request.signal), loadOverview(scanId, request.signal),
+      loadSupplyChain(scanId, request.signal), loadThreatActivity(scanId, request.signal),
+    ]).then(([s, o, p, activity]) => {
+      setScans(s); setOverview(o); setPaths(p); setThreatActivity(activity)
+    })
       .catch(e => { if (!request.signal.aborted) setApiError(e.message) })
     return () => request.abort()
   }, [])
@@ -102,6 +108,14 @@ function Dashboard({ graph }: { graph: Subgraph }) {
   const element = selected ? graph.elements.nodes.find(n => n.data.id === selected)?.data
     ?? graph.elements.edges.find(e => e.data.id === selected)?.data : undefined
   const shadowHosts = overview?.cmdb_checked ? overview.shadow_hosts : null
+
+  function openThreatEvidence(lead: ThreatLead) {
+    const edge = graph.elements.edges.find(item =>
+      item.data.properties.evidence_ids.some(id => lead.asset_evidence_ids.includes(id)))
+    const node = graph.elements.nodes.find(item => item.data.key === lead.linked_assets[0])
+    setTab("graph")
+    select(edge?.data.id ?? node?.data.id ?? null)
+  }
 
   return <>
     <header>
@@ -140,7 +154,10 @@ function Dashboard({ graph }: { graph: Subgraph }) {
       <div className={element ? "workspace with-drawer" : "workspace"}>
         <div className="pane">
           {tab === "overview" && (overview
-            ? <ExecutiveOverview overview={overview} onChanges={() => setTab("changes")} onFinding={() => setTab("findings")} />
+            ? <>
+              <ExecutiveOverview overview={overview} onChanges={() => setTab("changes")} onFinding={() => setTab("findings")} />
+              {threatActivity && <ThreatActivity data={threatActivity} onReview={openThreatEvidence} />}
+            </>
             : !apiError && <p role="status">Loading overview…</p>)}
           {tab === "graph" && <Suspense fallback={<p role="status">Loading graph…</p>}>
             <AttackSurfaceGraph graph={graph} paths={paths} selected={selected} onSelect={select} /></Suspense>}

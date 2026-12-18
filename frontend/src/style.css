@@ -67,6 +67,30 @@ header select.scan {margin-left:auto;max-width:360px;background:#1d3350;color:wh
 .tile.bad {box-shadow:inset 4px 0 #c2362f}
 .panels {display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px;margin-top:12px}
 .panel,.inventory,.graph,.drift,.drawer {background:white;border:1px solid #d7e0e7;border-radius:12px;padding:16px 20px}
+.threat-activity {display:block;overflow:visible;margin-top:16px}
+.threat-title,.threat-heading,.threat-baseline {display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.threat-title h3 {margin:0}
+.threat-title .hint {margin:4px 0 0}
+.threat-list {margin-top:12px}
+.threat-lead {height:auto;max-height:none;padding:14px 0;border-top:1px solid #d7e0e7;overflow-wrap:anywhere}
+.threat-heading b,.threat-heading small {display:block;overflow-wrap:anywhere}
+.threat-heading small {margin-top:4px;color:#53657a;font-size:12px}
+.threat-priority {flex-shrink:0;border-radius:5px;padding:5px 8px;font-size:12px;font-weight:550}
+.threat-priority.analyst_review {color:#8d5107;background:#fff1d8}
+.threat-priority.monitor {color:#4a6078;background:#edf2f7}
+.threat-priority.no_direct_link {color:#385e8b;background:#ebf2fb}
+.threat-lead>p {margin:11px 0;color:#53657a;font-size:13px}
+.threat-facts {display:flex;flex-wrap:wrap;gap:8px 18px;color:#53657a;font-size:12px}
+.threat-baseline {align-items:center;padding:10px 12px;margin-top:10px;border-radius:7px;background:#f4f7fa;font-size:12px}
+.threat-evidence {padding:12px 0 0;overflow-wrap:anywhere}
+.threat-evidence dl {display:grid;grid-template-columns:minmax(145px,22%) 1fr;gap:7px 14px;margin-top:12px;font-size:12px}
+.threat-evidence dt {color:#53657a}
+.threat-evidence dd {margin:0;overflow-wrap:anywhere}
+.threat-evidence code {display:inline-block;margin:0 6px 6px 0;padding:5px 7px;font-size:11px}
+.threat-review-button {color:#135e88;font-weight:600;margin-top:12px}
+.threat-review-button:hover {text-decoration:underline}
+.threat-empty,.threat-expired {padding:10px 0;font-size:12px}
+.threat-empty small {display:block}
 .panel h3 {margin-top:0}
 .hint {color:#7a8ca0;font-size:12px}
 .top {padding-left:18px}
@@ -115,6 +139,9 @@ tr.shadow td:first-child {box-shadow:inset 4px 0 #d99a1e}
 .evidence-link {font-size:12px}
 @media(max-width:760px){
   .workspace.with-drawer {grid-template-columns:1fr}
+  .threat-baseline {align-items:flex-start;flex-direction:column;gap:4px}
+  .threat-evidence dl {grid-template-columns:1fr;gap:5px}
+  .threat-evidence dd {margin-bottom:7px}
   section {display:block}
   nav {height:190px}
   article {border-top:2px solid #d7e0e7;max-height:none;padding:18px}
