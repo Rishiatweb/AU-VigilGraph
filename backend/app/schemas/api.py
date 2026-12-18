@@ -13,7 +13,7 @@ from pydantic import AwareDatetime, Field
 
 from .common import Confidence, Contract, Environment, EvidenceStatus, RiskScore, Source
 from .edges import EdgeType
-from .findings import Applicability, Severity
+from .findings import Applicability, Finding, Severity
 from .nodes import NodeLabel
 from .observation import RawEvidence
 
@@ -179,3 +179,25 @@ class ExecutiveOverview(Contract):
     pqc_ready_ratio: Confidence = Field(description="Share of in-scope TLS endpoints negotiating hybrid ML-KEM.")
     top_finding_ids: list[str] = Field(max_length=10)
     changes_last_24h: int
+    # Additive detail for the dashboard (#21); every field above keeps its meaning.
+    organisation: str | None = None
+    taken_at: AwareDatetime | None = None
+    shadow_hosts: list[str] = Field(default_factory=list,
+                                    description="Hosts the organisation's CMDB does not list (shadow candidates).")
+    cmdb_checked: bool = Field(default=False, description="False when no CMDB covers this organisation.")
+    pqc_status_counts: dict[str, int] = Field(default_factory=dict,
+                                              description="TLS certificates by PQC status; unassessed ones as 'not_assessed'.")
+    top_findings: list[Finding] = Field(default_factory=list, max_length=10)
+    previous_scan_id: str | None = Field(default=None, description="The organisation's previous completed scan.")
+    changes_since_previous: int | None = None
+    changes_by_severity: dict[Severity, int] = Field(default_factory=dict)
+
+
+class ScanListItem(Contract):
+    scan_id: str
+    status: str
+    mode: str
+    organisation: str | None = None
+    taken_at: AwareDatetime | None = None
+    started_at: AwareDatetime | None = None
+    observation_count: int = 0

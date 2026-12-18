@@ -16,6 +16,7 @@ from .api import (
     DriftDiffResponse,
     EvidenceRecord,
     ExecutiveOverview,
+    ScanListItem,
     FieldChange,
     FindingEvidenceResponse,
     Page,

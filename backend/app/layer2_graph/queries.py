@@ -232,6 +232,7 @@ def subgraph(view: GraphView, *, organisation: str | None = None, environment: s
             severity=(score.severity or severity_for(score.risk_score)) if score else None,
             environment=n.props.get("environment"), is_shadow=n.is_shadow, confidence=n.confidence,
             evidence_status=n.evidence_status, first_seen=n.first_seen, last_seen=n.last_seen,
+            properties={**n.props, "evidence_ids": list(n.evidence_ids)},
         ), classes="shadow" if n.is_shadow else ""))
     edges = []
     for e in view.edges:
