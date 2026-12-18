@@ -41,18 +41,19 @@ export function ControlRoomBanner() {
     }
   }
 
-  if (!state) return error ? <div className="banner warn" role="status">Control Room state unavailable: {error}</div> : null
-  if (state.halted) return <div className="banner halted" role="alert">
-    <div><b>All work halted</b> · {state.reason} <span>by {state.requested_by ?? "unknown"}</span>
+  if (!state) return error ? <div className="banner warn band" role="status"><div className="shell">
+    Control Room state unavailable: {error}</div></div> : null
+  if (state.halted) return <div className="banner halted band" role="alert"><div className="shell">
+    <div><b>All scanning and model calls are halted</b> · {state.reason} <span>(by {state.requested_by ?? "unknown"})</span>
       {state.halted_scans.length > 0 && <span> · interrupted: {state.halted_scans.join(", ")}</span>}
       {state.revoked_inference_calls > 0 && <span> · model calls revoked: {state.revoked_inference_calls}</span>}
     </div>
     <button disabled={busy} onClick={() => act(() => resumeAll(operator || "operator"))}>Resume</button>
-    {error && <small className="error">{error}</small>}
-  </div>
-  return <div className="banner ok">
-    <span>Control Room: running</span>
-    {!asking ? <button onClick={() => ask(true)}>Halt all work…</button> : <form onSubmit={e => {
+    {error && <span className="error">{error}</span>}
+  </div></div>
+  return <div className="banner ok band"><div className="shell">
+    <span className="dot" aria-hidden="true" /><span>Scanning allowed</span>
+    {!asking ? <button onClick={() => ask(true)}>Halt everything…</button> : <form onSubmit={e => {
       e.preventDefault()
       if (reason.trim().length >= 3) act(() => haltAll(reason.trim(), operator || "operator"))
     }}>
@@ -62,6 +63,6 @@ export function ControlRoomBanner() {
       <button type="submit" disabled={busy || reason.trim().length < 3}>Halt</button>
       <button type="button" onClick={() => ask(false)}>Cancel</button>
     </form>}
-    {error && <small className="error">{error}</small>}
-  </div>
+    {error && <span className="error">{error}</span>}
+  </div></div>
 }

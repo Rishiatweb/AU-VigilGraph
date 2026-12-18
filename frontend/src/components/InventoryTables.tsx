@@ -12,7 +12,7 @@ export function InventoryTables({ graph, shadowHosts, onSelect }: {
   const rows = inventoryRows(graph, tab, shadowHosts, query)
   const count = (labels: string[]) => graph.elements.nodes.filter(n => labels.includes(n.data.label)).length
   return <div className="inventory">
-    <div className="tabs" role="tablist">
+    <div className="tabs subtabs" role="tablist">
       {INVENTORY_TABS.map(t => <button key={t.id} role="tab" aria-selected={t.id === tabId} onClick={() => setTab(t.id)}>
         {t.title} <span>{count(t.labels)}</span></button>)}
     </div>
