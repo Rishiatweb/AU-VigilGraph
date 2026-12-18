@@ -5,7 +5,7 @@ COMPOSE   ?= docker compose
 SNAPSHOT  ?= demo_twin/snapshot_t1_baseline.json
 WORKER    := $(COMPOSE) exec -T backend python -m app.layer1_osint.worker
 
-.PHONY: help env up down logs ps seed reseed reset test test-integration
+.PHONY: help env up down logs ps seed reseed reset demo test test-integration
 
 help:            ## List targets
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | sed 's/:.*##/\t/'
@@ -32,6 +32,10 @@ reset:           ## Wipe graph and evidence data (keeps containers and schema)
 	$(WORKER) reset
 
 reseed: reset seed  ## Wipe, then load SNAPSHOT
+
+DEMO_ARGS ?= --runs 2
+demo:            ## Wipe, load T1, check and score, load T2, diff; offline. make demo [DEMO_ARGS="--pause 10"]
+	$(COMPOSE) exec -T backend python -m scripts.run_demo $(DEMO_ARGS)
 
 test:            ## Unit tests (no databases needed)
 	cd backend && python -m pytest -q
