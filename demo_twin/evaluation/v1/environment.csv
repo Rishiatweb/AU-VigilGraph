@@ -1,0 +1,55 @@
+split,group,host,title,header,truth
+train,alder,pay,Online banking,,Production
+train,birch,login,Secure sign in,production,Production
+train,cedar,accounts,Accounts,,Production
+train,elm,prod-api,Customer gateway,,Production
+train,forest,banking,Welcome to online banking,,Production
+train,alder,portal,Customer area,prod,Production
+train,alder,uat-portal,Portal,,UAT
+train,birch,staging,Customer gateway,,UAT
+train,cedar,acceptance,Acceptance review,uat,UAT
+train,elm,stg-pay,Payment acceptance,,UAT
+train,forest,review,Acceptance portal,,UAT
+train,birch,cards-uat,Release candidate,,UAT
+train,alder,qa-api,Quality lab,,QA
+train,birch,qa,Regression console,,QA
+train,cedar,quality,Quality control,qa,QA
+train,elm,checks,Quality lab,,QA
+train,forest,qa-bank,Verification suite,,QA
+train,cedar,qa2,Integration review,,QA
+train,alder,dev-api,Developer workspace,,Development
+train,birch,preview,Build preview,,Development
+train,cedar,build,Developer portal,dev,Development
+train,elm,dev-internal,Build server,,Development
+train,forest,builds,Developer workspace,,Development
+train,alder,preview-cards,New build,,Development
+train,alder,test,Test service,,Testing
+train,birch,test-pay,Payment harness,,Testing
+train,cedar,checks,Automated test,testing,Testing
+train,elm,runner,Integration harness,,Testing
+train,forest,testing,Automated checks,,Testing
+train,cedar,test2,Runner,,Testing
+train,alder,sandbox,Partner playground,,Sandbox
+train,birch,sandbox-portal,Developer playground,,Sandbox
+train,cedar,trial,Try the API,sandbox,Sandbox
+train,elm,playground,Partner trials,,Sandbox
+train,forest,sandbox-bank,Trial,,Sandbox
+train,birch,demo,Partner demo,sandbox,Sandbox
+test,maple,transfers,Make a transfer,,Production
+test,willow,login,Customer sign in,,Production
+test,maple,prod-online,Online services,,Production
+test,willow,uat-cards,Cards portal,,UAT
+test,maple,acceptance-pay,Acceptance payments,,UAT
+test,willow,pilot,Sign in,staging,UAT
+test,maple,qa-loan,Loan quality,,QA
+test,willow,quality-pay,Quality review,,QA
+test,maple,verification,Checks,qa,QA
+test,willow,dev-loans,Workspace,,Development
+test,maple,build-apps,Developer builds,,Development
+test,willow,portal-preview,Web portal,,Development
+test,maple,test-auth,Sign in,,Testing
+test,willow,runner-cards,Automated harness,,Testing
+test,maple,check,Test checkout,uat,Testing
+test,willow,sandbox-api,Trial API,,Sandbox
+test,maple,playground,Developer demos,,Sandbox
+test,willow,trial-payments,Partner testing,sandbox,Sandbox
