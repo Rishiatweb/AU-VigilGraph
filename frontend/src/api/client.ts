@@ -109,7 +109,7 @@ export async function loadEvidence(item: Finding, signal: AbortSignal) {
 
 const scanItem = z.object({
   scan_id: id, status: id, mode: id, organisation: z.string().nullish(), taken_at: z.string().nullish(),
-  started_at: z.string().nullish(), observation_count: z.int().nonnegative(),
+  started_at: z.string().nullish(), observation_count: z.int().nonnegative(), error: z.string().nullish(),
 })
 export type ScanItem = z.infer<typeof scanItem>
 
@@ -199,4 +199,24 @@ export async function haltAll(reason: string, requestedBy: string) {
 
 export async function resumeAll(requestedBy: string) {
   return controlRoomState.parse(await postJson("/api/v1/control-room/resume", { requested_by: requestedBy }))
+}
+
+// --- Seed-domain scans ------------------------------------------------------------------------------
+
+export type SeedScan = {
+  seeds: string[], organisation: string, authorised_by: string, authorisation_reference?: string,
+  attest: boolean, source: "recorded" | "live", verify: boolean,
+}
+const seedResponse = z.object({ scan_id: id, manifest_id: id, seeds: z.array(id), source: id, verify: z.boolean(),
+  expires_at: id })
+
+/** Authorise seed domains and start a passive scan; the server signs and audits the scope. */
+export async function startSeedScan(request: SeedScan) {
+  return seedResponse.parse(await postJson("/api/v1/scope/seed", request))
+}
+
+/** Split a pasted list of domains (lines, commas or spaces) into distinct lower-case entries. */
+export function parseSeeds(text: string): string[] {
+  return [...new Set(text.split(/[\s,;]+/).map(s => s.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, ""))
+    .filter(Boolean))]
 }

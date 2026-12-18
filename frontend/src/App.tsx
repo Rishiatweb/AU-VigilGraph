@@ -11,6 +11,7 @@ import { ExecutiveOverview } from "./components/ExecutiveOverview"
 import { Findings } from "./components/Findings"
 import { Glossary, Intro, introDismissed, TabHelp, Tour } from "./components/Guide"
 import { InventoryTables } from "./components/InventoryTables"
+import { NewScan } from "./components/NewScan"
 import { headline, TABS, tourSteps, type Tab } from "./lib/guide"
 import "@fontsource-variable/archivo/wdth.css"
 import "./style.css"
@@ -176,6 +177,7 @@ function Dashboard({ graph }: { graph: Subgraph }) {
           {tab === "changes" && scanId !== null && (scans.length
             ? <DriftTimeline scans={scans} scanId={scanId} /> : !apiError && <p role="status">Loading scans…</p>)}
           {tab === "findings" && scanId !== null && <Findings scanId={scanId} />}
+          {tab === "scan" && <NewScan onOpen={openScan} />}
         </div>
         {element && <EvidenceDrawer element={element} scanId={scanId} onClose={() => select(null)} />}
       </div>

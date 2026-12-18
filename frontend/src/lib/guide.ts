@@ -2,12 +2,13 @@
 // Pure data and functions, so node tests check that every tab is explained and the tour is valid.
 import type { Overview, SupplyPath } from "../api/client"
 
-export type Tab = "overview" | "graph" | "inventory" | "relationships" | "changes" | "findings"
+export type Tab = "overview" | "graph" | "inventory" | "relationships" | "changes" | "findings" | "scan"
 
 export const TABS: { id: Tab, title: string, api: boolean }[] = [
   { id: "overview", title: "Overview", api: true }, { id: "graph", title: "Graph", api: false },
   { id: "inventory", title: "Inventory", api: false }, { id: "relationships", title: "Relationships", api: false },
   { id: "changes", title: "Changes", api: true }, { id: "findings", title: "Findings", api: true },
+  { id: "scan", title: "New scan", api: false },
 ]
 
 export const INTRO = {
@@ -47,6 +48,13 @@ export const TAB_HELP: Record<Tab, { lead: string, how: string[] }> = {
     lead: "What is different from the previous scan, most urgent first.",
     how: ["Each line is a fact about the two snapshots. It says what changed, not why.",
       "Pick another earlier scan on the timeline to compare with it instead."],
+  },
+  scan: {
+    lead: "Start a scan from seed domains that you are authorised to assess.",
+    how: ["Submitting records your name and your confirmation in the audit log, signs a scope that expires in 24 hours, " +
+      "and starts a passive scan: certificate logs and DNS, without contacting the hosts.",
+      "Active checks (a TLS handshake and one page request per host, rate-limited) run only if you tick them.",
+      "No authorised domain? Use finbank-demo.internal with the recorded demo data. Nothing leaves your machine."],
   },
   findings: {
     lead: "The issues worth an analyst's time, ranked by risk, each with its original evidence.",
