@@ -1,15 +1,23 @@
 import { z } from "zod"
 
+export type Properties = Record<string, unknown> & { evidence_ids: string[] }
+
 const provenance = z.object({
   id: z.string(), confidence: z.number().min(0).max(1),
   evidence_status: z.enum(["Observed", "Inferred", "Verified"]),
-  properties: z.object({
+  // Domain properties pass through (inventory tables, evidence drawer); evidence IDs are normalised.
+  properties: z.looseObject({
     evidence_id: z.string().min(1).optional(), evidence_ids: z.array(z.string().min(1)).optional(),
-  }).default({}).transform(p => ({
-    evidence_ids: [...new Set([...(p.evidence_ids ?? []), ...(p.evidence_id ? [p.evidence_id] : [])])],
+  }).default({}).transform(({ evidence_id, evidence_ids, ...rest }): Properties => ({
+    ...rest,
+    evidence_ids: [...new Set([...(evidence_ids ?? []), ...(evidence_id ? [evidence_id] : [])])],
   })),
 })
-const node = provenance.extend({ label: z.string(), key: z.string(), display: z.string() })
+const node = provenance.extend({
+  label: z.string(), key: z.string(), display: z.string(),
+  risk_score: z.number().nullish(), severity: z.string().nullish(), environment: z.string().nullish(),
+  is_shadow: z.boolean().default(false),
+})
 const edge = provenance.extend({ type: z.string(), source: z.string(), target: z.string() })
 export const graphResponse = z.object({
   scan_id: z.string(), generated_at: z.string(), truncated: z.boolean().default(false),
@@ -95,4 +103,100 @@ export async function loadFindings(scanId: string, signal: AbortSignal, offset =
 export async function loadEvidence(item: Finding, signal: AbortSignal) {
   const url = `/api/v1/findings/${encodeURIComponent(item.finding_id)}/evidence?${scanQuery(item.scan_id)}`
   return traceEvidence(item, await getJson(url, signal))
+}
+
+// --- Dashboard (#21, #23) ---------------------------------------------------------------------------
+
+const scanItem = z.object({
+  scan_id: id, status: id, mode: id, organisation: z.string().nullish(), taken_at: z.string().nullish(),
+  started_at: z.string().nullish(), observation_count: z.int().nonnegative(),
+})
+export type ScanItem = z.infer<typeof scanItem>
+
+export async function loadScans(signal: AbortSignal) {
+  return z.array(scanItem).parse(await getJson("/api/v1/scans/list", signal))
+}
+
+export const overviewResponse = z.object({
+  scan_id: id, organisation: z.string().nullish(), taken_at: z.string().nullish(),
+  aggregate_risk_score: z.number().min(0).max(100), asset_counts: z.record(z.string(), z.int().nonnegative()),
+  shadow_asset_count: z.int().nonnegative(), shadow_hosts: z.array(id), cmdb_checked: z.boolean(),
+  exposed_non_production_count: z.int().nonnegative(), api_count: z.int().nonnegative(),
+  undocumented_api_count: z.int().nonnegative(), third_party_count: z.int().nonnegative(),
+  open_findings_by_severity: z.record(z.string(), z.int().nonnegative()), kev_finding_count: z.int().nonnegative(),
+  pqc_ready_ratio: z.number().min(0).max(1), pqc_status_counts: z.record(z.string(), z.int().nonnegative()),
+  top_findings: z.array(finding), previous_scan_id: z.string().nullish(),
+  changes_since_previous: z.int().nonnegative().nullish(), changes_by_severity: z.record(z.string(), z.int()),
+})
+export type Overview = z.infer<typeof overviewResponse>
+
+export async function loadOverview(scanId: string, signal: AbortSignal) {
+  const overview = overviewResponse.parse(await getJson("/api/v1/overview?" + scanQuery(scanId), signal))
+  if (overview.scan_id !== scanId) throw new Error("Wrong overview scan")
+  return overview
+}
+
+export type Drift = z.infer<typeof driftResponse>
+
+export async function loadDrift(t1: string, t2: string, signal: AbortSignal) {
+  const diff = driftResponse.parse(await getJson("/api/v1/drift/diff?" + new URLSearchParams({ t1, t2 }), signal))
+  if (diff.t1_scan_id !== t1 || diff.t2_scan_id !== t2) throw new Error("Wrong drift scans")
+  return diff
+}
+
+const supplyPath = z.object({
+  host: id, vendors: z.array(id), technology: id, vulnerability: id, kev: z.boolean(),
+  cvss_score: z.number().nullish(), hops: z.int().positive(), evidence_ids: z.array(id),
+})
+export type SupplyPath = z.infer<typeof supplyPath>
+
+export async function loadSupplyChain(scanId: string, signal: AbortSignal) {
+  return z.array(supplyPath).parse(await getJson("/api/v1/graph/supply-chain?" + scanQuery(scanId), signal))
+}
+
+const artifact = z.object({
+  evidence_id: digest, scan_id: id, source: id, collected_at: id, evidence_status: id,
+  confidence: z.number().min(0).max(1),
+  raw_evidence: z.object({
+    type: id, content_hash: digest, source_url: z.string().nullish(),
+    payload: z.union([z.string(), z.record(z.string(), z.unknown()), z.array(z.unknown())]),
+  }),
+})
+export type Artifact = z.infer<typeof artifact>
+
+/** The original artifact behind one evidence ID, as cited in this scan. The hash must match the ID. */
+export async function loadArtifact(evidenceId: string, scanId: string, signal: AbortSignal) {
+  const rows = z.array(artifact).min(1).parse(
+    await getJson(`/api/v1/evidence/${encodeURIComponent(evidenceId)}?${scanQuery(scanId)}`, signal))
+  if (rows.some(r => r.evidence_id !== evidenceId || r.raw_evidence.content_hash !== evidenceId
+      || r.scan_id !== scanId)) throw new Error("Artifact does not match this evidence ID and scan")
+  return rows
+}
+
+export const controlRoomState = z.object({
+  halted: z.boolean(), reason: z.string().nullish(), requested_by: z.string().nullish(),
+  changed_at: z.string().nullish(), halted_scans: z.array(z.string()).default([]),
+  revoked_inference_calls: z.int().nonnegative().default(0),
+})
+export type ControlRoomState = z.infer<typeof controlRoomState>
+
+export async function loadControlRoom(signal: AbortSignal) {
+  return controlRoomState.parse(await getJson("/api/v1/control-room", signal))
+}
+
+async function postJson(path: string, body: unknown) {
+  const result = await fetch(path, {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), cache: "no-store",
+  })
+  const payload = await result.json().catch(() => ({}))
+  if (!result.ok) throw new Error(typeof payload?.detail === "string" ? payload.detail : `HTTP ${result.status}`)
+  return payload
+}
+
+export async function haltAll(reason: string, requestedBy: string) {
+  return controlRoomState.parse(await postJson("/api/v1/control-room/halt", { reason, requested_by: requestedBy }))
+}
+
+export async function resumeAll(requestedBy: string) {
+  return controlRoomState.parse(await postJson("/api/v1/control-room/resume", { requested_by: requestedBy }))
 }

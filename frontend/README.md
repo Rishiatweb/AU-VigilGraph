@@ -1,11 +1,29 @@
-# T1 inventory
+# VigilGraph dashboard
 
-From this folder, run `npm ci` and `npm run dev` with Node 24. Use `npm test` and `npm run build` for the client tests and a production bundle. The default view reads the synthetic snapshot in `public/t1.json`.
+From this folder, run `npm ci` and `npm run dev` with Node 24. Use `npm test` and `npm run build` for the client tests and a production bundle.
 
-After seeding T1, visit [the stored T1 scan](http://localhost:5173/?scan_id=4d4f97cb-8e94-52a9-aa89-c4bde417422d). Vite forwards API requests to the local backend on port 8000. Production hosting needs the same-origin `/api` route. A supplied `scan_id` always selects the API, including during errors and retries. Select a finding to inspect its original evidence. See the [response examples](../docs/contracts/review-api.md).
+## Two modes
 
-Search by canonical key or type, select the login host, and follow its outgoing identity relationship. Expand Evidence ID to compare the node and edge references. The confidence shown belongs to the synthetic source. The display makes no claims about a real organisation.
+- **Offline fixture (default):** reads the synthetic T1 snapshot in `public/t1.json`. The Graph, Inventory and Relationships tabs work, and evidence IDs are shown without artifacts. No backend is needed.
+- **Stored scans:** with the backend running (`make up`) and scans seeded (`make demo`, or `make seed` for T1 and T2), choose **Use stored scans** or open `?scan_id=<id>`. A supplied `scan_id` always selects the API, including during errors and retries; it never falls back to the fixture. The header picker switches between stored scans.
+
+Vite forwards `/api` to the backend on port 8000. Set `VITE_API_PROXY=http://127.0.0.1:8001` to use another backend. Production hosting needs the same-origin `/api` route.
+
+## Tabs
+
+| Tab | What it shows | API route |
+| --- | --- | --- |
+| Overview | Aggregate risk, open findings by severity, KEV count, shadow candidates (hosts the CMDB omits), APIs, third parties, PQC coverage, changes since the previous scan and the top findings | `/overview` |
+| Graph | Cytoscape graph with type filters, neighbour focus (click a node; click again to expand a hop) and supply-chain path highlighting. Dashed lines are inferred relationships. | `/graph/subgraph`, `/graph/supply-chain` |
+| Inventory | Six tabs (hosts, IP addresses, technologies, third parties, certificates, APIs). Hosts the CMDB omits are marked. | `/graph/subgraph`, `/overview` |
+| Relationships | The original list-and-detail view of every node and its relationships | `/graph/subgraph` |
+| Changes | The organisation's completed scans on a timeline and the factual drift between two of them, filtered by severity and category | `/scans/list`, `/drift/diff` |
+| Findings | Scored review candidates with their original artifacts | `/findings` |
+
+Selecting a node, relationship or inventory row opens the **evidence drawer**. It shows status and confidence, the rationale fields (how the element was found, attribution, applicability, matched CPE and so on), and each evidence ID's original artifact: source, collection time, type, SHA-256 checked against the ID, and payload (`/evidence/{id}?scan_id=`). Inferred elements are labelled as derived, not observed.
+
+In stored-scan mode, the **Control Room banner** polls `/control-room` every five seconds. It can halt all work with a reason, and resume. A halt that cannot be recorded, or a resume that is refused, is shown as returned by the server.
 
 Regenerate the public fixture with `python -m scripts.export_t1_ui` from `backend/` after an intentional T1 update. Only the committed synthetic T1 is suitable for this public directory. The exporter omits payloads and evaluation labels.
 
-The interface uses React and Zod with Vite and TypeScript. Exact packages and licenses are tracked in the npm lockfile. Include applicable upstream notices when redistributing the built UI.
+The interface uses React, Zod and Cytoscape.js with Vite and TypeScript. Exact packages and licenses are tracked in the npm lockfile. Include applicable upstream notices when redistributing the built UI.
