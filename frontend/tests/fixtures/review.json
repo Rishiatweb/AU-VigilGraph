@@ -1,0 +1,205 @@
+{
+  "graph": {
+    "elements": {
+      "nodes": [
+        {
+          "data": {
+            "id": "Technology:cpe:2.3:a:finbank_demo:ui_components:1.0:*:*:*:*:*:*:*",
+            "label": "Technology",
+            "key": "cpe:2.3:a:finbank_demo:ui_components:1.0:*:*:*:*:*:*:*",
+            "display": "cpe:2.3:a:finbank_demo:ui_components:1.0:*:*:*:*:*:*:*",
+            "risk_score": null,
+            "severity": null,
+            "environment": null,
+            "is_shadow": false,
+            "confidence": 1.0,
+            "evidence_status": "Observed",
+            "first_seen": "2026-12-12T10:00:00Z",
+            "last_seen": "2026-12-12T10:00:00Z",
+            "changed_in_latest_scan": false,
+            "properties": {}
+          },
+          "classes": ""
+        },
+        {
+          "data": {
+            "id": "Subdomain:login.finbank-demo.internal",
+            "label": "Subdomain",
+            "key": "login.finbank-demo.internal",
+            "display": "login.finbank-demo.internal",
+            "risk_score": 41.0,
+            "severity": "medium",
+            "environment": null,
+            "is_shadow": false,
+            "confidence": 1.0,
+            "evidence_status": "Observed",
+            "first_seen": "2026-12-12T10:00:00Z",
+            "last_seen": "2026-12-12T10:00:00Z",
+            "changed_in_latest_scan": false,
+            "properties": {}
+          },
+          "classes": ""
+        }
+      ],
+      "edges": [
+        {
+          "data": {
+            "id": "LOADS_SCRIPT:Subdomain:login.finbank-demo.internal->Technology:cpe:2.3:a:finbank_demo:ui_components:1.0:*:*:*:*:*:*:*",
+            "source": "Subdomain:login.finbank-demo.internal",
+            "target": "Technology:cpe:2.3:a:finbank_demo:ui_components:1.0:*:*:*:*:*:*:*",
+            "type": "LOADS_SCRIPT",
+            "confidence": 1.0,
+            "evidence_status": "Observed",
+            "on_attack_path": false,
+            "properties": {
+              "sri_present": true,
+              "evidence_ids": [
+                "8e3dc65ab631510b8965ef38177a1565e8d80094f4dcc1da3a91676f2be0fbed"
+              ]
+            }
+          },
+          "classes": ""
+        }
+      ]
+    },
+    "scan_id": "4d4f97cb-8e94-52a9-aa89-c4bde417422d",
+    "truncated": true,
+    "generated_at": "2026-12-12T10:00:00Z"
+  },
+  "findings": {
+    "items": [
+      {
+        "finding_id": "b4ceb36f17903c31f0fa564cdf67a978bfcdc11c32e1a3bfc47c99b79459a775",
+        "scan_id": "4d4f97cb-8e94-52a9-aa89-c4bde417422d",
+        "type": "vulnerability",
+        "title": "Review the fictional login component",
+        "description": null,
+        "asset": {
+          "label": "Subdomain",
+          "key": "login.finbank-demo.internal"
+        },
+        "asset_display": null,
+        "cve_id": "DEMO-UI-001",
+        "technology_cpe": "cpe:2.3:a:finbank_demo:ui_components:1.0:*:*:*:*:*:*:*",
+        "risk_score": 41.0,
+        "severity": "medium",
+        "risk_inputs": {
+          "exposure": 0.8,
+          "criticality": 0.6,
+          "vulnerability": 0.2,
+          "kev_floor": 0.0,
+          "blast_radius": 0.0,
+          "confidence": 1.0,
+          "kev_listed": false,
+          "cvss_score": 5.0,
+          "epss_percentile": 0.4,
+          "explanation": {
+            "exposure": "Synthetic public login",
+            "criticality": "Demo assumption",
+            "blast_radius": "No downstream impact assumed"
+          }
+        },
+        "applicability": null,
+        "signoff": null,
+        "status": "open",
+        "evidence_ids": [
+          "0029e805390febda16a1ce75c9fddd7695a6313a1f695e20d068c9690b46bb68",
+          "8e3dc65ab631510b8965ef38177a1565e8d80094f4dcc1da3a91676f2be0fbed"
+        ],
+        "confidence": 1.0,
+        "evidence_status": "Inferred",
+        "first_seen": "2026-12-12T10:00:00Z",
+        "last_seen": "2026-12-12T10:00:00Z",
+        "remediation": "Confirm the installed version and patch prerequisites before deciding applicability."
+      }
+    ],
+    "total": 1,
+    "offset": 0,
+    "limit": 50
+  },
+  "evidence": {
+    "finding_id": "b4ceb36f17903c31f0fa564cdf67a978bfcdc11c32e1a3bfc47c99b79459a775",
+    "evidence": [
+      {
+        "evidence_id": "0029e805390febda16a1ce75c9fddd7695a6313a1f695e20d068c9690b46bb68",
+        "source": "twin",
+        "collected_at": "2026-12-12T10:00:00Z",
+        "raw_evidence": {
+          "type": "twin_fixture",
+          "payload": {
+            "synthetic": true,
+            "kind": "node",
+            "label": "Technology",
+            "key": "cpe:2.3:a:finbank_demo:ui_components:1.0:*:*:*:*:*:*:*",
+            "properties": {
+              "vendor": "finbank_demo",
+              "product": "ui_components",
+              "version": "1.0",
+              "category": "js_library"
+            }
+          },
+          "content_hash": "0029e805390febda16a1ce75c9fddd7695a6313a1f695e20d068c9690b46bb68",
+          "source_url": null
+        },
+        "confidence": 1.0,
+        "evidence_status": "Observed",
+        "scan_id": "4d4f97cb-8e94-52a9-aa89-c4bde417422d",
+        "derived_from": []
+      },
+      {
+        "evidence_id": "8e3dc65ab631510b8965ef38177a1565e8d80094f4dcc1da3a91676f2be0fbed",
+        "source": "twin",
+        "collected_at": "2026-12-12T10:00:00Z",
+        "raw_evidence": {
+          "type": "twin_fixture",
+          "payload": {
+            "synthetic": true,
+            "kind": "edge",
+            "edge": {
+              "type": "LOADS_SCRIPT",
+              "from_label": "Subdomain",
+              "from_key": "login.finbank-demo.internal",
+              "to_label": "Technology",
+              "to_key": "cpe:2.3:a:finbank_demo:ui_components:1.0:*:*:*:*:*:*:*"
+            },
+            "properties": {
+              "sri_present": true
+            }
+          },
+          "content_hash": "8e3dc65ab631510b8965ef38177a1565e8d80094f4dcc1da3a91676f2be0fbed",
+          "source_url": null
+        },
+        "confidence": 1.0,
+        "evidence_status": "Observed",
+        "scan_id": "4d4f97cb-8e94-52a9-aa89-c4bde417422d",
+        "derived_from": []
+      }
+    ],
+    "applicability": null
+  },
+  "drift": {
+    "t1_scan_id": "4d4f97cb-8e94-52a9-aa89-c4bde417422d",
+    "t2_scan_id": "a91bbd21-db18-5f2e-9d2d-f4788d6380c1",
+    "t1_taken_at": "2026-12-12T10:00:00Z",
+    "t2_taken_at": "2026-12-19T10:00:00Z",
+    "summary": {
+      "kev": 1
+    },
+    "changes": [
+      {
+        "change_type": "added",
+        "category": "kev",
+        "label": "Vulnerability",
+        "key": "CVE-2099-41001",
+        "edge_type": null,
+        "title": "CVE-2099-41001 is now KEV-listed (added 2026-12-17)",
+        "field_changes": [],
+        "severity": "critical",
+        "finding_ids": [],
+        "evidence_ids": [
+          "b55aff48a3541f573b68bb8de50ddc05f4190740eb96618efeea97e89f1e1f1a"
+        ]
+      }
+    ]
+  }
+}
