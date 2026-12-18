@@ -145,7 +145,8 @@ function Dashboard({ graph }: { graph: Subgraph }) {
         <button onClick={() => showGlossary(true)}>Glossary</button>
       </div>
     </div></header>
-    {scanId !== null && <ControlRoomBanner />}
+    {/* Shown wherever scans can run: stored scans and the New scan tab, so a halt can always be lifted. */}
+    {(scanId !== null || tab === "scan") && <ControlRoomBanner />}
     {intro && <Intro onTour={() => setTourAt(0)} onClose={() => showIntro(false)} />}
     <main className="band"><div className="shell">
       <div className="page-head">

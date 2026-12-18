@@ -119,6 +119,12 @@ def test_dry_run_lists_hosts_for_the_recording_and_sends_nothing(monkeypatch):
     assert body["active_hosts_known"] is True and "netbanking.finbank-demo.internal" in body["active_hosts"]
     assert all(h == "finbank-demo.internal" or h.endswith(".finbank-demo.internal") for h in body["active_hosts"])
     assert body["max_requests_per_host"] == 24 and body["rate_limit_per_host_per_minute"] == 30
+    # Exactly the hosts a scan contacts (a recorded scan with active checks reaches these 5): names that
+    # passive DNS saw failing are left out, with the reason.
+    assert len(body["active_hosts"]) == 5
+    left_out = [n for n in body["notes"] if n.startswith("Left out:")]
+    assert left_out and not any(n.split(": ")[1] in body["active_hosts"] for n in left_out)
+    assert any(n.startswith("Left out:") and "does not resolve" in n for n in body["notes"])
     assert 0 < body["max_active_requests"] <= len(body["active_hosts"]) * 24
     assert any("nothing is sent" in n for n in body["notes"])
 

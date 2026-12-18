@@ -15,7 +15,7 @@ from pydantic import Field
 from app.layer0_governance.control_room import ControlRoom
 from app.layer0_governance.manifest import Scope
 from app.layer1_osint import api_extractor as api
-from app.layer1_osint.active_verify import DEFAULT_MAX_HOSTS
+from app.layer1_osint.active_verify import DEFAULT_MAX_HOSTS, select_verification_hosts
 from app.layer1_osint.base import ReplayMissError, SourceMode
 from app.layer1_osint.passive_ct_dns import build_collector
 from app.schemas.common import Contract
@@ -92,9 +92,9 @@ def plan_seed_scan(scope: Scope, *, source: str, verify: bool, recording: Path |
         except ReplayMissError as exc:
             plan.notes.append(f"The recording does not cover these seeds ({exc}); a scan would fail.")
             return plan
-        hosts = sorted({o.key for o in batch.observations if o.kind == "node" and o.key
-                        and str(o.label) in ("RootDomain", "Subdomain") and scope.allows_verification(o.key)})
-        plan.active_hosts, plan.active_hosts_known = hosts[:max_hosts], True
+        hosts, skipped = select_verification_hosts(scope, batch, max_hosts)
+        plan.active_hosts, plan.active_hosts_known = hosts, True
+        plan.notes += [f"Left out: {reason}" for reason in skipped]
         plan.max_active_requests = min(len(plan.active_hosts) * (TLS_CONNECTIONS_PER_HOST + HTTP_REQUESTS_PER_HOST)
                                        + min(api.MAX_BUNDLES, len(plan.active_hosts) * api.MAX_BUNDLES_PER_PAGE)
                                        + min(api.MAX_SPEC_ORIGINS, len(plan.active_hosts)) * len(api.SPEC_PATHS)
