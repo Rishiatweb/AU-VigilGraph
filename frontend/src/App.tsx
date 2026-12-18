@@ -108,12 +108,16 @@ function Dashboard({ graph }: { graph: Subgraph }) {
     setTab(step.tab)
     if (step.path !== undefined) setPath(step.path)
     if (step.select !== undefined) select(step.select)
+    const smooth = matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"
+    requestAnimationFrame(() => step.top ? scrollTo({ top: 0, behavior: smooth })
+      : document.querySelector(".tabs")?.scrollIntoView({ block: "start", behavior: smooth }))
   }, [tourAt, steps])
 
   const element = selected ? graph.elements.nodes.find(n => n.data.id === selected)?.data
     ?? graph.elements.edges.find(e => e.data.id === selected)?.data : undefined
   const shadowHosts = overview?.cmdb_checked ? overview.shadow_hosts : null
   const taken = new Date(overview?.taken_at ?? graph.generated_at)
+  const lead = overview ? headline(overview, paths) : null
 
   return <>
     <header className="top band"><div className="shell">
@@ -144,7 +148,10 @@ function Dashboard({ graph }: { graph: Subgraph }) {
     {intro && <Intro onTour={() => setTourAt(0)} onClose={() => showIntro(false)} />}
     <main className="band"><div className="shell">
       <div className="page-head">
-        <h1>{overview ? headline(overview, paths) : scanId === null ? "FinBank Demo, the baseline snapshot" : "Attack surface"}</h1>
+        <div>
+          <h1>{lead ? lead.title : scanId === null ? "FinBank Demo, the baseline snapshot" : "Attack surface"}</h1>
+          {lead?.deck && <p className="deck">{lead.deck}</p>}
+        </div>
         <p className="meta">Scan of {taken.toLocaleDateString("en-GB", { timeZone: "UTC", day: "numeric", month: "long", year: "numeric" })}
           <br />{graph.elements.nodes.length} assets · {graph.elements.edges.length} relationships</p>
       </div>

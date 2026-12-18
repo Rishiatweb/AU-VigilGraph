@@ -16,6 +16,7 @@
 :root[data-theme=dark] { color-scheme: dark }
 * { box-sizing: border-box; min-width: 0 }
 html, body { margin: 0 }
+html { scroll-padding-top: 16px }
 body { background: var(--bg); color: var(--ink); font: 16px/1.55 var(--display); overflow-x: clip }
 button, input, select { font: inherit; color: inherit }
 button { cursor: pointer; background: none; border: 0; padding: 0; text-align: left }
@@ -24,7 +25,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 a { color: inherit }
 code { font: 13px/1.4 ui-monospace, "Cascadia Mono", Consolas, monospace; overflow-wrap: anywhere }
 h1, h2, h3, h4 { font-family: var(--display); font-stretch: 112%; margin: 0; line-height: 1.05 }
-h1 { font-size: clamp(30px, 4.4vw, 52px); font-weight: 800; letter-spacing: -0.02em; max-width: 22ch }
+h1 { font-size: clamp(30px, 4vw, 50px); font-weight: 800; letter-spacing: -0.02em; max-width: 24ch }
+.deck { margin-top: 12px; color: var(--ink-2); font-size: 17px; overflow-wrap: anywhere }
 h2 { font-size: 26px; font-weight: 800 }
 h3 { font-size: 18px; font-weight: 700 }
 p { margin: 0 }
@@ -58,10 +60,10 @@ select.scan { min-height: 44px; padding: 8px 10px; border: 1px solid var(--ink);
 .warn-text { color: var(--red); margin-top: 12px }
 
 /* intro + guidance */
-.intro { background: var(--ink); color: var(--bg) }
+.intro { background: var(--wash); border-bottom: 1px solid var(--hair) }
 .intro .shell { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px 40px; padding-block: 24px; align-items: start }
 .intro h2 { font-size: 22px; margin-bottom: 8px }
-.intro p { max-width: 70ch; opacity: .9; margin-top: 6px }
+.intro p { max-width: 70ch; margin-top: 6px; color: var(--ink-2) }
 .intro .actions { display: flex; flex-direction: column; gap: 8px }
 .intro button { border: 1px solid currentColor; padding: 10px 16px; font-weight: 700; min-height: 44px }
 .intro button.primary { background: var(--red); border-color: var(--red); color: #fff }
@@ -94,7 +96,7 @@ code.inline { padding: 0 3px; background: var(--wash) }
 .hero b { display: block; font: 800 clamp(88px, 12vw, 148px)/0.85 var(--display); font-stretch: 112%; letter-spacing: -0.04em }
 .hero.alert b { color: var(--red) }
 .hero span { display: block; margin-top: 10px; color: var(--ink-2); font-size: 14px; max-width: 26ch }
-.figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0; align-content: start }
+.figures { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 20px; align-content: start }
 .figure { padding: 12px 16px 14px 0; border-top: 1px solid var(--hair) }
 .figure b { display: block; font: 800 40px/1 var(--display); font-stretch: 112% }
 .figure.alert b { color: var(--red) }
@@ -195,7 +197,7 @@ tr.shadow td:nth-child(2) { color: var(--red); font-weight: 700 }
 .artifacts pre { overflow: auto; padding: 12px; background: var(--ink); color: var(--bg); font-size: 12px }
 
 /* tour + glossary */
-.tour { position: fixed; right: max(16px, 2vw); bottom: 16px; width: min(380px, calc(100vw - 32px)); background: var(--bg);
+.tour { position: fixed; left: max(16px, 2vw); bottom: 16px; width: min(380px, calc(100vw - 32px)); background: var(--bg);
   border: 2px solid var(--rule); border-top: 8px solid var(--red); padding: 16px 18px; z-index: 20; box-shadow: 0 12px 32px rgb(0 0 0 / .18) }
 .tour .step { color: var(--ink-2); font-size: 13px }
 .tour h3 { margin: 4px 0 8px; font-size: 20px }
@@ -216,6 +218,7 @@ main.state h2 { margin-bottom: 8px }
 .state-actions button { border: 1px solid var(--ink); padding: 8px 16px; font-weight: 700; min-height: 44px }
 
 @media (max-width: 860px) {
+  .figures { grid-template-columns: repeat(2, minmax(0, 1fr)) }
   .workspace.with-drawer, .lede, .split, .intro .shell, .page-head { grid-template-columns: minmax(0, 1fr) }
   .drawer { position: static; border-left: 0; border-top: 3px solid var(--rule); padding: 16px 0 0; max-height: none }
   .page-head .meta { text-align: left }

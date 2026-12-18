@@ -17,11 +17,13 @@ test("every tab has a lead and reading notes, and the glossary covers the status
 })
 
 test("the headline states the most serious fact, never a cause", () => {
-  assert.equal(headline(overview, [kevPath]),
-    "CVE-2099-41001 is actively exploited and reaches login.x through chat.example and cdn.example")
-  assert.equal(headline(overview, []), "Review the widgetlib dependency on login.x")
-  assert.equal(headline({ ...overview, top_findings: [] }, []), "No scored findings in this scan")
-  assert.doesNotMatch(headline(overview, [kevPath]), /because|caused|due to/)
+  assert.deepEqual(headline(overview, [kevPath]), {
+    title: "An actively exploited vulnerability reaches the bank through a supplier's supplier",
+    deck: "CVE-2099-41001 · login.x → chat.example → cdn.example" })
+  assert.match(headline(overview, [{ ...kevPath, vendors: ["chat.example"] }]).title, /through a third-party script$/)
+  assert.deepEqual(headline(overview, []), { title: "Highest risk: review the widgetlib dependency", deck: "login.x" })
+  assert.equal(headline({ ...overview, top_findings: [] }, []).title, "No scored findings in this scan")
+  assert.doesNotMatch(headline(overview, [kevPath]).title, /because|caused|due to/)
 })
 
 test("the full tour drives tabs, the KEV path and the CVE evidence", () => {

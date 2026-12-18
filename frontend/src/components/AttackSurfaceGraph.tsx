@@ -88,8 +88,8 @@ export function AttackSurfaceGraph({ graph, paths, selected, onSelect, pathIndex
           shape: (n: cytoscape.NodeSingular) => kind(n.data("label")).shape,
           width: (n: cytoscape.NodeSingular) => kind(n.data("label")).size,
           height: (n: cytoscape.NodeSingular) => kind(n.data("label")).size,
-          label: "data(name)", "font-family": "Archivo Variable, Archivo, system-ui, sans-serif", "font-size": 9,
-          color: ink, "text-valign": "bottom", "text-margin-y": 4, "text-max-width": "110px", "text-wrap": "ellipsis",
+          label: "data(name)", "font-family": "Archivo Variable, Archivo, system-ui, sans-serif", "font-size": 11, "min-zoomed-font-size": 7,
+          color: ink, "text-valign": "bottom", "text-margin-y": 4, "text-max-width": "170px", "text-wrap": "ellipsis",
           "text-background-color": dark ? "#0e0e0e" : "#ffffff", "text-background-opacity": 0.85, "text-background-padding": "1px",
         } },
         { selector: "edge", style: { width: 1, "line-color": muted, "target-arrow-color": muted,
@@ -102,7 +102,8 @@ export function AttackSurfaceGraph({ graph, paths, selected, onSelect, pathIndex
         { selector: ":selected", style: { "border-width": 4, "border-color": ink, "line-color": ink, "target-arrow-color": ink } },
       ],
       layout: { name: "cose", animate: false, randomize: false, nodeRepulsion: () => 12000, idealEdgeLength: () => 80 },
-      wheelSensitivity: 0.25,
+      // The mouse wheel scrolls the page, never traps it in the canvas; zoom with the buttons or a pinch.
+      userZoomingEnabled: false,
     })
     instance.on("tap", "node, edge", evt => {
       const id = evt.target.id()
@@ -139,12 +140,28 @@ export function AttackSurfaceGraph({ graph, paths, selected, onSelect, pathIndex
     })
   }, [graph, hidden, focus, pathIndex, paths, dark])
 
+  // Zoom to a newly highlighted path so its labels are readable; back to the whole graph without one.
+  // Only on a path change, so focus clicks and filters never move the view.
+  useEffect(() => {
+    const instance = cy.current
+    if (!instance) return
+    const onPath = instance.elements(".path")
+    instance.fit(onPath.length ? onPath : undefined, onPath.length ? 90 : 30)
+  }, [pathIndex, graph, dark])
+
   useEffect(() => {
     const instance = cy.current
     if (!instance) return
     instance.elements().unselect()
     if (selected) instance.getElementById(selected).select()
   }, [selected, dark])
+
+  function zoom(by: number) {
+    const instance = cy.current
+    if (!instance) return
+    const box = instance.extent()
+    instance.zoom({ level: instance.zoom() * by, position: { x: (box.x1 + box.x2) / 2, y: (box.y1 + box.y2) / 2 } })
+  }
 
   return <div className="graph">
     <div className="graph-tools">
@@ -164,6 +181,8 @@ export function AttackSurfaceGraph({ graph, paths, selected, onSelect, pathIndex
             {p.kev ? "KEV · " : ""}{p.host} → {p.vendors.join(" → ")} → {p.vulnerability}</option>)}
         </select>}
         {focus && <button onClick={() => setFocus(null)}>Show all</button>}
+        <button aria-label="Zoom in" onClick={() => zoom(1.3)}>+</button>
+        <button aria-label="Zoom out" onClick={() => zoom(1 / 1.3)}>−</button>
         <button onClick={() => cy.current?.fit(undefined, 30)}>Fit</button>
       </div>
     </div>

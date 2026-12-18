@@ -77,18 +77,21 @@ export type TourStep = {
   tab: Tab, title: string, body: string,
   select?: string | null,  // graph element to open in the evidence drawer
   path?: number | null,    // supply-chain path to highlight
+  top?: boolean,           // scroll to the page top (the headline, the halt bar) instead of the tabs
 }
 
-/** A finding as a headline: the fact, never a cause. */
-export function headline(overview: Overview, paths: SupplyPath[]): string {
+/** A finding as a headline: a short stated fact (never a cause), with the specifics in the deck below. */
+export function headline(overview: Overview, paths: SupplyPath[]): { title: string, deck: string } {
   const kev = paths.find(p => p.kev)
   if (kev) {
-    const via = kev.vendors.length ? ` through ${kev.vendors.join(" and ")}` : ""
-    return `${kev.vulnerability} is actively exploited and reaches ${kev.host}${via}`
+    const route = kev.vendors.length > 1 ? "through a supplier's supplier"
+      : kev.vendors.length === 1 ? "through a third-party script" : "directly"
+    return { title: `An actively exploited vulnerability reaches the bank ${route}`,
+      deck: [kev.vulnerability, [kev.host, ...kev.vendors].join(" → ")].join(" · ") }
   }
   const top = overview.top_findings[0]
-  if (top) return `${top.title} on ${top.asset.key}`
-  return "No scored findings in this scan"
+  if (top) return { title: `Highest risk: ${top.title.charAt(0).toLowerCase()}${top.title.slice(1)}`, deck: top.asset.key }
+  return { title: "No scored findings in this scan", deck: "" }
 }
 
 /** The demo tour for what this scan contains. Steps that need data the scan lacks are left out. */
@@ -96,7 +99,7 @@ export function tourSteps(api: boolean, overview: Overview | undefined, paths: S
   const kev = paths.findIndex(p => p.kev)
   const kevPath = kev >= 0 ? paths[kev] : undefined
   const steps: TourStep[] = []
-  if (api && overview) steps.push({ tab: "overview", title: "Start with the answer",
+  if (api && overview) steps.push({ tab: "overview", top: true, title: "Start with the answer",
     body: `Risk ${overview.aggregate_risk_score.toFixed(0)}, ${overview.kev_finding_count} actively exploited ` +
       `${overview.kev_finding_count === 1 ? "vulnerability" : "vulnerabilities"}, ${overview.shadow_asset_count} hosts ` +
       `missing from the inventory${overview.changes_since_previous != null
@@ -114,7 +117,7 @@ export function tourSteps(api: boolean, overview: Overview | undefined, paths: S
     body: "Hosts the CMDB does not list are marked. Some may be forgotten test or staging systems." })
   if (api) steps.push({ tab: "findings", select: null, title: "What to fix first",
     body: "Findings are ranked by risk and keep their evidence. A model can lower a priority but never hides a finding." })
-  if (api) steps.push({ tab: "overview", select: null, path: null, title: "The emergency stop",
+  if (api) steps.push({ tab: "overview", select: null, path: null, top: true, title: "The emergency stop",
     body: "The bar under the header halts every scan and model call at once. A halt is recorded and survives a restart." })
   return steps
 }
