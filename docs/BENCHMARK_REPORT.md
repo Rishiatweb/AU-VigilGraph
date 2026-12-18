@@ -89,6 +89,24 @@ There are two kinds of measurement here, and they mean different things.
 - **Model provider.** All applicability results use the offline path (`LLM_ENABLED=false`). An enabled
   provider can only confirm the locally grounded verdict; this was tested with mocked responses only.
 
+## UI freeze checks
+
+These were checked in Chrome against the stored T1 and T2 scans, served from the test databases.
+They are on the dashboard branch (#109).
+
+| State | Result |
+| --- | --- |
+| Loading | Each tab and the drawer show a status line until their data arrives; the graph library loads on first use |
+| Unknown or unavailable scan | A full-page error names the scan and offers Retry or the offline fixture. It never silently falls back to the fixture. |
+| First scan (T1) on Changes | "This is the organisation's first completed scan; there is nothing earlier to compare." |
+| Empty search in Inventory | "No matching items." |
+| No CMDB for the organisation | The shadow tile shows "—" and says no CMDB covers the organisation (unit-tested) |
+| Halt | A red banner shows the reason and who asked, and interrupted scans and revoked model calls when there are any. Resume restores the green banner. A refused resume shows the server's message. |
+| Offline fixture | The stored-scan tabs are disabled and say they need a stored scan |
+
+Two defects found during these checks were fixed on #109. Highlighted path nodes collapsed into thin
+bars, and the graph did not redraw when the evidence drawer opened.
+
 ## Executive view
 
 The dashboard's overview of the stored T2 scan, as served by `GET /api/v1/overview`:

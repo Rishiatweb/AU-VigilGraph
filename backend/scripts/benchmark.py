@@ -18,7 +18,7 @@ from pathlib import Path
 
 import anyio
 
-from app.config import Settings, get_settings
+from app.config import Settings
 from app.layer0_governance.control_room import ControlRoom
 from app.layer0_governance.manifest import Scope
 from app.layer1_osint.active_verify import build_verifier
