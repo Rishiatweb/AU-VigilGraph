@@ -1,0 +1,362 @@
+{
+  "synthetic": true,
+  "data_version": "v1",
+  "dataset_sha256": {
+    "ownership": "200e442ecc902fbb398c7749a80f8eae0504c62a1254b5e50a142402ff0ec172",
+    "environment": "a07669658839f30ebee7c7718e1f285860bd483496acb527bcc98dde2f2ec1c8"
+  },
+  "features": "review-features/1",
+  "attribution_rules": "attribution-rules/1.2.1",
+  "model": "sklearn LogisticRegression C=2",
+  "tasks": {
+    "ownership": {
+      "model_threshold": 0.6,
+      "groups": {
+        "train": [
+          "alder",
+          "birch",
+          "cedar",
+          "elm",
+          "forest"
+        ],
+        "test": [
+          "maple",
+          "willow"
+        ]
+      },
+      "test_assets_sharing_a_training_feature_vector": [
+        "secure.maple.example",
+        "ledger.maple.example",
+        "help.maple.example",
+        "media.maple.example",
+        "oauth.willow.example",
+        "files.willow.example"
+      ],
+      "class_counts": {
+        "train": {
+          "NotOwned": 15,
+          "Owned": 15
+        },
+        "test": {
+          "NotOwned": 8,
+          "Owned": 8
+        }
+      },
+      "metrics": {
+        "rules": {
+          "abstentions": 8,
+          "errors": 0,
+          "precision": 1.0,
+          "recall": 0.625
+        },
+        "trained": {
+          "abstentions": 1,
+          "errors": 2,
+          "precision": 0.875,
+          "recall": 0.875
+        },
+        "assisted": {
+          "abstentions": 1,
+          "errors": 2,
+          "precision": 0.875,
+          "recall": 0.875
+        }
+      },
+      "cases": [
+        {
+          "asset": "transfer.maple.example",
+          "truth": "Owned",
+          "rules": "Owned",
+          "trained": "Owned",
+          "assisted": "Owned"
+        },
+        {
+          "asset": "secure.maple.example",
+          "truth": "Owned",
+          "rules": "Owned",
+          "trained": "Owned",
+          "assisted": "Owned"
+        },
+        {
+          "asset": "client.maple.example",
+          "truth": "Owned",
+          "rules": "Abstain",
+          "trained": "Owned",
+          "assisted": "Owned"
+        },
+        {
+          "asset": "ledger.maple.example",
+          "truth": "Owned",
+          "rules": "Abstain",
+          "trained": "Owned",
+          "assisted": "Owned"
+        },
+        {
+          "asset": "partner.maple.example",
+          "truth": "NotOwned",
+          "rules": "NotOwned",
+          "trained": "Abstain",
+          "assisted": "NotOwned"
+        },
+        {
+          "asset": "help.maple.example",
+          "truth": "NotOwned",
+          "rules": "Abstain",
+          "trained": "NotOwned",
+          "assisted": "NotOwned"
+        },
+        {
+          "asset": "chat.maple.example",
+          "truth": "NotOwned",
+          "rules": "NotOwned",
+          "trained": "NotOwned",
+          "assisted": "NotOwned"
+        },
+        {
+          "asset": "media.maple.example",
+          "truth": "NotOwned",
+          "rules": "Abstain",
+          "trained": "Owned",
+          "assisted": "Owned"
+        },
+        {
+          "asset": "public.willow.example",
+          "truth": "Owned",
+          "rules": "Owned",
+          "trained": "Owned",
+          "assisted": "Owned"
+        },
+        {
+          "asset": "web.willow.example",
+          "truth": "Owned",
+          "rules": "Owned",
+          "trained": "Owned",
+          "assisted": "Owned"
+        },
+        {
+          "asset": "access.willow.example",
+          "truth": "Owned",
+          "rules": "Owned",
+          "trained": "Owned",
+          "assisted": "Owned"
+        },
+        {
+          "asset": "oauth.willow.example",
+          "truth": "Owned",
+          "rules": "Abstain",
+          "trained": "NotOwned",
+          "assisted": "NotOwned"
+        },
+        {
+          "asset": "edge.willow.example",
+          "truth": "NotOwned",
+          "rules": "Abstain",
+          "trained": "NotOwned",
+          "assisted": "Abstain"
+        },
+        {
+          "asset": "notify.willow.example",
+          "truth": "NotOwned",
+          "rules": "Abstain",
+          "trained": "NotOwned",
+          "assisted": "NotOwned"
+        },
+        {
+          "asset": "files.willow.example",
+          "truth": "NotOwned",
+          "rules": "Abstain",
+          "trained": "NotOwned",
+          "assisted": "NotOwned"
+        },
+        {
+          "asset": "news.willow.example",
+          "truth": "NotOwned",
+          "rules": "NotOwned",
+          "trained": "NotOwned",
+          "assisted": "NotOwned"
+        }
+      ]
+    },
+    "environment": {
+      "model_threshold": 0.35,
+      "groups": {
+        "train": [
+          "alder",
+          "birch",
+          "cedar",
+          "elm",
+          "forest"
+        ],
+        "test": [
+          "maple",
+          "willow"
+        ]
+      },
+      "test_assets_sharing_a_training_feature_vector": [],
+      "class_counts": {
+        "train": {
+          "Development": 6,
+          "Production": 6,
+          "QA": 6,
+          "Sandbox": 6,
+          "Testing": 6,
+          "UAT": 6
+        },
+        "test": {
+          "Development": 3,
+          "Production": 3,
+          "QA": 3,
+          "Sandbox": 3,
+          "Testing": 3,
+          "UAT": 3
+        }
+      },
+      "metrics": {
+        "rules": {
+          "abstentions": 2,
+          "errors": 5,
+          "macro_f1": 0.6576
+        },
+        "trained": {
+          "abstentions": 1,
+          "errors": 1,
+          "macro_f1": 0.9095
+        },
+        "assisted": {
+          "abstentions": 2,
+          "errors": 0,
+          "macro_f1": 0.9333
+        }
+      },
+      "cases": [
+        {
+          "asset": "transfers.maple.example",
+          "truth": "Production",
+          "rules": "Production",
+          "trained": "Abstain",
+          "assisted": "Production"
+        },
+        {
+          "asset": "login.willow.example",
+          "truth": "Production",
+          "rules": "Production",
+          "trained": "Production",
+          "assisted": "Production"
+        },
+        {
+          "asset": "prod-online.maple.example",
+          "truth": "Production",
+          "rules": "Production",
+          "trained": "Production",
+          "assisted": "Production"
+        },
+        {
+          "asset": "uat-cards.willow.example",
+          "truth": "UAT",
+          "rules": "UAT",
+          "trained": "UAT",
+          "assisted": "UAT"
+        },
+        {
+          "asset": "acceptance-pay.maple.example",
+          "truth": "UAT",
+          "rules": "Production",
+          "trained": "UAT",
+          "assisted": "UAT"
+        },
+        {
+          "asset": "pilot.willow.example",
+          "truth": "UAT",
+          "rules": "UAT",
+          "trained": "UAT",
+          "assisted": "UAT"
+        },
+        {
+          "asset": "qa-loan.maple.example",
+          "truth": "QA",
+          "rules": "QA",
+          "trained": "QA",
+          "assisted": "QA"
+        },
+        {
+          "asset": "quality-pay.willow.example",
+          "truth": "QA",
+          "rules": "Production",
+          "trained": "QA",
+          "assisted": "QA"
+        },
+        {
+          "asset": "verification.maple.example",
+          "truth": "QA",
+          "rules": "QA",
+          "trained": "QA",
+          "assisted": "QA"
+        },
+        {
+          "asset": "dev-loans.willow.example",
+          "truth": "Development",
+          "rules": "Development",
+          "trained": "Development",
+          "assisted": "Development"
+        },
+        {
+          "asset": "build-apps.maple.example",
+          "truth": "Development",
+          "rules": "Production",
+          "trained": "Development",
+          "assisted": "Development"
+        },
+        {
+          "asset": "portal-preview.willow.example",
+          "truth": "Development",
+          "rules": "Development",
+          "trained": "UAT",
+          "assisted": "Development"
+        },
+        {
+          "asset": "test-auth.maple.example",
+          "truth": "Testing",
+          "rules": "Testing",
+          "trained": "Testing",
+          "assisted": "Testing"
+        },
+        {
+          "asset": "runner-cards.willow.example",
+          "truth": "Testing",
+          "rules": "Production",
+          "trained": "Testing",
+          "assisted": "Testing"
+        },
+        {
+          "asset": "check.maple.example",
+          "truth": "Testing",
+          "rules": "Abstain",
+          "trained": "Testing",
+          "assisted": "Abstain"
+        },
+        {
+          "asset": "sandbox-api.willow.example",
+          "truth": "Sandbox",
+          "rules": "Sandbox",
+          "trained": "Sandbox",
+          "assisted": "Sandbox"
+        },
+        {
+          "asset": "playground.maple.example",
+          "truth": "Sandbox",
+          "rules": "Production",
+          "trained": "Sandbox",
+          "assisted": "Sandbox"
+        },
+        {
+          "asset": "trial-payments.willow.example",
+          "truth": "Sandbox",
+          "rules": "Abstain",
+          "trained": "Sandbox",
+          "assisted": "Abstain"
+        }
+      ]
+    }
+  },
+  "scikit_learn": "1.8.0"
+}

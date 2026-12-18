@@ -59,7 +59,7 @@ The [CMDB](demo_twin/cmdb_inventory.csv) deliberately omits three hosts. The 29 
 
 ## Implementation status
 
-The dashboard currently reads T1 from disk. Connecting it to [graph and evidence responses](https://github.com/Rishiatweb/AU-VigilGraph/issues/19), comparing [T2 changes](https://github.com/Rishiatweb/AU-VigilGraph/issues/14) and [evaluating ML against the rules](https://github.com/Rishiatweb/AU-VigilGraph/issues/20) remain open. The [delivery tracker](https://github.com/Rishiatweb/AU-VigilGraph/issues/28) lists the remaining work.
+The [offline comparison](docs/model-comparison.md) measures the rule baselines and optional trained classifiers on the same fictional test cases. The application keeps its deterministic rules. See [graph and evidence integration](https://github.com/Rishiatweb/AU-VigilGraph/issues/19), [T2 changes](https://github.com/Rishiatweb/AU-VigilGraph/issues/14) and the [delivery tracker](https://github.com/Rishiatweb/AU-VigilGraph/issues/28) for the remaining handoffs.
 
 ## Goals
 
