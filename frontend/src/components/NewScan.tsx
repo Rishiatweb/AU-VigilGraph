@@ -100,8 +100,10 @@ export function NewScan({ onOpen }: { onOpen: (scanId: string) => void }) {
       </fieldset>
       <label className="choice">
         <input type="checkbox" checked={verify} onChange={e => setVerify(e.target.checked)} />
-        <span><b>Also run active checks</b> · a TLS handshake and one page request per host, rate-limited by the scope.
-          Off by default: passive collection never contacts the hosts.</span>
+        <span><b>Also run active checks</b> · contacts every discovered host under the seeds (up to 100, one at a time):
+          up to 3 TLS handshakes, the home page and favicon, up to 10 linked scripts, and the standard API-document paths.
+          GET/HEAD only, at most 30 requests per host per minute. Off by default: passive collection never connects to
+          the hosts' web servers.</span>
       </label>
       <label className="choice attest">
         <input type="checkbox" checked={attest} onChange={e => setAttest(e.target.checked)} />

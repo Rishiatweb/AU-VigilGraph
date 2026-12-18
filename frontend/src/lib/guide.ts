@@ -53,7 +53,9 @@ export const TAB_HELP: Record<Tab, { lead: string, how: string[] }> = {
     lead: "Start a scan from seed domains that you are authorised to assess.",
     how: ["Submitting records your name and your confirmation in the audit log, signs a scope that expires in 24 hours, " +
       "and starts a passive scan: certificate logs and DNS, without contacting the hosts.",
-      "Active checks (a TLS handshake and one page request per host, rate-limited) run only if you tick them.",
+      "Active checks run only if you tick them. They contact each discovered host under the seeds (up to 100, one at a " +
+      "time): up to 3 TLS handshakes, the home page, favicon, linked scripts and the standard API-document paths, with " +
+      "GET/HEAD only and at most 30 requests per host per minute. Redirects to other domains are recorded, not followed.",
       "No authorised domain? Use finbank-demo.internal with the recorded demo data. Nothing leaves your machine."],
   },
   findings: {
