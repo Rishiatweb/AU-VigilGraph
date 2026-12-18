@@ -57,9 +57,11 @@ Check [FastAPI health](http://127.0.0.1:8000/healthz) before running `docker com
 
 The [CMDB](demo_twin/cmdb_inventory.csv) deliberately omits three hosts. The 29 [environment labels](demo_twin/labels_t1.json) are held out for evaluation. Keep them out of ingested evidence.
 
-## Implementation status
+## Exposure dashboard
 
-The dashboard currently reads T1 from disk. Connecting it to [graph and evidence responses](https://github.com/Rishiatweb/AU-VigilGraph/issues/19), comparing [T2 changes](https://github.com/Rishiatweb/AU-VigilGraph/issues/14) and [evaluating ML against the rules](https://github.com/Rishiatweb/AU-VigilGraph/issues/20) remain open. The [delivery tracker](https://github.com/Rishiatweb/AU-VigilGraph/issues/28) lists the remaining work.
+The dashboard defaults to committed synthetic T1 data and provides six inventory views for assets, APIs, infrastructure, vulnerabilities, third parties and CMDB gaps. With the backend running and completed scans available, choose a stored scan to review its findings and source evidence or compare two scans. A CMDB gap is a candidate for ownership review. Unknown TLS readiness stays unknown when no endpoint measurement is available. See the [dashboard guide](frontend/README.md).
+
+The risk score uses the documented rules and evidence. The ML comparison is an offline evaluation, not an input to production scores. Keep lead correlation, analyst review and simulated outcomes distinct from observed evidence. The [delivery tracker](https://github.com/Rishiatweb/AU-VigilGraph/issues/28) tracks the remaining work.
 
 ## Goals
 

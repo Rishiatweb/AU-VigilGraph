@@ -1,0 +1,587 @@
+{
+  "overview": {
+    "scan_id": "4d4f97cb-8e94-52a9-aa89-c4bde417422d",
+    "generated_at": "2026-12-12T10:00:00Z",
+    "aggregate_risk_score": 41.0,
+    "asset_counts": {
+      "APIEndpoint": 1,
+      "IPAddress": 1,
+      "RootDomain": 1,
+      "Subdomain": 28,
+      "TLSCertificate": 1,
+      "Technology": 1,
+      "ThirdPartyVendor": 2,
+      "Vulnerability": 1
+    },
+    "shadow_asset_count": 3,
+    "exposed_non_production_count": 15,
+    "api_count": 1,
+    "undocumented_api_count": 0,
+    "third_party_count": 2,
+    "open_findings_by_severity": {
+      "medium": 1
+    },
+    "kev_finding_count": 0,
+    "pqc_ready_ratio": null,
+    "top_finding_ids": [
+      "b4ceb36f17903c31f0fa564cdf67a978bfcdc11c32e1a3bfc47c99b79459a775"
+    ],
+    "changes_last_24h": null
+  },
+  "inventory": [
+    {
+      "id": "APIEndpoint:https://login.finbank-demo.internal/api/v1/session",
+      "label": "APIEndpoint",
+      "key": "https://login.finbank-demo.internal/api/v1/session",
+      "display": "https://login.finbank-demo.internal/api/v1/session",
+      "detail": "REST / Documented",
+      "environment": "Unknown",
+      "missing_cmdb": null,
+      "risk_score": null,
+      "confidence": 1.0,
+      "evidence_ids": [
+        "cd8edd948fab058b37840de92fac7a68fff216668f3c287b99d1107ad73fc993"
+      ]
+    },
+    {
+      "id": "IPAddress:192.0.2.42",
+      "label": "IPAddress",
+      "key": "192.0.2.42",
+      "display": "192.0.2.42",
+      "detail": "IPAddress",
+      "environment": null,
+      "missing_cmdb": null,
+      "risk_score": null,
+      "confidence": 1.0,
+      "evidence_ids": [
+        "3ec0ff5416e44c8a3e1fd14a10b13833803a15bc741b836c48c07ad9be1987f9"
+      ]
+    },
+    {
+      "id": "RootDomain:finbank-demo.internal",
+      "label": "RootDomain",
+      "key": "finbank-demo.internal",
+      "display": "finbank-demo.internal",
+      "detail": "RootDomain",
+      "environment": "Production",
+      "missing_cmdb": false,
+      "risk_score": null,
+      "confidence": 1.0,
+      "evidence_ids": [
+        "bb580b7ee2b26915f0ea04871e6af7bbbfa6e6e3b08a417633edc71d01fac8cc"
+      ]
+    },
+    {
+      "id": "Subdomain:accounts.finbank-demo.internal",
+      "label": "Subdomain",
+      "key": "accounts.finbank-demo.internal",
+      "display": "accounts.finbank-demo.internal",
+      "detail": "FinBank Demo | Accounts",
+      "environment": "Production",
+      "missing_cmdb": false,
+      "risk_score": null,
+      "confidence": 1.0,
+      "evidence_ids": [
+        "d722364f983bdfe86ad4fc80d92cac9f26df21af86699e6c98d2427cf1cef68d"
+      ]
+    },
+    {
+      "id": "Subdomain:archive.finbank-demo.internal",
+      "label": "Subdomain",
+      "key": "archive.finbank-demo.internal",
+      "display": "archive.finbank-demo.internal",
+      "detail": "FinBank Demo | Archive",
+      "environment": "Production",
+      "missing_cmdb": true,
+      "risk_score": null,
+      "confidence": 1.0,
+      "evidence_ids": [
+        "96bb4b337b2d6d38834125f00f5ca7c0f4126526e7cf30934cf2e9f01bfac56b"
+      ]
+    },
+    {
+      "id": "Subdomain:branches.finbank-demo.internal",
+      "label": "Subdomain",
+      "key": "branches.finbank-demo.internal",
+      "display": "branches.finbank-demo.internal",
+      "detail": "FinBank Demo | Branches",
+      "environment": "Production",
+      "missing_cmdb": false,
+      "risk_score": null,
+      "confidence": 1.0,
+      "evidence_ids": [
+        "31b4caa7e7f48397f033a1d116432a91a4cd84e8e971e9bd07b1de65b9f7f97d"
+      ]
+    },
+    {
+      "id": "Subdomain:cards.finbank-demo.internal",
+      "label": "Subdomain",
+      "key": "cards.finbank-demo.internal",
+      "display": "cards.finbank-demo.internal",
+      "detail": "FinBank Demo | Cards",
+      "environment": "Production",
+      "missing_cmdb": false,
+      "risk_score": null,
+      "confidence": 1.0,
+      "evidence_ids": [
+        "ef6f8ad5af41bdc853d8c5a8b00578744e9dc7e0b6134aa83bee4910043c8ac7"
+      ]
+    },
+    {
+      "id": "Subdomain:dev-portal.finbank-demo.internal",
+      "label": "Subdomain",
+      "key": "dev-portal.finbank-demo.internal",
+      "display": "dev-portal.finbank-demo.internal",
+      "detail": "FinBank Demo | Dev Portal",
+      "environment": "Development",
+      "missing_cmdb": false,
+      "risk_score": null,
+      "confidence": 1.0,
+      "evidence_ids": [
+        "ccf4ce3c7829a5a50e61ad57d661558520cbe1390cc7c0abbd7dfb6b7847c24f"
+      ]
+    },
+    {
+      "id": "Subdomain:dev-rewards.finbank-demo.internal",
+      "label": "Subdomain",
+      "key": "dev-rewards.finbank-demo.internal",
+      "display": "dev-rewards.finbank-demo.internal",
+      "detail": "FinBank Demo | Dev Rewards",
+      "environment": "Development",
+      "missing_cmdb": false,
+      "risk_score": null,
+      "confidence": 1.0,
+      "evidence_ids": [
+        "2394fb6929b014aeb185afca9f26cc45a132c669abbb93f461150061e37f545e"
+      ]
+    },
+    {
+      "id": "Subdomain:help.finbank-demo.internal",
+      "label": "Subdomain",
+      "key": "help.finbank-demo.internal",
+      "display": "help.finbank-demo.internal",
+      "detail": "FinBank Demo | Help",
+      "environment": "Production",
+      "missing_cmdb": false,
+      "risk_score": null,
+      "confidence": 1.0,
+      "evidence_ids": [
+        "6bb57b70aa4329de98292744e2f932d08b2d83e03b4657e897d3603bbeb858f2"
+      ]
+    },
+    {
+      "id": "Subdomain:loans.finbank-demo.internal",
+      "label": "Subdomain",
+      "key": "loans.finbank-demo.internal",
+      "display": "loans.finbank-demo.internal",
+      "detail": "FinBank Demo | Loans",
+      "environment": "Production",
+      "missing_cmdb": false,
+      "risk_score": null,
+      "confidence": 1.0,
+      "evidence_ids": [
+        "d6047d33badf1fc85d53525563f6c65c5be3c74d81b8a5a03ca5a0e618165ab6"
+      ]
+    },
+    {
+      "id": "Subdomain:login.finbank-demo.internal",
+      "label": "Subdomain",
+      "key": "login.finbank-demo.internal",
+      "display": "login.finbank-demo.internal",
+      "detail": "FinBank Demo | Login",
+      "environment": "Production",
+      "missing_cmdb": false,
+      "risk_score": 41.0,
+      "confidence": 1.0,
+      "evidence_ids": [
+        "7d2ddf565ec45be78b4c300561b462edff07efcabb8ada101855fdf975538974"
+      ]
+    },
+    {
+      "id": "Subdomain:mobile.finbank-demo.internal",
+      "label": "Subdomain",
+      "key": "mobile.finbank-demo.internal",
+      "display": "mobile.finbank-demo.internal",
+      "detail": "FinBank Demo | Mobile",
+      "environment": "Production",
+      "missing_cmdb": false,
+      "risk_score": null,
+      "confidence": 1.0,
+      "evidence_ids": [
+        "a3ffff026d1982cf254e80b7219a1457bad59a3e0813aec33200da511250c00b"
+      ]
+    },
+    {
+      "id": "Subdomain:payments.finbank-demo.internal",
+      "label": "Subdomain",
+      "key": "payments.finbank-demo.internal",
+      "display": "payments.finbank-demo.internal",
+      "detail": "FinBank Demo | Payments",
+      "environment": "Production",
+      "missing_cmdb": false,
+      "risk_score": null,
+      "confidence": 1.0,
+      "evidence_ids": [
+        "280f6f816b7ed61131d3022965e0224bca717feb37687dd2c175e33263905323"
+      ]
+    },
+    {
+      "id": "Subdomain:preview.finbank-demo.internal",
+      "label": "Subdomain",
+      "key": "preview.finbank-demo.internal",
+      "display": "preview.finbank-demo.internal",
+      "detail": "FinBank Demo | Preview",
+      "environment": "Development",
+      "missing_cmdb": true,
+      "risk_score": null,
+      "confidence": 1.0,
+      "evidence_ids": [
+        "1038c9fbe5cec3095c48f654ff2d808459f91619535712f396c54151852bdd00"
+      ]
+    },
+    {
+      "id": "Subdomain:qa-login.finbank-demo.internal",
+      "label": "Subdomain",
+      "key": "qa-login.finbank-demo.internal",
+      "display": "qa-login.finbank-demo.internal",
+      "detail": "FinBank Demo | Qa Login",
+      "environment": "QA",
+      "missing_cmdb": false,
+      "risk_score": null,
+      "confidence": 1.0,
+      "evidence_ids": [
+        "e8d6461dfe5b548935f368290f6a6a31da3bff886add80bee6e00bc09e414945"
+      ]
+    },
+    {
+      "id": "Subdomain:qa-mobile.finbank-demo.internal",
+      "label": "Subdomain",
+      "key": "qa-mobile.finbank-demo.internal",
+      "display": "qa-mobile.finbank-demo.internal",
+      "detail": "FinBank Demo | Qa Mobile",
+      "environment": "QA",
+      "missing_cmdb": false,
+      "risk_score": null,
+      "confidence": 1.0,
+      "evidence_ids": [
+        "c5d5b2e00afa41dc58807bfe74e4de8d590e4d525cc60f82940ca6d6f0041a9c"
+      ]
+    },
+    {
+      "id": "Subdomain:qa-payments.finbank-demo.internal",
+      "label": "Subdomain",
+      "key": "qa-payments.finbank-demo.internal",
+      "display": "qa-payments.finbank-demo.internal",
+      "detail": "FinBank Demo | Qa Payments",
+      "environment": "QA",
+      "missing_cmdb": false,
+      "risk_score": null,
+      "confidence": 1.0,
+      "evidence_ids": [
+        "3aba5b146ddcdb06e8f9e86329766a6611e6c447d5e59ab2900cdbbad1f2de40"
+      ]
+    },
+    {
+      "id": "Subdomain:rewards.finbank-demo.internal",
+      "label": "Subdomain",
+      "key": "rewards.finbank-demo.internal",
+      "display": "rewards.finbank-demo.internal",
+      "detail": "FinBank Demo | Rewards",
+      "environment": "Production",
+      "missing_cmdb": false,
+      "risk_score": null,
+      "confidence": 1.0,
+      "evidence_ids": [
+        "f7b718899e46e3961bb5c609befa159ba51ad9667b2d1390b0e1ba696ab37299"
+      ]
+    },
+    {
+      "id": "Subdomain:sandbox-cards.finbank-demo.internal",
+      "label": "Subdomain",
+      "key": "sandbox-cards.finbank-demo.internal",
+      "display": "sandbox-cards.finbank-demo.internal",
+      "detail": "FinBank Demo | Sandbox Cards",
+      "environment": "Sandbox",
+      "missing_cmdb": true,
+      "risk_score": null,
+      "confidence": 1.0,
+      "evidence_ids": [
+        "53922a065bc2c4cec047f289de7a4dd362cb87b01640783739f5ea678a6c212f"
+      ]
+    },
+    {
+      "id": "Subdomain:sandbox-partners.finbank-demo.internal",
+      "label": "Subdomain",
+      "key": "sandbox-partners.finbank-demo.internal",
+      "display": "sandbox-partners.finbank-demo.internal",
+      "detail": "FinBank Demo | Sandbox Partners",
+      "environment": "Sandbox",
+      "missing_cmdb": false,
+      "risk_score": null,
+      "confidence": 1.0,
+      "evidence_ids": [
+        "4ac6302b7772732c2e437452fbec3c4a593e0c95a480340b0a62cbccde99b85c"
+      ]
+    },
+    {
+      "id": "Subdomain:sandbox-payments.finbank-demo.internal",
+      "label": "Subdomain",
+      "key": "sandbox-payments.finbank-demo.internal",
+      "display": "sandbox-payments.finbank-demo.internal",
+      "detail": "FinBank Demo | Sandbox Payments",
+      "environment": "Sandbox",
+      "missing_cmdb": false,
+      "risk_score": null,
+      "confidence": 1.0,
+      "evidence_ids": [
+        "12c7fe97792f62225986755abdb54754bae3bb8c4df27a3025f807a80e09b565"
+      ]
+    },
+    {
+      "id": "Subdomain:statements.finbank-demo.internal",
+      "label": "Subdomain",
+      "key": "statements.finbank-demo.internal",
+      "display": "statements.finbank-demo.internal",
+      "detail": "FinBank Demo | Statements",
+      "environment": "Production",
+      "missing_cmdb": false,
+      "risk_score": null,
+      "confidence": 1.0,
+      "evidence_ids": [
+        "8c185d56290408971975175ba318ec67dc07d3ec0d0a1d214710978a020ef65d"
+      ]
+    },
+    {
+      "id": "Subdomain:status.finbank-demo.internal",
+      "label": "Subdomain",
+      "key": "status.finbank-demo.internal",
+      "display": "status.finbank-demo.internal",
+      "detail": "FinBank Demo | Status",
+      "environment": "Production",
+      "missing_cmdb": false,
+      "risk_score": null,
+      "confidence": 1.0,
+      "evidence_ids": [
+        "b7a661f88790fbe165a4c7e127a89d7e438442a2913e13ca5027b2c4d82d80fe"
+      ]
+    },
+    {
+      "id": "Subdomain:test-loans.finbank-demo.internal",
+      "label": "Subdomain",
+      "key": "test-loans.finbank-demo.internal",
+      "display": "test-loans.finbank-demo.internal",
+      "detail": "FinBank Demo | Test Loans",
+      "environment": "Testing",
+      "missing_cmdb": false,
+      "risk_score": null,
+      "confidence": 1.0,
+      "evidence_ids": [
+        "694f7db8ef07618facbfc41d586506b283695cf0cf5e5986bde936a98bda5ae2"
+      ]
+    },
+    {
+      "id": "Subdomain:test-mobile.finbank-demo.internal",
+      "label": "Subdomain",
+      "key": "test-mobile.finbank-demo.internal",
+      "display": "test-mobile.finbank-demo.internal",
+      "detail": "FinBank Demo | Test Mobile",
+      "environment": "Testing",
+      "missing_cmdb": false,
+      "risk_score": null,
+      "confidence": 1.0,
+      "evidence_ids": [
+        "9328986867a9fd4a0d8dded61dfa1b86af34e6dd69fa0e9b78de9914c29c2acd"
+      ]
+    },
+    {
+      "id": "Subdomain:test-payments.finbank-demo.internal",
+      "label": "Subdomain",
+      "key": "test-payments.finbank-demo.internal",
+      "display": "test-payments.finbank-demo.internal",
+      "detail": "FinBank Demo | Test Payments",
+      "environment": "Testing",
+      "missing_cmdb": false,
+      "risk_score": null,
+      "confidence": 1.0,
+      "evidence_ids": [
+        "2be629dee5731e0ebe6a85cda2c5c9af00bd30d839a1b74521610bfa2eeae018"
+      ]
+    },
+    {
+      "id": "Subdomain:uat-cards.finbank-demo.internal",
+      "label": "Subdomain",
+      "key": "uat-cards.finbank-demo.internal",
+      "display": "uat-cards.finbank-demo.internal",
+      "detail": "FinBank Demo | Uat Cards",
+      "environment": "UAT",
+      "missing_cmdb": false,
+      "risk_score": null,
+      "confidence": 1.0,
+      "evidence_ids": [
+        "2f466c47633f02eaaee03aca31a53cbd5dcaacf69790f71f2c79a0e4dd8c2873"
+      ]
+    },
+    {
+      "id": "Subdomain:uat-loans.finbank-demo.internal",
+      "label": "Subdomain",
+      "key": "uat-loans.finbank-demo.internal",
+      "display": "uat-loans.finbank-demo.internal",
+      "detail": "FinBank Demo | Uat Loans",
+      "environment": "UAT",
+      "missing_cmdb": false,
+      "risk_score": null,
+      "confidence": 1.0,
+      "evidence_ids": [
+        "b979216f39a837ae68ae02e13962aca62dc77334f622652871aa2f88d3b7b9c7"
+      ]
+    },
+    {
+      "id": "Subdomain:uat-login.finbank-demo.internal",
+      "label": "Subdomain",
+      "key": "uat-login.finbank-demo.internal",
+      "display": "uat-login.finbank-demo.internal",
+      "detail": "FinBank Demo | Uat Login",
+      "environment": "UAT",
+      "missing_cmdb": false,
+      "risk_score": null,
+      "confidence": 1.0,
+      "evidence_ids": [
+        "f48ff6aa14a356e73d565b017c0d4e55535b3ca7f97697060ebbcf9b5520bb52"
+      ]
+    },
+    {
+      "id": "Subdomain:www.finbank-demo.internal",
+      "label": "Subdomain",
+      "key": "www.finbank-demo.internal",
+      "display": "www.finbank-demo.internal",
+      "detail": "FinBank Demo | Www",
+      "environment": "Production",
+      "missing_cmdb": false,
+      "risk_score": null,
+      "confidence": 1.0,
+      "evidence_ids": [
+        "48a807fc11d08ee6682dc26ca8e583a53ae1365d926054177883b76707daddd9"
+      ]
+    },
+    {
+      "id": "TLSCertificate:1d668367a86e52d3b04b26462c7fb138127d6ec402b9970a8bcac1d1c2b382bf",
+      "label": "TLSCertificate",
+      "key": "1d668367a86e52d3b04b26462c7fb138127d6ec402b9970a8bcac1d1c2b382bf",
+      "display": "login.finbank-demo.internal",
+      "detail": "TLS certificate / unknown",
+      "environment": null,
+      "missing_cmdb": null,
+      "risk_score": null,
+      "confidence": 1.0,
+      "evidence_ids": [
+        "a66f4b7054516ac82386101b23f4e2102a85e53f504973d4205c0a94d43e637a"
+      ]
+    },
+    {
+      "id": "Technology:cpe:2.3:a:finbank_demo:ui_components:1.0:*:*:*:*:*:*:*",
+      "label": "Technology",
+      "key": "cpe:2.3:a:finbank_demo:ui_components:1.0:*:*:*:*:*:*:*",
+      "display": "ui_components",
+      "detail": "Software / 1.0",
+      "environment": null,
+      "missing_cmdb": null,
+      "risk_score": null,
+      "confidence": 1.0,
+      "evidence_ids": [
+        "0029e805390febda16a1ce75c9fddd7695a6313a1f695e20d068c9690b46bb68"
+      ]
+    },
+    {
+      "id": "ThirdPartyVendor:identity.example",
+      "label": "ThirdPartyVendor",
+      "key": "identity.example",
+      "display": "Example Identity",
+      "detail": "auth sso",
+      "environment": null,
+      "missing_cmdb": null,
+      "risk_score": null,
+      "confidence": 1.0,
+      "evidence_ids": [
+        "ef234e2567c327f208dd3c55a6286b82888a163f5cfab0e68c6997f4f7d1b173"
+      ]
+    },
+    {
+      "id": "ThirdPartyVendor:status.example",
+      "label": "ThirdPartyVendor",
+      "key": "status.example",
+      "display": "Example Status",
+      "detail": "monitoring",
+      "environment": null,
+      "missing_cmdb": null,
+      "risk_score": null,
+      "confidence": 1.0,
+      "evidence_ids": [
+        "58a79e4d12d93ee6044e8638849640c120e4ba4c7e9c52339ebc2134e6d46738"
+      ]
+    },
+    {
+      "id": "b4ceb36f17903c31f0fa564cdf67a978bfcdc11c32e1a3bfc47c99b79459a775",
+      "label": "Vulnerability",
+      "key": "DEMO-UI-001",
+      "display": "DEMO-UI-001",
+      "detail": "login.finbank-demo.internal",
+      "environment": null,
+      "missing_cmdb": null,
+      "risk_score": 41.0,
+      "confidence": 1.0,
+      "evidence_ids": [
+        "0029e805390febda16a1ce75c9fddd7695a6313a1f695e20d068c9690b46bb68",
+        "8e3dc65ab631510b8965ef38177a1565e8d80094f4dcc1da3a91676f2be0fbed"
+      ]
+    }
+  ],
+  "top_findings": [
+    {
+      "finding_id": "b4ceb36f17903c31f0fa564cdf67a978bfcdc11c32e1a3bfc47c99b79459a775",
+      "scan_id": "4d4f97cb-8e94-52a9-aa89-c4bde417422d",
+      "type": "vulnerability",
+      "title": "Review the fictional login component",
+      "description": null,
+      "asset": {
+        "label": "Subdomain",
+        "key": "login.finbank-demo.internal"
+      },
+      "asset_display": null,
+      "cve_id": "DEMO-UI-001",
+      "technology_cpe": "cpe:2.3:a:finbank_demo:ui_components:1.0:*:*:*:*:*:*:*",
+      "risk_score": 41.0,
+      "severity": "medium",
+      "risk_inputs": {
+        "exposure": 0.8,
+        "criticality": 0.6,
+        "vulnerability": 0.2,
+        "kev_floor": 0.0,
+        "blast_radius": 0.0,
+        "confidence": 1.0,
+        "kev_listed": false,
+        "cvss_score": 5.0,
+        "epss_percentile": 0.4,
+        "explanation": {
+          "exposure": "Synthetic public login",
+          "criticality": "Demo assumption",
+          "blast_radius": "No downstream impact assumed"
+        }
+      },
+      "applicability": null,
+      "signoff": null,
+      "status": "open",
+      "evidence_ids": [
+        "0029e805390febda16a1ce75c9fddd7695a6313a1f695e20d068c9690b46bb68",
+        "8e3dc65ab631510b8965ef38177a1565e8d80094f4dcc1da3a91676f2be0fbed"
+      ],
+      "confidence": 1.0,
+      "evidence_status": "Inferred",
+      "first_seen": "2026-12-12T10:00:00Z",
+      "last_seen": "2026-12-12T10:00:00Z",
+      "remediation": "Confirm the installed version and patch prerequisites before deciding applicability."
+    }
+  ],
+  "tls_hosts": 1,
+  "measured_hosts": 0,
+  "drift": null
+}

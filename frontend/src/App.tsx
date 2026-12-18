@@ -1,87 +1,104 @@
 import { useEffect, useState } from "react"
 import { createRoot } from "react-dom/client"
-import { loadGraph, type Subgraph } from "./api/client"
+import { loadDashboard, loadGraph, type DashboardData, type Subgraph } from "./api/client"
+import type { Group } from "./api/inventory"
+import { Brand, Icon } from "./components/Icon"
+import { ExecutiveOverview, snapshotDate } from "./components/ExecutiveOverview"
+import { InventoryTables } from "./components/InventoryTables"
+import { Relationships } from "./components/Relationships"
 import { Findings } from "./components/Findings"
 import "./style.css"
 
-const scanId = new URLSearchParams(location.search).get("scan_id")
+const params = new URLSearchParams(location.search)
+const scan = params.get("scan_id")
+const previous = params.get("previous_scan_id")
+const t1 = "4d4f97cb-8e94-52a9-aa89-c4bde417422d"
+const t2 = "a91bbd21-db18-5f2e-9d2d-f4788d6380c1"
+const choices = [
+  ["", "Offline T1"], ["?scan_id=" + t1, "Stored T1"], ["?scan_id=" + t2, "Stored T2"],
+  ["?scan_id=" + t2 + "&previous_scan_id=" + t1, "Compare T1 to T2"],
+]
+if (!choices.some(([value]) => value === location.search)) choices.push([location.search, "Selected scan"])
 
-function Inventory({ graph }: { graph: Subgraph }) {
-  const [query, search] = useState("")
-  const [kind, filter] = useState("")
-  const [selected, select] = useState("Subdomain:login.finbank-demo.internal")
-  const nodes = graph.elements.nodes.map(n => n.data)
-  const edges = graph.elements.edges.map(e => e.data)
-  const visible = nodes.filter(n => (!kind || n.label === kind)
-    && n.key.toLowerCase().includes(query.toLowerCase().trim()))
-  const current = visible.find(n => n.id === selected) ?? visible[0]
-  const links = current ? edges.filter(e => [e.source, e.target].includes(current.id)) : []
-  function navigate(id: string) {
-    filter("")
-    search("")
-    select(id)
-  }
-  return <>
-    <header><strong>VigilGraph</strong><span>FinBank Demo</span>
-      <small>{scanId === null ? "Synthetic · T1" : "Stored scan · API"}</small></header>
-    <main>
-      <div className="title"><div><small>Inventory</small><h1>Asset relationships</h1></div>
-        <p>{nodes.length} nodes &nbsp; / &nbsp; {edges.length} relationships<br/>
-        <time>{new Date(graph.generated_at).toLocaleString("en-GB", {timeZone:"UTC"})} UTC</time></p>
-      </div>
-      {graph.truncated && <p>Partial graph. Some relationships may be missing.</p>}
-      <section>
-        <div className="list">
-          <div className="tools">
-            <input type="search" placeholder="Search inventory" aria-label="Search inventory" value={query}
-              onChange={e => search(e.target.value)} />
-            <select aria-label="Filter by type" value={kind} onChange={e => filter(e.target.value)}>
-              <option value="">All types</option>
-              {[...new Set(nodes.map(n => n.label))].sort().map(label => <option key={label}>{label}</option>)}
-            </select>
-          </div>
-          <nav aria-label="Inventory">
-            {visible.map(n => <button key={n.id} aria-current={current.id === n.id} onClick={() => select(n.id)}>
-              <b>{n.display}</b><span>{n.label}</span></button>)}
-            {!visible.length && <p>{nodes.length ? "No matching items" : "Empty inventory"}</p>}
-          </nav>
-        </div>
-        {current ? <article>
-          <small>{current.label}</small><h2>{current.display}</h2>
-          <p>{current.evidence_status} · {Math.round(current.confidence * 100)}% source confidence</p>
-          <details><summary>Evidence IDs</summary><code>{current.properties.evidence_ids.join(" · ") || "Unavailable"}</code></details>
-          <h3>Relationships ({links.length})</h3>
-          {links.map(e => {
-            const outgoing = e.source === current.id
-            const target = outgoing ? e.target : e.source
-            const other = nodes.find(n => n.id === target)
-            return <div className="link" key={e.id}>
-              <small>{outgoing ? "Outgoing" : "Incoming"} · {e.type.replaceAll("_"," ")}</small>
-              <button disabled={!other} onClick={() => navigate(target)}>{other?.display ?? target} →</button>
-              <details><summary>{e.evidence_status} · Evidence IDs</summary>
-                <code>{e.properties.evidence_ids.join(" · ") || "Unavailable"}</code></details>
-            </div>
-          })}
-        </article> : <article>Choose a different filter or clear the search.</article>}
-      </section>
-      {scanId !== null && <Findings scanId={scanId} />}
-      <footer>Scan {graph.scan_id} · {scanId === null ? "Offline fixture" : "Stored scan"}</footer>
-    </main>
-  </>
+const pages = { Overview: "overview", Inventory: "table", Relationships: "graph", Findings: "flag" } as const
+type Page = keyof typeof pages
+const titles = {
+  Overview: "Exposure overview", Inventory: "Inventory", Relationships: "Asset relationships",
+  Findings: "Findings and evidence",
 }
+type Snapshot = { data: DashboardData, graph: Subgraph }
 
 function App() {
+  const [page, setPage] = useState<Page>("Overview")
+  const [tab, setTab] = useState<Group>("Assets")
+  const [focus, setFocus] = useState("Subdomain:login.finbank-demo.internal")
   const [attempt, retry] = useState(0)
-  const [graph, setGraph] = useState<Subgraph>()
+  const [snapshot, setSnapshot] = useState<Snapshot>()
   const [failed, fail] = useState(false)
   useEffect(() => {
-    const request = new AbortController()
-    loadGraph(request.signal, scanId).then(setGraph).catch(() => { if (!request.signal.aborted) fail(true) })
-    return () => request.abort()
+    const controller = new AbortController()
+    const {signal} = controller
+    Promise.all([loadDashboard(signal, scan, previous), loadGraph(signal, scan)]).then(([data, graph]) => {
+      if (data.overview.scan_id !== graph.scan_id) throw new Error("Mismatched reports")
+      if (!signal.aborted) setSnapshot({ data, graph })
+    }).catch(() => { if (!signal.aborted) fail(true) })
+    return () => controller.abort()
   }, [attempt])
-  if (failed) return <main role="alert">Could not load {scanId === null ? "the T1 snapshot" : "the requested API scan"}.
-    <button onClick={() => { fail(false); retry(attempt + 1) }}>Retry</button></main>
-  return graph ? <Inventory graph={graph}/> : <main role="status">Loading inventory…</main>
+
+  function navigate(next: Page, id = "", target: Group = "Assets") {
+    setPage(next)
+    setTab(target)
+    setFocus(id || "Subdomain:login.finbank-demo.internal")
+    window.scrollTo(0, 0)
+  }
+  const { graph, data } = snapshot ?? {}
+  const captured = data?.overview.generated_at
+  return <>
+    <header><div className="bar">
+      <Brand />
+      <nav aria-label="Dashboard">
+        {(Object.keys(pages) as Page[]).map(item =>
+          <button key={item} aria-current={page === item ? "page" : undefined} onClick={() => navigate(item)}>
+            <Icon name={pages[item]} size={16}/>{item}
+          </button>)}
+      </nav>
+      <span className="mode"><i/>{scan === null ? "Offline fixture" : "Stored scan"}</span>
+    </div></header>
+    <main>
+      <div className="page-heading">
+        <div>
+          <div className="kicker"><Icon name="vendor" size={15}/>FinBank Demo<span> / </span>Synthetic data</div>
+          <h1>{titles[page]}</h1>
+        </div>
+        <div className="snapshot-tools">
+          {captured && <span><Icon name="calendar" size={16}/>{snapshotDate(captured)} · {captured.slice(11,16)} UTC</span>}
+          <label className="select source">
+            <Icon name="layers" size={17} />
+            <select aria-label="Data source" value={location.search}
+              onChange={e => location.assign(location.pathname + e.target.value)}>
+              {choices.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select><Icon name="down" size={16} />
+          </label>
+        </div>
+      </div>
+      {failed ? <section className="card error" role="alert">
+        <h2>{scan === null ? "T1 fixture unavailable" : "Stored scan unavailable"}</h2>
+        <p>{scan === null ? "Check the offline snapshot files." :
+          "Check that the backend is running and the selected scans have completed. No fixture was substituted."}</p>
+        <button onClick={() => { fail(false); retry(attempt + 1) }}>Retry</button>
+      </section> : graph && data ? <>
+        {graph.truncated && <p className="notice">Partial graph. Some relationships may be missing.</p>}
+        {page === "Overview" && <ExecutiveOverview data={data} onRisk={id => navigate("Findings", id)}
+          onMissing={() => navigate("Inventory", "", "Shadow assets")} />}
+        {(page === "Overview" || page === "Inventory") &&
+          <InventoryTables key={page + tab} data={data} initialTab={tab}
+            visit={(id, risk) => navigate(risk ? "Findings" : "Relationships", id)} />}
+        {page === "Relationships" && <Relationships graph={graph} data={data} initial={focus} />}
+        {page === "Findings" && <Findings scanId={scan} initial={focus} offline={data.top_findings} />}
+        <footer><span>Scan {graph.scan_id}</span><span>Risk scores are inferred · Unscored values appear as —</span></footer>
+      </> : <p role="status">Loading inventory…</p>}
+    </main>
+  </>
 }
 
 createRoot(document.getElementById("root")!).render(<App/>)

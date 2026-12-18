@@ -167,15 +167,15 @@ class FindingEvidenceResponse(Contract):
 class ExecutiveOverview(Contract):
     scan_id: str
     generated_at: AwareDatetime
-    aggregate_risk_score: RiskScore
+    aggregate_risk_score: RiskScore | None = Field(description="Mean of the highest open score per scored asset.")
     asset_counts: dict[NodeLabel, int]
-    shadow_asset_count: int
+    shadow_asset_count: int | None = Field(description="CMDB omissions for review. Null without a matching inventory.")
     exposed_non_production_count: int
     api_count: int
     undocumented_api_count: int
     third_party_count: int
     open_findings_by_severity: dict[Severity, int]
     kev_finding_count: int
-    pqc_ready_ratio: Confidence = Field(description="Share of in-scope TLS endpoints negotiating hybrid ML-KEM.")
+    pqc_ready_ratio: Confidence | None = Field(description="Hybrid share of measured TLS hosts. Null when unmeasured.")
     top_finding_ids: list[str] = Field(max_length=10)
-    changes_last_24h: int
+    changes_last_24h: int | None = Field(description="Null when no comparison within 24 hours is available.")

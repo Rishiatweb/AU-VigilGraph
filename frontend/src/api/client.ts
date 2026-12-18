@@ -96,3 +96,40 @@ export async function loadEvidence(item: Finding, signal: AbortSignal) {
   const url = `/api/v1/findings/${encodeURIComponent(item.finding_id)}/evidence?${scanQuery(item.scan_id)}`
   return traceEvidence(item, await getJson(url, signal))
 }
+
+const count = z.int().nonnegative()
+const row = z.object({
+  id, label: id, key: id, display: id, detail: z.string(), environment: z.string().nullable(),
+  missing_cmdb: z.boolean().nullable(), risk_score: z.number().min(0).max(100).nullable(),
+  confidence: z.number().min(0).max(1), evidence_ids: z.array(digest),
+})
+export const dashboardResponse = z.object({
+  overview: z.object({
+    scan_id: id, generated_at: id, aggregate_risk_score: z.number().min(0).max(100).nullable(),
+    asset_counts: z.record(id, count), shadow_asset_count: count.nullable(),
+    exposed_non_production_count: count, api_count: count, undocumented_api_count: count,
+    third_party_count: count, open_findings_by_severity: z.record(id, count), kev_finding_count: count,
+    pqc_ready_ratio: z.number().min(0).max(1).nullable(), top_finding_ids: z.array(id).max(10),
+    changes_last_24h: count.nullable(),
+  }),
+  inventory: z.array(row), top_findings: z.array(finding).max(10),
+  tls_hosts: count, measured_hosts: count, drift: driftResponse.nullable(),
+})
+export type DashboardData = z.infer<typeof dashboardResponse>
+export type InventoryRow = z.infer<typeof row>
+
+export async function loadDashboard(signal: AbortSignal, scanId: string | null, previous: string | null) {
+  const params = scanId === null ? null : scanQuery(scanId)
+  if (previous !== null) {
+    if (!params || !previous.trim()) throw new Error("Select both API scans")
+    params.set("previous_scan_id", previous)
+  }
+  const path = params ? "/api/v1/overview?" + params : "/overview-t1.json"
+  const data = dashboardResponse.parse(await getJson(path, signal))
+  const current = data.overview.scan_id
+  if ((scanId !== null && scanId !== current) || data.top_findings.some(f => f.scan_id !== current) ||
+      (data.drift && data.drift.t2_scan_id !== current) || (data.drift?.t1_scan_id ?? null) !== previous) {
+    throw new Error("Mixed scan data")
+  }
+  return data
+}

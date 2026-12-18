@@ -1,11 +1,11 @@
-# T1 inventory
+# Exposure dashboard
 
-From this folder, run `npm ci` and `npm run dev` with Node 24. Use `npm test` and `npm run build` for the client tests and a production bundle. The default view reads the synthetic snapshot in `public/t1.json`.
+From this folder, run `npm ci` and `npm run dev` with Node 24. Use `npm test` and `npm run build` for the client tests and a production bundle. The default view reads the committed synthetic T1 files `public/overview-t1.json` and `public/t1.json`. No backend or provider key is needed for this offline view.
 
-After seeding T1, visit [the stored T1 scan](http://localhost:5173/?scan_id=4d4f97cb-8e94-52a9-aa89-c4bde417422d). Vite forwards API requests to the local backend on port 8000. Production hosting needs the same-origin `/api` route. A supplied `scan_id` always selects the API, including during errors and retries. Select a finding to inspect its original evidence. See the [response examples](../docs/contracts/review-api.md).
+The overview shows aggregate risk, host count, CMDB gaps, measured TLS readiness, top findings and snapshot changes. Browse the six inventory tabs, search by name or key, filter by environment, and open a row to inspect its finding or graph relationships. A CMDB gap is a candidate for ownership review. An unmeasured TLS readiness value remains unknown.
 
-Search by canonical key or type, select the login host, and follow its outgoing identity relationship. Expand Evidence ID to compare the node and edge references. The confidence shown belongs to the synthetic source. The display makes no claims about a real organisation.
+For stored data, start the backend and select a completed scan in the Data source menu. The app requests the selected scan from the API and shows an error if it is missing. It does not substitute offline data. Compare two stored scans to see the observed changes and their time interval. Vite forwards API requests to the local backend on port 8000. Production hosting needs a same-origin `/api` route. Select a finding to inspect its original hash-verified evidence. See the [response examples](../docs/contracts/review-api.md).
 
-Regenerate the public fixture with `python -m scripts.export_t1_ui` from `backend/` after an intentional T1 update. Only the committed synthetic T1 is suitable for this public directory. The exporter omits payloads and evaluation labels.
+Regenerate the overview fixture with `python -m scripts.export_overview` and the graph fixture with `python -m scripts.export_t1_ui` from `backend/` after an intentional T1 update. Only committed synthetic data is suitable for this public directory. The overview exporter omits raw payloads and evaluation labels.
 
 The interface uses React and Zod with Vite and TypeScript. Exact packages and licenses are tracked in the npm lockfile. Include applicable upstream notices when redistributing the built UI.

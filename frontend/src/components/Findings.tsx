@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react"
 import { loadEvidence, loadFindings, type Evidence, type Finding } from "../api/client"
 
-function Artifacts({ item }: { item: Finding }) {
+export function Artifacts({ item }: { item: Finding }) {
   const [rows, setRows] = useState<Evidence[]>()
   const [failed, fail] = useState(false)
   useEffect(() => {
@@ -24,13 +24,19 @@ function Artifacts({ item }: { item: Finding }) {
   </div>
 }
 
-function Page({ scanId, offset, go }: { scanId: string, offset: number, go: (offset: number) => void }) {
+function Page({ scanId, offset, go, initial }: {
+  scanId: string, offset: number, go: (offset: number) => void, initial: string,
+}) {
   const [page, setPage] = useState<Awaited<ReturnType<typeof loadFindings>>>()
   const [selected, select] = useState<Finding>()
   const [failed, fail] = useState(false)
   useEffect(() => {
     const controller = new AbortController()
-    loadFindings(scanId, controller.signal, offset).then(setPage).catch(() => {
+    loadFindings(scanId, controller.signal, offset).then(result => {
+      if (controller.signal.aborted) return
+      setPage(result)
+      select(result.items.find(item => item.finding_id === initial))
+    }).catch(() => {
       if (!controller.signal.aborted) fail(true)
     })
     return () => controller.abort()
@@ -53,10 +59,18 @@ function Page({ scanId, offset, go }: { scanId: string, offset: number, go: (off
   </>
 }
 
-export function Findings({ scanId }: { scanId: string }) {
+export function Findings({ scanId, initial, offline }: {
+  scanId: string | null, initial: string, offline: Finding[],
+}) {
   const [offset, go] = useState(0)
-  return <div className="findings">
-    <h2>Findings and evidence</h2>
-    <Page key={scanId + offset} scanId={scanId} offset={offset} go={go} />
+  return <div className="card findings">
+    {scanId === null ? <>
+      <p>Offline T1 includes evidence IDs. Select Stored T1 for the original artifacts.</p>
+      {offline.map(f => <details key={f.finding_id} open={f.finding_id === initial}>
+        <summary>{f.risk_score.toFixed(1)} · {f.title} · {f.cve_id} · {f.asset.key}</summary>
+        <p>{f.remediation}</p>
+        <code>{f.evidence_ids.join("\n")}</code>
+      </details>)}
+    </> : <Page key={scanId + offset} scanId={scanId} offset={offset} go={go} initial={initial} />}
   </div>
 }
