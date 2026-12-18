@@ -50,6 +50,7 @@ from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import ec, ed25519, rsa
 from cryptography.x509.oid import NameOID
 
+from app.layer1_osint.progress import NO_PROGRESS, Progress
 from app.layer0_governance.control_room import ControlRoom, control_room
 from app.layer0_governance.manifest import Scope
 from app.schemas import EdgeType, NodeLabel, Observation, ObservationBatch, Source, utcnow
@@ -100,6 +101,9 @@ class CrtShSource:
             timeout=90.0, headers={"User-Agent": USER_AGENT}, follow_redirects=False, trust_env=False
         )
         self._retries, self._backoff, self._sleep = retries, backoff_seconds, sleep
+
+    def close(self) -> None:
+        self._client.close()
 
     def _get(self, params: dict[str, str]) -> str:
         last: Exception | None = None
@@ -325,6 +329,11 @@ class PassiveCtDnsCollector:
         self.scope, self.crtsh, self.dns = scope, crtsh, dns_source
         self.max_certificates, self.room, self.now = max_certificates, room, now
         self.stats = CollectorStats()
+        self.progress: Progress = NO_PROGRESS
+
+    def close(self) -> None:
+        """Release the crt.sh connection; called whether the scan finished, failed or was halted."""
+        self.crtsh.close()
 
     # -- public ----------------------------------------------------------------
 
@@ -332,14 +341,24 @@ class PassiveCtDnsCollector:
         taken_at = self.now()
         f = ObservationFactory(scan_id, taken_at)
         observations: list[Observation] = []
-        for root in self.scope.manifest.root_domains:
+        roots = self.scope.manifest.root_domains
+        self.progress.begin("certificate_search", total=len(roots))
+        for root in roots:
             self.room.check()
+            self.progress.step("certificate_search", detail=f"querying crt.sh for {root}", count=0)
             names, cert_ids, ct_by_name = self._ct_discovery(root, f, observations)
+            self.progress.step("certificate_search", detail=f"{root}: {len(names)} names found")
+            self.progress.begin("certificates", total=len(cert_ids), detail=root)
             self._certificates(cert_ids, ct_by_name, f, observations)
+            self.progress.begin("dns", total=len(names) + 1, detail=root)
             self._root_dns(root, f, observations)
+            self.progress.step("dns", detail=root)
             for name in sorted(names):
                 self.room.check()
                 self._name_dns(root, name, f, observations)
+                self.progress.step("dns", detail=name)
+        for phase in ("certificate_search", "certificates", "dns"):
+            self.progress.end(phase)
         return ObservationBatch(
             scan_id=scan_id,
             organisation=self.scope.manifest.organisation,
@@ -418,6 +437,7 @@ class PassiveCtDnsCollector:
                     names_for[cert_id].append(name)
         for cert_id in cert_ids:
             self.room.check()
+            self.progress.step("certificates", detail=f"crt.sh certificate {cert_id}")
             try:
                 pem = self.crtsh.pem(cert_id)
                 parsed = parse_certificate(pem)

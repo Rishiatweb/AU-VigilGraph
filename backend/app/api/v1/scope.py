@@ -1,6 +1,7 @@
 """Scope routes: upload a signed manifest, or authorise seed domains and start a passive scan.
 
     POST /api/v1/scope/manifest   a manifest signed elsewhere (offline signing ceremony)
+    POST /api/v1/scope/seed/plan  dry run: what a seed scan would query and contact; sends nothing
     POST /api/v1/scope/seed       seed domains + an explicit attestation -> a short-lived scope signed with
                                   the operator key, recorded in the audit log, then a passive scan
 
@@ -31,6 +32,8 @@ from app.layer0_governance.manifest import (
     verify_manifest,
 )
 from app.layer1_osint.base import SourceMode, safe_text
+from app.layer1_osint.progress import ProgressRegistry
+from app.layer1_osint.scan_plan import ScanPlan, plan_seed_scan
 from app.layer1_osint.worker import run_passive_scan
 from app.schemas import (
     ManifestUploadResponse,
@@ -79,6 +82,13 @@ def _check_seeds(seeds: list[str]) -> None:
             raise HTTPException(status_code=422, detail=f"{seed} is not a domain name")
 
 
+def progress_registry(state: Any) -> ProgressRegistry:
+    """Progress of the scans this API process runs (created on first use)."""
+    if getattr(state, "progress", None) is None:
+        state.progress = ProgressRegistry()
+    return state.progress
+
+
 def _background(state: Any) -> Callable[[Callable[[], None]], None]:
     """How work leaves the request: a daemon thread, or ``app.state.run_background`` (tests run it inline)."""
     custom = getattr(state, "run_background", None)
@@ -87,21 +97,7 @@ def _background(state: Any) -> Callable[[Callable[[], None]], None]:
     return lambda job: threading.Thread(target=job, daemon=True, name="seed-scan").start()
 
 
-@router.post("/seed", response_model=SeedScanResponse, status_code=202)
-def seed_scan(body: SeedScanRequest, request: Request) -> SeedScanResponse:
-    """Authorise seed domains and start a passive scan of them. Returns at once; follow the scan in the
-    scan list (status running, then completed, failed with its reason, or halted)."""
-    state = request.app.state
-    settings, store, room = state.settings, state.store, room_of(state)
-    if not body.attest:
-        raise HTTPException(status_code=422, detail="confirm that the organisation has authorised these domains")
-    key_file = settings.operator_signing_key_file
-    if key_file is None or not key_file.is_file():
-        raise HTTPException(status_code=503, detail="seed scans are disabled: no operator signing key is configured")
-    room.refresh()
-    if room.halted:
-        raise HTTPException(status_code=409, detail=f"Control Room halt active: {room.state().reason}")
-
+def _seed_manifest(body: SeedScanRequest) -> ScopeManifest:
     now = utcnow()
     try:
         manifest = ScopeManifest(
@@ -113,6 +109,42 @@ def seed_scan(body: SeedScanRequest, request: Request) -> SeedScanResponse:
     except ValidationError as exc:
         raise HTTPException(status_code=422, detail=exc.errors()[0]["msg"]) from exc
     _check_seeds(manifest.root_domains)
+    return manifest
+
+
+def _recording(settings: Any):
+    return settings.passive_replay_dir or settings.twin_dir.joinpath(*DEMO_RECORDING)
+
+
+@router.post("/seed/plan", response_model=ScanPlan)
+def seed_plan(body: SeedScanRequest, request: Request) -> ScanPlan:
+    """Dry run: what a seed scan with these settings would query and contact, with upper bounds.
+    Sends nothing, signs nothing and records nothing; the attestation is not needed to preview."""
+    settings = request.app.state.settings
+    manifest = _seed_manifest(body)
+    return plan_seed_scan(Scope(manifest), source=body.source, verify=body.verify,
+                          recording=_recording(settings) if body.source == "recorded" else None,
+                          max_hosts=settings.verify_max_hosts)
+
+
+@router.post("/seed", response_model=SeedScanResponse, status_code=202)
+def seed_scan(body: SeedScanRequest, request: Request) -> SeedScanResponse:
+    """Authorise seed domains and start a passive scan of them. Returns at once; follow the scan in the
+    scan list (status running, then completed, failed with its reason, or halted) and its progress at
+    GET /api/v1/scans/{scan_id}/progress."""
+    state = request.app.state
+    settings, store, room = state.settings, state.store, room_of(state)
+    if not body.attest:
+        raise HTTPException(status_code=422, detail="confirm that the organisation has authorised these domains")
+    key_file = settings.operator_signing_key_file
+    if key_file is None or not key_file.is_file():
+        raise HTTPException(status_code=503, detail="seed scans are disabled: no operator signing key is configured")
+    room.refresh()
+    if room.halted:
+        raise HTTPException(status_code=409, detail=f"Control Room halt active: {room.state().reason}")
+
+    manifest = _seed_manifest(body)
+    now = manifest.issued_at
     signed = sign_manifest(manifest, key_file.read_text(encoding="utf-8").strip())
     try:
         verify_manifest(signed, settings.trusted_keys)  # the operator key must itself be trusted
@@ -127,7 +159,7 @@ def seed_scan(body: SeedScanRequest, request: Request) -> SeedScanResponse:
     })
 
     if body.source == "recorded":
-        folder, source_mode = settings.passive_replay_dir or settings.twin_dir.joinpath(*DEMO_RECORDING), SourceMode.REPLAY
+        folder, source_mode = _recording(settings), SourceMode.REPLAY
     else:
         folder, source_mode = None, SourceMode.LIVE
     mode = ScanMode.PASSIVE_AND_VERIFY if body.verify else ScanMode.PASSIVE
@@ -135,12 +167,13 @@ def seed_scan(body: SeedScanRequest, request: Request) -> SeedScanResponse:
     running = ScanRecord(scan_id=scan_id, manifest_id=manifest.manifest_id, mode=mode, status=ScanStatus.RUNNING,
                          started_at=now)
     store.upsert_scan(running)  # visible in the scan list while it collects
+    progress = progress_registry(state).start(scan_id, verify=body.verify)
 
     def job() -> None:
         try:
             run_passive_scan(Scope(manifest), state.graph, store, scan_id=scan_id, source_mode=source_mode,
                              folder=folder, verify=body.verify, room=room, openssl=settings.openssl_bin,
-                             max_verify_hosts=settings.verify_max_hosts)
+                             max_verify_hosts=settings.verify_max_hosts, progress=progress)
         except HaltedError:
             pass  # recorded as halted by the worker
         except Exception as exc:  # the request has returned: record the reason on the scan

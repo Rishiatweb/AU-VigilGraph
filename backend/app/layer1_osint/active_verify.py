@@ -20,6 +20,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from app.layer1_osint.progress import NO_PROGRESS, Progress
 from app.layer0_governance.control_room import ControlRoom, control_room
 from app.layer0_governance.http_guard import AddressPolicy, GuardEvent, HostRateLimiter, HttpGuard, Resolver, \
     system_resolver
@@ -50,6 +51,7 @@ class ActiveVerifier:
                  now: Callable[[], datetime] = utcnow, max_hosts: int = DEFAULT_MAX_HOSTS) -> None:
         self.scope, self.tls, self.http, self.api, self.guard = scope, tls, http, api, guard
         self.now, self.max_hosts = now, max_hosts
+        self.progress: Progress = NO_PROGRESS
         self.stats = VerificationStats(tls=tls.stats, http=http.stats, api=api.stats if api else ApiStats())
 
     async def aclose(self) -> None:
@@ -90,7 +92,10 @@ class ActiveVerifier:
         f = ObservationFactory(batch.scan_id, self.now())
         tls_records: dict[str, dict[str, Any]] = {}
         http_records: list[dict[str, Any]] = []
-        for host in self.select_hosts(batch):
+        hosts = self.select_hosts(batch)
+        self.progress.begin("active_checks", total=len(hosts))
+        for host in hosts:
+            self.progress.step("active_checks", detail=host, count=0)
             try:
                 if (record := await self.tls.audit(host)) is not None:
                     tls_records[host] = record
@@ -101,6 +106,8 @@ class ActiveVerifier:
                     http_records.append(record)
             except ReplayMissError as exc:
                 self.stats.skipped.append(f"http {host}: {exc}")
+            self.progress.step("active_checks", detail=host)
+        self.progress.end("active_checks")
 
         out: list[Observation] = tls_observations(f, tls_records, self.host_label, parse_certificate)
         builder = HttpObservationBuilder(f, self.scope, self.host_label)

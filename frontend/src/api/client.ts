@@ -220,3 +220,33 @@ export function parseSeeds(text: string): string[] {
   return [...new Set(text.split(/[\s,;]+/).map(s => s.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, ""))
     .filter(Boolean))]
 }
+
+const progressPhase = z.object({ phase: id, label: id, status: z.enum(["pending", "running", "done", "skipped"]),
+  done: z.int().nonnegative(), total: z.int().nonnegative().nullish(), detail: z.string().nullish() })
+export const progressResponse = z.object({ scan_id: id, current: z.string().nullish(), started_at: id, updated_at: id,
+  phases: z.array(progressPhase) })
+export type ScanProgress = z.infer<typeof progressResponse>
+
+/** Live progress of a scan this API process runs; null when it has none (404). */
+export async function loadProgress(scanId: string, signal: AbortSignal): Promise<ScanProgress | null> {
+  const result = await fetch(`/api/v1/scans/${encodeURIComponent(scanId)}/progress`, { signal, cache: "no-store" })
+  if (result.status === 404) return null
+  if (!result.ok) throw new Error(`Request failed (HTTP ${result.status})`)
+  const progress = progressResponse.parse(await result.json())
+  if (progress.scan_id !== scanId) throw new Error("Wrong scan progress")
+  return progress
+}
+
+const planStep = z.object({ source: id, contacts: id, requests: id })
+export const planResponse = z.object({
+  seeds: z.array(id), organisation: id, source: id, verify: z.boolean(), passive: z.array(planStep),
+  active: z.array(planStep), active_hosts: z.array(id).nullish(), active_hosts_known: z.boolean(),
+  max_requests_per_host: z.int().nullish(), max_active_requests: z.int().nullish(),
+  rate_limit_per_host_per_minute: z.int(), min_minutes_per_host: z.number().nullish(), notes: z.array(z.string()),
+})
+export type ScanPlan = z.infer<typeof planResponse>
+
+/** Dry run: what a seed scan with these settings would query and contact. Sends nothing to the targets. */
+export async function planSeedScan(request: SeedScan) {
+  return planResponse.parse(await postJson("/api/v1/scope/seed/plan", request))
+}

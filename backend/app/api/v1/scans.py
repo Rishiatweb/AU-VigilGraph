@@ -112,3 +112,16 @@ def build_scheduler(state: Any) -> ScanScheduler | None:
 
     return ScanScheduler(job, timedelta(minutes=settings.scan_schedule_minutes), room=room_of(state),
                          audit=state.store.audit, mode=mode.value)
+
+
+@router.get("/{scan_id}/progress")
+def get_progress(scan_id: str, request: Request) -> dict:
+    """Live progress of a scan this API process is running or ran recently: each phase with its
+    status, done/total counts and current item. 404 when this process has no progress for it
+    (scans run elsewhere, or before the API restarted); the scan list still has its status."""
+    from app.api.v1.scope import progress_registry
+
+    progress = progress_registry(request.app.state).get(scan_id)
+    if progress is None:
+        raise HTTPException(status_code=404, detail=f"no progress recorded for scan {scan_id} in this process")
+    return progress.snapshot()

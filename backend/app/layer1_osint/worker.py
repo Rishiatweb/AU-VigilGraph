@@ -26,6 +26,7 @@ from app.config import Settings, get_settings
 from app.layer0_governance.control_room import ControlRoom, HaltedError, control_room
 from app.layer0_governance.http_guard import GuardEvent
 from app.layer0_governance.manifest import ManifestError, Scope, manifest_sha256, verify_manifest
+from app.layer1_osint.progress import NO_PROGRESS, Progress
 from app.layer1_osint.passive_ct_dns import CollectorStats, SourceMode, build_collector
 from app.layer1_osint.active_verify import VerificationStats, build_verifier
 from app.layer1_osint.whois_asn import EnrichmentStats, build_enricher
@@ -121,6 +122,7 @@ def run_passive_scan(
     room: ControlRoom = control_room,
     openssl: str | None = None,
     max_verify_hosts: int = 100,
+    progress: Progress | None = None,
 ) -> tuple[LoadResult, PassiveScanStats]:
     """Passive scan under a verified scope: CT + DNS discovery, then RDAP, routing and
     cloud-range enrichment of what was found. With ``verify``, the manifest-authorised
@@ -130,18 +132,23 @@ def run_passive_scan(
     mode = ScanMode.PASSIVE_AND_VERIFY if verify else ScanMode.PASSIVE
     started = ScanRecord(scan_id=scan_id, manifest_id=scope.manifest.manifest_id, mode=mode,
                          status=ScanStatus.RUNNING, started_at=utcnow())
+    progress = progress or NO_PROGRESS
+    collector = enricher = None
     try:
         with room.track_scan(scan_id) as ticket:
             collector = build_collector(scope, source_mode, folder, room=room)
+            collector.progress = progress
             batch = collector.collect(scan_id)
             ticket.check()
             enricher = build_enricher(scope, source_mode, folder, room=room)
+            enricher.progress = progress
             batch = enricher.enrich(batch)
             ticket.check()
             verification = None
             if verify:
                 verifier = build_verifier(scope, source_mode, folder, room=room, on_event=_audit_contact(store),
                                           openssl=openssl, max_hosts=max_verify_hosts)
+                verifier.progress = progress
 
                 async def run() -> ObservationBatch:
                     async with verifier:
@@ -151,11 +158,19 @@ def run_passive_scan(
                 batch = anyio.run(run)
                 verification = verifier.stats
                 ticket.check()
+            progress.begin("storing", total=len(batch.observations))
             result = load_batch(batch, graph, store, manifest_id=scope.manifest.manifest_id, mode=mode, room=room)
+            progress.step("storing", count=len(batch.observations))
+            progress.end("storing")
     except HaltedError as exc:
         if store.scan_status(scan_id) != ScanStatus.HALTED:  # load_batch records its own halts
             record_halted(store, started, exc)
         raise
+    finally:
+        # Close the public-source connections whether the scan finished, failed or was halted.
+        for source in (collector, enricher):
+            if source is not None:
+                source.close()
     return result, PassiveScanStats(collector.stats, enricher.stats, verification)
 
 

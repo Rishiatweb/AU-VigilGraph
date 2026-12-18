@@ -34,6 +34,7 @@ from typing import Any
 
 import httpx
 
+from app.layer1_osint.progress import NO_PROGRESS, Progress
 from app.layer0_governance.control_room import ControlRoom, control_room
 from app.layer0_governance.manifest import Scope
 from app.schemas import EdgeType, NodeLabel, Observation, ObservationBatch, Source, utcnow
@@ -80,6 +81,7 @@ class _JsonSource:
     def __init__(self, sub: str, mode: SourceMode, folder: Path | None, client: httpx.Client | None,
                  sleep: Callable[[float], None] | None, follow_redirects: bool = False) -> None:
         self._recorder = Recorder(folder / sub if folder else None, mode)
+        self._owns_client = client is None
         self._client = client or httpx.Client(
             timeout=30.0, headers={"User-Agent": USER_AGENT, "Accept": "application/json, application/rdap+json"},
             follow_redirects=follow_redirects, trust_env=False,
@@ -92,6 +94,11 @@ class _JsonSource:
 
     def _fetch(self, name: str, url: str, params: dict[str, str] | None = None) -> Any:
         return json.loads(self._fetch_text(name, url, params))
+
+
+    def close(self) -> None:
+        if self._owns_client:
+            self._client.close()
 
 
 class RdapSource(_JsonSource):
@@ -324,20 +331,29 @@ class RegistryRoutingCollector:
         self.scope, self.rdap, self.ripestat, self.ranges = scope, rdap, ripestat, ranges
         self.room, self.now = room, now
         self.stats = EnrichmentStats()
+        self.progress: Progress = NO_PROGRESS
+
+    def close(self) -> None:
+        for source in (self.rdap, self.ripestat, self.ranges):
+            source.close()
 
     def enrich(self, batch: ObservationBatch) -> ObservationBatch:
         """Return ``batch`` plus registration, routing and hosting observations for its domains and IPs."""
         f = ObservationFactory(batch.scan_id, self.now())
         out: list[Observation] = []
+        ips = sorted({o.key for o in batch.observations
+                      if o.kind == "node" and o.label is NodeLabel.IP_ADDRESS and o.key})
+        self.progress.begin("enrichment", total=len(self.scope.manifest.root_domains) + len(ips))
         for domain in self.scope.manifest.root_domains:
             self.room.check()
             self._domain(domain, f, out)
-        ips = sorted({o.key for o in batch.observations
-                      if o.kind == "node" and o.label is NodeLabel.IP_ADDRESS and o.key})
+            self.progress.step("enrichment", detail=f"registration of {domain}")
         as_names: dict[str, dict[str, Any]] = {}
         for ip in ips:
             self.room.check()
             self._ip(ip, f, out, as_names)
+            self.progress.step("enrichment", detail=f"routing and hosting of {ip}")
+        self.progress.end("enrichment")
         self.stats.skipped += self.ranges.skipped
         merged = {o.observation_id: o for o in [*batch.observations, *out]}
         return batch.model_copy(update={"observations": list(merged.values())})
