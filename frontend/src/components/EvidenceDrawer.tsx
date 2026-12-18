@@ -45,12 +45,13 @@ export function EvidenceDrawer({ element, scanId, onClose }: {
   const inferred = element.evidence_status === "Inferred"
   return <aside className="drawer" aria-label="Evidence">
     <div className="drawer-head">
-      <div><small>{isEdge ? (element as GraphEdge).type.replaceAll("_", " ") : (element as GraphNode).label}</small>
+      <div><span className="label">{isEdge ? (element as GraphEdge).type.replaceAll("_", " ").toLowerCase() : (element as GraphNode).label}</span>
         <h3>{isEdge ? `${(element as GraphEdge).source} → ${(element as GraphEdge).target}` : (element as GraphNode).display}</h3></div>
       <button aria-label="Close evidence" onClick={onClose}>✕</button>
     </div>
     <p><i className={"status " + element.evidence_status}>{element.evidence_status}</i> · {Math.round(element.confidence * 100)}% confidence
       {inferred && <span className="lead"> · derived by a rule or model, not directly observed</span>}</p>
+    <p className="hint">Observed means collected directly; inferred means derived; verified means confirmed by a check.</p>
     {rationale.length > 0 && <>
       <h4>Rationale</h4>
       <dl>{rationale.map(k => <Fragment key={k}><dt>{k.replaceAll("_", " ")}</dt>

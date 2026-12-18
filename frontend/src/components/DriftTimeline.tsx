@@ -35,7 +35,8 @@ export function DriftTimeline({ scans, scanId }: { scans: ScanItem[], scanId: st
         <button disabled={s.scan_id === scanId || s.taken_at! > current.taken_at!} onClick={() => setBase(s.scan_id)}
           title={s.scan_id}>
           <b>{new Date(s.taken_at!).toLocaleDateString("en-GB", { timeZone: "UTC" })}</b>
-          <span>{s.scan_id === scanId ? "this scan" : s.scan_id === base ? "compared with" : "compare"}</span>
+          <span>{s.scan_id === scanId ? "this scan" : s.taken_at! > current.taken_at! ? "later scan"
+            : s.scan_id === base ? "compared with" : "compare"}</span>
         </button>
       </li>)}
     </ol>

@@ -1,12 +1,26 @@
 import type { Overview } from "../api/client"
 import { SEVERITIES } from "../lib/graph"
 
-function Tile({ label, value, note, tone }: { label: string, value: string | number, note?: string, tone?: string }) {
-  return <div className={"tile " + (tone ?? "")}><small>{label}</small><b>{value}</b>{note && <span>{note}</span>}</div>
+function Figure({ value, label, alert }: { value: string | number, label: string, alert?: boolean }) {
+  return <div className={alert ? "figure alert" : "figure"}><b>{value}</b><span>{label}</span></div>
 }
 
-function severityList(counts: Record<string, number>) {
-  return SEVERITIES.filter(s => counts[s]).map(s => `${counts[s]} ${s}`).join(" · ") || "none"
+const STATUS_VAR: Record<string, string> = {
+  critical: "var(--critical)", high: "var(--serious)", medium: "var(--warning)", low: "var(--low)", info: "var(--info)",
+}
+
+/** Change counts by severity as one bar per row; the label and number carry the meaning, not the colour. */
+function SeverityBars({ counts }: { counts: Record<string, number> }) {
+  const max = Math.max(1, ...SEVERITIES.map(s => counts[s] ?? 0))
+  return <div className="sevbars" role="table" aria-label="Changes by severity">
+    {SEVERITIES.map(s => <div className="sevbar" role="row" key={s}>
+      <span className={"sev " + s} role="rowheader">{s}</span>
+      <div className="track" role="cell" aria-hidden="true">
+        {(counts[s] ?? 0) > 0 && <div className="fill" style={{ width: `${((counts[s] ?? 0) / max) * 100}%`, background: STATUS_VAR[s] }} />}
+      </div>
+      <b role="cell">{counts[s] ?? 0}</b>
+    </div>)}
+  </div>
 }
 
 export function ExecutiveOverview({ overview, onChanges, onFinding }: {
@@ -15,44 +29,54 @@ export function ExecutiveOverview({ overview, onChanges, onFinding }: {
   const open = Object.values(overview.open_findings_by_severity).reduce((a, b) => a + b, 0)
   const certs = Object.values(overview.pqc_status_counts).reduce((a, b) => a + b, 0)
   const hosts = (overview.asset_counts.RootDomain ?? 0) + (overview.asset_counts.Subdomain ?? 0)
+  const risk = overview.aggregate_risk_score
   return <div className="overview">
-    <div className="tiles">
-      <Tile label="Aggregate risk" value={overview.aggregate_risk_score.toFixed(1)}
-        note="Highest open finding (inferred)" tone={overview.aggregate_risk_score >= 70 ? "bad"
-          : overview.aggregate_risk_score >= 40 ? "warn" : ""} />
-      <Tile label="Open findings" value={open} note={severityList(overview.open_findings_by_severity)} />
-      <Tile label="Actively exploited (KEV)" value={overview.kev_finding_count} tone={overview.kev_finding_count ? "bad" : ""} />
-      <Tile label="Shadow candidates" value={overview.cmdb_checked ? overview.shadow_asset_count : "—"}
-        note={overview.cmdb_checked ? `of ${hosts} hosts not in the CMDB` : "No CMDB for this organisation"}
-        tone={overview.shadow_asset_count ? "warn" : ""} />
-      <Tile label="APIs" value={overview.api_count} note={`${overview.undocumented_api_count} undocumented`}
-        tone={overview.undocumented_api_count ? "warn" : ""} />
-      <Tile label="Third parties" value={overview.third_party_count} />
-      <Tile label="PQC ready" value={certs ? `${Math.round(overview.pqc_ready_ratio * 100)}%` : "—"}
-        note={certs ? Object.entries(overview.pqc_status_counts).map(([k, v]) => `${v} ${k.replaceAll("_", " ")}`).join(" · ")
-          : "No TLS certificates observed"} />
-      <Tile label="Changes since previous scan" value={overview.changes_since_previous ?? "—"}
-        note={overview.previous_scan_id ? severityList(overview.changes_by_severity) : "First scan of this organisation"} />
+    <div className="lede">
+      <div className={risk >= 50 ? "hero alert" : "hero"}>
+        <b>{risk.toFixed(0)}</b>
+        <span>risk out of 100: the highest open finding, inferred from the evidence</span>
+      </div>
+      <div className="figures">
+        <Figure value={open} label="open findings" />
+        <Figure value={overview.kev_finding_count} label="actively exploited (KEV)" alert={overview.kev_finding_count > 0} />
+        <Figure value={overview.cmdb_checked ? overview.shadow_asset_count : "—"}
+          label={overview.cmdb_checked ? `of ${hosts} hosts not in the CMDB` : "no CMDB for this organisation"} />
+        <Figure value={overview.undocumented_api_count} label={`of ${overview.api_count} APIs undocumented`}
+          alert={overview.undocumented_api_count > 0} />
+        <Figure value={overview.third_party_count} label="third parties relied on" />
+        <Figure value={certs ? `${Math.round(overview.pqc_ready_ratio * 100)}%` : "—"}
+          label={certs ? "certificates quantum-ready" : "no certificates observed"} />
+      </div>
     </div>
-    <div className="panels">
-      <div className="panel">
-        <h3>Top findings</h3>
-        <p className="hint">Inferred review candidates scored with the documented demo assumptions. Applicability needs analyst review.</p>
-        {overview.top_findings.length ? <ol className="top">
-          {overview.top_findings.map(f => <li key={f.finding_id}>
-            <button onClick={onFinding}><b>{f.risk_score.toFixed(1)}</b> <i className={"sev " + f.severity}>{f.severity}</i>
-              {f.title} · {f.cve_id} · <code className="inline">{f.asset.key}</code></button>
-          </li>)}
-        </ol> : <p>No scored findings for this scan.</p>}
-      </div>
-      <div className="panel">
-        <h3>Shadow candidates</h3>
-        <p className="hint">Hosts the CMDB does not list. A drift alert also needs an Owned attribution decision.</p>
-        {!overview.cmdb_checked ? <p>No CMDB covers this organisation.</p>
-          : overview.shadow_hosts.length ? <ul>{overview.shadow_hosts.map(h => <li key={h}><code className="inline">{h}</code></li>)}</ul>
-            : <p>Every host is listed in the CMDB.</p>}
-        {overview.previous_scan_id && <button className="more" onClick={onChanges}>See what changed since the previous scan →</button>}
-      </div>
+    <div className="columns">
+      <section>
+        <h3>{overview.previous_scan_id ? `${overview.changes_since_previous} changes since the previous scan` : "First scan"}</h3>
+        <p className="hint">{overview.previous_scan_id ? "Counted by urgency. Each change cites its evidence."
+          : "There is no earlier scan of this organisation to compare with."}</p>
+        {overview.previous_scan_id && <>
+          <SeverityBars counts={overview.changes_by_severity} />
+          <button className="more" onClick={onChanges}>Read the changes →</button>
+        </>}
+      </section>
+      <section>
+        <h3>Fix first</h3>
+        <p className="hint">Inferred review items, highest risk first. Applicability still needs an analyst.</p>
+        {overview.top_findings.length ? <ol className="ranked">
+          {overview.top_findings.map(f => <li key={f.finding_id}><button onClick={onFinding}>
+            <span className="score">{f.risk_score.toFixed(0)}</span>
+            <span className="what">{f.title} <span className={"sev " + f.severity}>{f.severity}</span></span>
+            <span className="where">{f.cve_id} · {f.asset.key}</span>
+          </button></li>)}
+        </ol> : <p className="empty">No scored findings for this scan.</p>}
+      </section>
+      <section>
+        <h3>Not in the inventory</h3>
+        <p className="hint">Hosts the CMDB does not list. A shadow alert also needs an Owned attribution decision.</p>
+        {!overview.cmdb_checked ? <p className="empty">No CMDB covers this organisation.</p>
+          : overview.shadow_hosts.length ? <ul className="plain">
+            {overview.shadow_hosts.map(h => <li key={h}><code className="inline">{h}</code></li>)}</ul>
+            : <p className="empty">Every host is listed in the CMDB.</p>}
+      </section>
     </div>
   </div>
 }
