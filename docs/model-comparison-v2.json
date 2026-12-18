@@ -1,0 +1,1186 @@
+{
+  "synthetic": true,
+  "data_version": "v2",
+  "dataset_sha256": {
+    "ownership": "63577240bd966da8d5744d3d556caaa5080d1622d9fe588c0adc5c91f58fe241",
+    "environment": "e4611ed7c31b758bda34cd6d3beb38170d3718ecfc0e023de186bd95d33caa5a"
+  },
+  "features": "review-features/1",
+  "attribution_rules": "attribution-rules/1.2.1",
+  "model": "sklearn LogisticRegression C=2",
+  "tasks": {
+    "ownership": {
+      "model_threshold": 0.6,
+      "groups": {
+        "train": [
+          "alder",
+          "birch",
+          "cedar",
+          "elm",
+          "forest",
+          "hazel",
+          "juniper",
+          "larch",
+          "oak",
+          "spruce",
+          "yew"
+        ],
+        "test": [
+          "linden",
+          "maple",
+          "poplar",
+          "rowan",
+          "sorrel",
+          "willow"
+        ]
+      },
+      "test_assets_sharing_a_training_feature_vector": [
+        "secure.maple.example",
+        "ledger.maple.example",
+        "help.maple.example",
+        "media.maple.example",
+        "oauth.willow.example",
+        "files.willow.example",
+        "ebanking.linden.example",
+        "savings.linden.example",
+        "identity.linden.example",
+        "events.linden.example",
+        "verify-id.linden.example",
+        "treasury.poplar.example",
+        "mortgage.poplar.example",
+        "account-check.poplar.example",
+        "kb.poplar.example",
+        "blog.poplar.example",
+        "ebanking.rowan.example",
+        "savings.rowan.example",
+        "identity.rowan.example",
+        "events.rowan.example",
+        "verify-id.rowan.example",
+        "treasury.sorrel.example",
+        "mortgage.sorrel.example",
+        "account-check.sorrel.example",
+        "kb.sorrel.example",
+        "blog.sorrel.example"
+      ],
+      "class_counts": {
+        "train": {
+          "NotOwned": 39,
+          "Owned": 39
+        },
+        "test": {
+          "NotOwned": 24,
+          "Owned": 24
+        }
+      },
+      "metrics": {
+        "rules": {
+          "abstentions": 24,
+          "errors": 0,
+          "precision": 1.0,
+          "recall": 0.7083
+        },
+        "trained": {
+          "abstentions": 4,
+          "errors": 2,
+          "precision": 0.9545,
+          "recall": 0.875
+        },
+        "assisted": {
+          "abstentions": 3,
+          "errors": 2,
+          "precision": 0.9545,
+          "recall": 0.875
+        }
+      },
+      "cases": [
+        {
+          "asset": "transfer.maple.example",
+          "truth": "Owned",
+          "rules": "Owned",
+          "trained": "Owned",
+          "assisted": "Owned"
+        },
+        {
+          "asset": "secure.maple.example",
+          "truth": "Owned",
+          "rules": "Owned",
+          "trained": "Owned",
+          "assisted": "Owned"
+        },
+        {
+          "asset": "client.maple.example",
+          "truth": "Owned",
+          "rules": "Abstain",
+          "trained": "Owned",
+          "assisted": "Owned"
+        },
+        {
+          "asset": "ledger.maple.example",
+          "truth": "Owned",
+          "rules": "Abstain",
+          "trained": "Owned",
+          "assisted": "Owned"
+        },
+        {
+          "asset": "partner.maple.example",
+          "truth": "NotOwned",
+          "rules": "NotOwned",
+          "trained": "Abstain",
+          "assisted": "NotOwned"
+        },
+        {
+          "asset": "help.maple.example",
+          "truth": "NotOwned",
+          "rules": "Abstain",
+          "trained": "NotOwned",
+          "assisted": "NotOwned"
+        },
+        {
+          "asset": "chat.maple.example",
+          "truth": "NotOwned",
+          "rules": "NotOwned",
+          "trained": "NotOwned",
+          "assisted": "NotOwned"
+        },
+        {
+          "asset": "media.maple.example",
+          "truth": "NotOwned",
+          "rules": "Abstain",
+          "trained": "Owned",
+          "assisted": "Owned"
+        },
+        {
+          "asset": "public.willow.example",
+          "truth": "Owned",
+          "rules": "Owned",
+          "trained": "Owned",
+          "assisted": "Owned"
+        },
+        {
+          "asset": "web.willow.example",
+          "truth": "Owned",
+          "rules": "Owned",
+          "trained": "Owned",
+          "assisted": "Owned"
+        },
+        {
+          "asset": "access.willow.example",
+          "truth": "Owned",
+          "rules": "Owned",
+          "trained": "Owned",
+          "assisted": "Owned"
+        },
+        {
+          "asset": "oauth.willow.example",
+          "truth": "Owned",
+          "rules": "Abstain",
+          "trained": "NotOwned",
+          "assisted": "NotOwned"
+        },
+        {
+          "asset": "edge.willow.example",
+          "truth": "NotOwned",
+          "rules": "Abstain",
+          "trained": "Abstain",
+          "assisted": "Abstain"
+        },
+        {
+          "asset": "notify.willow.example",
+          "truth": "NotOwned",
+          "rules": "Abstain",
+          "trained": "NotOwned",
+          "assisted": "NotOwned"
+        },
+        {
+          "asset": "files.willow.example",
+          "truth": "NotOwned",
+          "rules": "Abstain",
+          "trained": "NotOwned",
+          "assisted": "NotOwned"
+        },
+        {
+          "asset": "news.willow.example",
+          "truth": "NotOwned",
+          "rules": "NotOwned",
+          "trained": "NotOwned",
+          "assisted": "NotOwned"
+        },
+        {
+          "asset": "ebanking.linden.example",
+          "truth": "Owned",
+          "rules": "Owned",
+          "trained": "Owned",
+          "assisted": "Owned"
+        },
+        {
+          "asset": "savings.linden.example",
+          "truth": "Owned",
+          "rules": "Owned",
+          "trained": "Owned",
+          "assisted": "Owned"
+        },
+        {
+          "asset": "identity.linden.example",
+          "truth": "Owned",
+          "rules": "Owned",
+          "trained": "Owned",
+          "assisted": "Owned"
+        },
+        {
+          "asset": "events.linden.example",
+          "truth": "Owned",
+          "rules": "Abstain",
+          "trained": "Owned",
+          "assisted": "Owned"
+        },
+        {
+          "asset": "pension.linden.example",
+          "truth": "NotOwned",
+          "rules": "NotOwned",
+          "trained": "NotOwned",
+          "assisted": "NotOwned"
+        },
+        {
+          "asset": "verify-id.linden.example",
+          "truth": "NotOwned",
+          "rules": "Abstain",
+          "trained": "NotOwned",
+          "assisted": "NotOwned"
+        },
+        {
+          "asset": "uptime.linden.example",
+          "truth": "NotOwned",
+          "rules": "NotOwned",
+          "trained": "NotOwned",
+          "assisted": "NotOwned"
+        },
+        {
+          "asset": "compare.linden.example",
+          "truth": "NotOwned",
+          "rules": "Abstain",
+          "trained": "NotOwned",
+          "assisted": "NotOwned"
+        },
+        {
+          "asset": "treasury.poplar.example",
+          "truth": "Owned",
+          "rules": "Owned",
+          "trained": "Owned",
+          "assisted": "Owned"
+        },
+        {
+          "asset": "mortgage.poplar.example",
+          "truth": "Owned",
+          "rules": "Owned",
+          "trained": "Owned",
+          "assisted": "Owned"
+        },
+        {
+          "asset": "keys.poplar.example",
+          "truth": "Owned",
+          "rules": "Abstain",
+          "trained": "Abstain",
+          "assisted": "Abstain"
+        },
+        {
+          "asset": "promo.poplar.example",
+          "truth": "Owned",
+          "rules": "Owned",
+          "trained": "Owned",
+          "assisted": "Owned"
+        },
+        {
+          "asset": "travel.poplar.example",
+          "truth": "NotOwned",
+          "rules": "Abstain",
+          "trained": "NotOwned",
+          "assisted": "NotOwned"
+        },
+        {
+          "asset": "account-check.poplar.example",
+          "truth": "NotOwned",
+          "rules": "Abstain",
+          "trained": "NotOwned",
+          "assisted": "NotOwned"
+        },
+        {
+          "asset": "kb.poplar.example",
+          "truth": "NotOwned",
+          "rules": "Abstain",
+          "trained": "NotOwned",
+          "assisted": "NotOwned"
+        },
+        {
+          "asset": "blog.poplar.example",
+          "truth": "NotOwned",
+          "rules": "Abstain",
+          "trained": "NotOwned",
+          "assisted": "NotOwned"
+        },
+        {
+          "asset": "ebanking.rowan.example",
+          "truth": "Owned",
+          "rules": "Owned",
+          "trained": "Owned",
+          "assisted": "Owned"
+        },
+        {
+          "asset": "savings.rowan.example",
+          "truth": "Owned",
+          "rules": "Owned",
+          "trained": "Owned",
+          "assisted": "Owned"
+        },
+        {
+          "asset": "identity.rowan.example",
+          "truth": "Owned",
+          "rules": "Owned",
+          "trained": "Owned",
+          "assisted": "Owned"
+        },
+        {
+          "asset": "events.rowan.example",
+          "truth": "Owned",
+          "rules": "Abstain",
+          "trained": "Owned",
+          "assisted": "Owned"
+        },
+        {
+          "asset": "pension.rowan.example",
+          "truth": "NotOwned",
+          "rules": "NotOwned",
+          "trained": "NotOwned",
+          "assisted": "NotOwned"
+        },
+        {
+          "asset": "verify-id.rowan.example",
+          "truth": "NotOwned",
+          "rules": "Abstain",
+          "trained": "NotOwned",
+          "assisted": "NotOwned"
+        },
+        {
+          "asset": "uptime.rowan.example",
+          "truth": "NotOwned",
+          "rules": "NotOwned",
+          "trained": "NotOwned",
+          "assisted": "NotOwned"
+        },
+        {
+          "asset": "compare.rowan.example",
+          "truth": "NotOwned",
+          "rules": "Abstain",
+          "trained": "NotOwned",
+          "assisted": "NotOwned"
+        },
+        {
+          "asset": "treasury.sorrel.example",
+          "truth": "Owned",
+          "rules": "Owned",
+          "trained": "Owned",
+          "assisted": "Owned"
+        },
+        {
+          "asset": "mortgage.sorrel.example",
+          "truth": "Owned",
+          "rules": "Owned",
+          "trained": "Owned",
+          "assisted": "Owned"
+        },
+        {
+          "asset": "keys.sorrel.example",
+          "truth": "Owned",
+          "rules": "Abstain",
+          "trained": "Abstain",
+          "assisted": "Abstain"
+        },
+        {
+          "asset": "promo.sorrel.example",
+          "truth": "Owned",
+          "rules": "Owned",
+          "trained": "Owned",
+          "assisted": "Owned"
+        },
+        {
+          "asset": "travel.sorrel.example",
+          "truth": "NotOwned",
+          "rules": "Abstain",
+          "trained": "NotOwned",
+          "assisted": "NotOwned"
+        },
+        {
+          "asset": "account-check.sorrel.example",
+          "truth": "NotOwned",
+          "rules": "Abstain",
+          "trained": "NotOwned",
+          "assisted": "NotOwned"
+        },
+        {
+          "asset": "kb.sorrel.example",
+          "truth": "NotOwned",
+          "rules": "Abstain",
+          "trained": "NotOwned",
+          "assisted": "NotOwned"
+        },
+        {
+          "asset": "blog.sorrel.example",
+          "truth": "NotOwned",
+          "rules": "Abstain",
+          "trained": "NotOwned",
+          "assisted": "NotOwned"
+        }
+      ],
+      "by_case_type": {
+        "brand_mention_only": {
+          "cases": 4,
+          "truth": "NotOwned",
+          "rules": {
+            "errors": 0,
+            "abstentions": 4
+          },
+          "trained": {
+            "errors": 0,
+            "abstentions": 0
+          },
+          "assisted": {
+            "errors": 0,
+            "abstentions": 0
+          }
+        },
+        "campaign_domain_outside_root": {
+          "cases": 4,
+          "truth": "Owned",
+          "rules": {
+            "errors": 0,
+            "abstentions": 2
+          },
+          "trained": {
+            "errors": 0,
+            "abstentions": 0
+          },
+          "assisted": {
+            "errors": 0,
+            "abstentions": 0
+          }
+        },
+        "core_service": {
+          "cases": 4,
+          "truth": "Owned",
+          "rules": {
+            "errors": 0,
+            "abstentions": 0
+          },
+          "trained": {
+            "errors": 0,
+            "abstentions": 0
+          },
+          "assisted": {
+            "errors": 0,
+            "abstentions": 0
+          }
+        },
+        "lookalike_domain": {
+          "cases": 4,
+          "truth": "NotOwned",
+          "rules": {
+            "errors": 0,
+            "abstentions": 4
+          },
+          "trained": {
+            "errors": 0,
+            "abstentions": 0
+          },
+          "assisted": {
+            "errors": 0,
+            "abstentions": 0
+          }
+        },
+        "own_service_shared_hosting": {
+          "cases": 4,
+          "truth": "Owned",
+          "rules": {
+            "errors": 0,
+            "abstentions": 0
+          },
+          "trained": {
+            "errors": 0,
+            "abstentions": 0
+          },
+          "assisted": {
+            "errors": 0,
+            "abstentions": 0
+          }
+        },
+        "partner_operated_under_customer_domain": {
+          "cases": 4,
+          "truth": "NotOwned",
+          "rules": {
+            "errors": 0,
+            "abstentions": 2
+          },
+          "trained": {
+            "errors": 0,
+            "abstentions": 0
+          },
+          "assisted": {
+            "errors": 0,
+            "abstentions": 0
+          }
+        },
+        "redacted_registry": {
+          "cases": 4,
+          "truth": "Owned",
+          "rules": {
+            "errors": 0,
+            "abstentions": 2
+          },
+          "trained": {
+            "errors": 0,
+            "abstentions": 2
+          },
+          "assisted": {
+            "errors": 0,
+            "abstentions": 2
+          }
+        },
+        "saas_status_or_docs": {
+          "cases": 4,
+          "truth": "NotOwned",
+          "rules": {
+            "errors": 0,
+            "abstentions": 2
+          },
+          "trained": {
+            "errors": 0,
+            "abstentions": 0
+          },
+          "assisted": {
+            "errors": 0,
+            "abstentions": 0
+          }
+        },
+        "v1": {
+          "cases": 16,
+          "truth": "Owned",
+          "rules": {
+            "errors": 0,
+            "abstentions": 8
+          },
+          "trained": {
+            "errors": 2,
+            "abstentions": 2
+          },
+          "assisted": {
+            "errors": 2,
+            "abstentions": 1
+          }
+        }
+      }
+    },
+    "environment": {
+      "model_threshold": 0.35,
+      "groups": {
+        "train": [
+          "alder",
+          "birch",
+          "cedar",
+          "elm",
+          "forest",
+          "hazel",
+          "juniper",
+          "larch",
+          "oak",
+          "spruce",
+          "yew"
+        ],
+        "test": [
+          "linden",
+          "maple",
+          "poplar",
+          "rowan",
+          "sorrel",
+          "willow"
+        ]
+      },
+      "test_assets_sharing_a_training_feature_vector": [],
+      "class_counts": {
+        "train": {
+          "Development": 12,
+          "Production": 24,
+          "QA": 12,
+          "Sandbox": 12,
+          "Testing": 12,
+          "UAT": 18
+        },
+        "test": {
+          "Development": 7,
+          "Production": 15,
+          "QA": 7,
+          "Sandbox": 7,
+          "Testing": 7,
+          "UAT": 11
+        }
+      },
+      "metrics": {
+        "rules": {
+          "abstentions": 4,
+          "errors": 13,
+          "macro_f1": 0.7343
+        },
+        "trained": {
+          "abstentions": 0,
+          "errors": 9,
+          "macro_f1": 0.8511
+        },
+        "assisted": {
+          "abstentions": 4,
+          "errors": 4,
+          "macro_f1": 0.8979
+        }
+      },
+      "cases": [
+        {
+          "asset": "transfers.maple.example",
+          "truth": "Production",
+          "rules": "Production",
+          "trained": "Production",
+          "assisted": "Production"
+        },
+        {
+          "asset": "login.willow.example",
+          "truth": "Production",
+          "rules": "Production",
+          "trained": "Production",
+          "assisted": "Production"
+        },
+        {
+          "asset": "prod-online.maple.example",
+          "truth": "Production",
+          "rules": "Production",
+          "trained": "UAT",
+          "assisted": "Production"
+        },
+        {
+          "asset": "uat-cards.willow.example",
+          "truth": "UAT",
+          "rules": "UAT",
+          "trained": "UAT",
+          "assisted": "UAT"
+        },
+        {
+          "asset": "acceptance-pay.maple.example",
+          "truth": "UAT",
+          "rules": "Production",
+          "trained": "UAT",
+          "assisted": "UAT"
+        },
+        {
+          "asset": "pilot.willow.example",
+          "truth": "UAT",
+          "rules": "UAT",
+          "trained": "UAT",
+          "assisted": "UAT"
+        },
+        {
+          "asset": "qa-loan.maple.example",
+          "truth": "QA",
+          "rules": "QA",
+          "trained": "QA",
+          "assisted": "QA"
+        },
+        {
+          "asset": "quality-pay.willow.example",
+          "truth": "QA",
+          "rules": "Production",
+          "trained": "QA",
+          "assisted": "QA"
+        },
+        {
+          "asset": "verification.maple.example",
+          "truth": "QA",
+          "rules": "QA",
+          "trained": "QA",
+          "assisted": "QA"
+        },
+        {
+          "asset": "dev-loans.willow.example",
+          "truth": "Development",
+          "rules": "Development",
+          "trained": "Development",
+          "assisted": "Development"
+        },
+        {
+          "asset": "build-apps.maple.example",
+          "truth": "Development",
+          "rules": "Production",
+          "trained": "Development",
+          "assisted": "Development"
+        },
+        {
+          "asset": "portal-preview.willow.example",
+          "truth": "Development",
+          "rules": "Development",
+          "trained": "Development",
+          "assisted": "Development"
+        },
+        {
+          "asset": "test-auth.maple.example",
+          "truth": "Testing",
+          "rules": "Testing",
+          "trained": "Testing",
+          "assisted": "Testing"
+        },
+        {
+          "asset": "runner-cards.willow.example",
+          "truth": "Testing",
+          "rules": "Production",
+          "trained": "Testing",
+          "assisted": "Testing"
+        },
+        {
+          "asset": "check.maple.example",
+          "truth": "Testing",
+          "rules": "Abstain",
+          "trained": "Testing",
+          "assisted": "Abstain"
+        },
+        {
+          "asset": "sandbox-api.willow.example",
+          "truth": "Sandbox",
+          "rules": "Sandbox",
+          "trained": "Sandbox",
+          "assisted": "Sandbox"
+        },
+        {
+          "asset": "playground.maple.example",
+          "truth": "Sandbox",
+          "rules": "Production",
+          "trained": "Sandbox",
+          "assisted": "Sandbox"
+        },
+        {
+          "asset": "trial-payments.willow.example",
+          "truth": "Sandbox",
+          "rules": "Abstain",
+          "trained": "Sandbox",
+          "assisted": "Abstain"
+        },
+        {
+          "asset": "statements.linden.example",
+          "truth": "Production",
+          "rules": "Production",
+          "trained": "UAT",
+          "assisted": "UAT"
+        },
+        {
+          "asset": "demo-day.linden.example",
+          "truth": "Production",
+          "rules": "Production",
+          "trained": "Production",
+          "assisted": "Production"
+        },
+        {
+          "asset": "devhub.linden.example",
+          "truth": "Production",
+          "rules": "Sandbox",
+          "trained": "Sandbox",
+          "assisted": "Sandbox"
+        },
+        {
+          "asset": "prod-copy.linden.example",
+          "truth": "UAT",
+          "rules": "Abstain",
+          "trained": "UAT",
+          "assisted": "Abstain"
+        },
+        {
+          "asset": "acceptance-cards.linden.example",
+          "truth": "UAT",
+          "rules": "Production",
+          "trained": "UAT",
+          "assisted": "UAT"
+        },
+        {
+          "asset": "verify.linden.example",
+          "truth": "QA",
+          "rules": "QA",
+          "trained": "QA",
+          "assisted": "QA"
+        },
+        {
+          "asset": "dev-cards.linden.example",
+          "truth": "Development",
+          "rules": "Development",
+          "trained": "Production",
+          "assisted": "Development"
+        },
+        {
+          "asset": "smoke.linden.example",
+          "truth": "Testing",
+          "rules": "Testing",
+          "trained": "Testing",
+          "assisted": "Testing"
+        },
+        {
+          "asset": "sandbox-pay.linden.example",
+          "truth": "Sandbox",
+          "rules": "Sandbox",
+          "trained": "Sandbox",
+          "assisted": "Sandbox"
+        },
+        {
+          "asset": "signin.poplar.example",
+          "truth": "Production",
+          "rules": "Production",
+          "trained": "Production",
+          "assisted": "Production"
+        },
+        {
+          "asset": "testimonials.poplar.example",
+          "truth": "Production",
+          "rules": "Production",
+          "trained": "Production",
+          "assisted": "Production"
+        },
+        {
+          "asset": "reference.poplar.example",
+          "truth": "Production",
+          "rules": "Sandbox",
+          "trained": "Production",
+          "assisted": "Production"
+        },
+        {
+          "asset": "next.poplar.example",
+          "truth": "UAT",
+          "rules": "UAT",
+          "trained": "UAT",
+          "assisted": "UAT"
+        },
+        {
+          "asset": "stg-loans.poplar.example",
+          "truth": "UAT",
+          "rules": "UAT",
+          "trained": "QA",
+          "assisted": "UAT"
+        },
+        {
+          "asset": "qa-web.poplar.example",
+          "truth": "QA",
+          "rules": "QA",
+          "trained": "QA",
+          "assisted": "QA"
+        },
+        {
+          "asset": "nightly.poplar.example",
+          "truth": "Development",
+          "rules": "Development",
+          "trained": "Development",
+          "assisted": "Development"
+        },
+        {
+          "asset": "load.poplar.example",
+          "truth": "Testing",
+          "rules": "Production",
+          "trained": "Testing",
+          "assisted": "Testing"
+        },
+        {
+          "asset": "try-api.poplar.example",
+          "truth": "Sandbox",
+          "rules": "Sandbox",
+          "trained": "Sandbox",
+          "assisted": "Sandbox"
+        },
+        {
+          "asset": "statements.rowan.example",
+          "truth": "Production",
+          "rules": "Production",
+          "trained": "UAT",
+          "assisted": "UAT"
+        },
+        {
+          "asset": "demo-day.rowan.example",
+          "truth": "Production",
+          "rules": "Production",
+          "trained": "Production",
+          "assisted": "Production"
+        },
+        {
+          "asset": "devhub.rowan.example",
+          "truth": "Production",
+          "rules": "Sandbox",
+          "trained": "Sandbox",
+          "assisted": "Sandbox"
+        },
+        {
+          "asset": "prod-copy.rowan.example",
+          "truth": "UAT",
+          "rules": "Abstain",
+          "trained": "UAT",
+          "assisted": "Abstain"
+        },
+        {
+          "asset": "acceptance-cards.rowan.example",
+          "truth": "UAT",
+          "rules": "Production",
+          "trained": "UAT",
+          "assisted": "UAT"
+        },
+        {
+          "asset": "verify.rowan.example",
+          "truth": "QA",
+          "rules": "QA",
+          "trained": "QA",
+          "assisted": "QA"
+        },
+        {
+          "asset": "dev-cards.rowan.example",
+          "truth": "Development",
+          "rules": "Development",
+          "trained": "Production",
+          "assisted": "Development"
+        },
+        {
+          "asset": "smoke.rowan.example",
+          "truth": "Testing",
+          "rules": "Testing",
+          "trained": "Testing",
+          "assisted": "Testing"
+        },
+        {
+          "asset": "sandbox-pay.rowan.example",
+          "truth": "Sandbox",
+          "rules": "Sandbox",
+          "trained": "Sandbox",
+          "assisted": "Sandbox"
+        },
+        {
+          "asset": "signin.sorrel.example",
+          "truth": "Production",
+          "rules": "Production",
+          "trained": "Production",
+          "assisted": "Production"
+        },
+        {
+          "asset": "testimonials.sorrel.example",
+          "truth": "Production",
+          "rules": "Production",
+          "trained": "Production",
+          "assisted": "Production"
+        },
+        {
+          "asset": "reference.sorrel.example",
+          "truth": "Production",
+          "rules": "Sandbox",
+          "trained": "Production",
+          "assisted": "Production"
+        },
+        {
+          "asset": "next.sorrel.example",
+          "truth": "UAT",
+          "rules": "UAT",
+          "trained": "UAT",
+          "assisted": "UAT"
+        },
+        {
+          "asset": "stg-loans.sorrel.example",
+          "truth": "UAT",
+          "rules": "UAT",
+          "trained": "QA",
+          "assisted": "UAT"
+        },
+        {
+          "asset": "qa-web.sorrel.example",
+          "truth": "QA",
+          "rules": "QA",
+          "trained": "QA",
+          "assisted": "QA"
+        },
+        {
+          "asset": "nightly.sorrel.example",
+          "truth": "Development",
+          "rules": "Development",
+          "trained": "Development",
+          "assisted": "Development"
+        },
+        {
+          "asset": "load.sorrel.example",
+          "truth": "Testing",
+          "rules": "Production",
+          "trained": "Testing",
+          "assisted": "Testing"
+        },
+        {
+          "asset": "try-api.sorrel.example",
+          "truth": "Sandbox",
+          "rules": "Sandbox",
+          "trained": "Sandbox",
+          "assisted": "Sandbox"
+        }
+      ],
+      "by_case_type": {
+        "development": {
+          "cases": 4,
+          "truth": "Development",
+          "rules": {
+            "errors": 0,
+            "abstentions": 0
+          },
+          "trained": {
+            "errors": 2,
+            "abstentions": 0
+          },
+          "assisted": {
+            "errors": 0,
+            "abstentions": 0
+          }
+        },
+        "plain_production": {
+          "cases": 4,
+          "truth": "Production",
+          "rules": {
+            "errors": 0,
+            "abstentions": 0
+          },
+          "trained": {
+            "errors": 2,
+            "abstentions": 0
+          },
+          "assisted": {
+            "errors": 2,
+            "abstentions": 0
+          }
+        },
+        "production_docs_mention_sandbox": {
+          "cases": 4,
+          "truth": "Production",
+          "rules": {
+            "errors": 4,
+            "abstentions": 0
+          },
+          "trained": {
+            "errors": 2,
+            "abstentions": 0
+          },
+          "assisted": {
+            "errors": 2,
+            "abstentions": 0
+          }
+        },
+        "production_with_test_word": {
+          "cases": 4,
+          "truth": "Production",
+          "rules": {
+            "errors": 0,
+            "abstentions": 0
+          },
+          "trained": {
+            "errors": 0,
+            "abstentions": 0
+          },
+          "assisted": {
+            "errors": 0,
+            "abstentions": 0
+          }
+        },
+        "qa": {
+          "cases": 4,
+          "truth": "QA",
+          "rules": {
+            "errors": 0,
+            "abstentions": 0
+          },
+          "trained": {
+            "errors": 0,
+            "abstentions": 0
+          },
+          "assisted": {
+            "errors": 0,
+            "abstentions": 0
+          }
+        },
+        "sandbox": {
+          "cases": 4,
+          "truth": "Sandbox",
+          "rules": {
+            "errors": 0,
+            "abstentions": 0
+          },
+          "trained": {
+            "errors": 0,
+            "abstentions": 0
+          },
+          "assisted": {
+            "errors": 0,
+            "abstentions": 0
+          }
+        },
+        "testing": {
+          "cases": 4,
+          "truth": "Testing",
+          "rules": {
+            "errors": 2,
+            "abstentions": 0
+          },
+          "trained": {
+            "errors": 0,
+            "abstentions": 0
+          },
+          "assisted": {
+            "errors": 0,
+            "abstentions": 0
+          }
+        },
+        "uat_name": {
+          "cases": 4,
+          "truth": "UAT",
+          "rules": {
+            "errors": 2,
+            "abstentions": 0
+          },
+          "trained": {
+            "errors": 2,
+            "abstentions": 0
+          },
+          "assisted": {
+            "errors": 0,
+            "abstentions": 0
+          }
+        },
+        "uat_renamed_or_header": {
+          "cases": 4,
+          "truth": "UAT",
+          "rules": {
+            "errors": 0,
+            "abstentions": 2
+          },
+          "trained": {
+            "errors": 0,
+            "abstentions": 0
+          },
+          "assisted": {
+            "errors": 0,
+            "abstentions": 2
+          }
+        },
+        "v1": {
+          "cases": 18,
+          "truth": "Production",
+          "rules": {
+            "errors": 5,
+            "abstentions": 2
+          },
+          "trained": {
+            "errors": 1,
+            "abstentions": 0
+          },
+          "assisted": {
+            "errors": 0,
+            "abstentions": 2
+          }
+        }
+      }
+    }
+  },
+  "scikit_learn": "1.8.0"
+}
