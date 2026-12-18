@@ -72,9 +72,11 @@ An egress guard refuses every outbound connection except the two databases, and 
 
 After an approved change to T1 or T2, run `python -m scripts.run_demo --write-expected` from `backend/` against a disposable stack. The container mounts `demo_twin` read-only.
 
-## Implementation status
+## Dashboard and review cues
 
-The [offline comparison](docs/model-comparison.md) measures the rule baselines and optional trained classifiers on the same fictional test cases. The application keeps its deterministic rules. See [graph and evidence integration](https://github.com/Rishiatweb/AU-VigilGraph/issues/19), [T2 changes](https://github.com/Rishiatweb/AU-VigilGraph/issues/14) and the [delivery tracker](https://github.com/Rishiatweb/AU-VigilGraph/issues/28) for the remaining handoffs.
+The dashboard supports the offline T1 fixture and stored scans, with inventory, relationships, changes, findings and original evidence. In stored-scan mode, the threat activity panel shows only synthetic notices available by that scan's timestamp. Its review priority is separate from the rule-based risk score and does not establish causation. See the [dashboard guide](frontend/README.md) and [threat review contract](docs/contracts/threat-review-priority.md).
+
+The [offline comparison](docs/model-comparison.md) measures the rule baselines and optional trained classifiers on the same fictional test cases. The application keeps its deterministic rules and documented risk formula. The [delivery tracker](https://github.com/Rishiatweb/AU-VigilGraph/issues/28) lists remaining work.
 
 ## Goals
 
