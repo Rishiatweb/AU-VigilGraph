@@ -22,7 +22,15 @@ export function NewScan({ onOpen }: { onOpen: (scanId: string) => void }) {
   const timer = useRef<number>(undefined)
 
   const list = parseSeeds(seeds)
-  const ready = list.length > 0 && list.length <= 10 && organisation.trim().length >= 2 && name.trim().length >= 2 && attest
+  // Say what is missing instead of leaving a silently disabled button.
+  const missing = [
+    !list.length && "at least one seed domain",
+    list.length > 10 && "at most 10 seed domains",
+    organisation.trim().length < 2 && "the organisation (2+ characters)",
+    name.trim().length < 2 && "your full name (2+ characters)",
+    !attest && "the confirmation",
+  ].filter((m): m is string => Boolean(m))
+  const ready = missing.length === 0
 
   // Follow the scan in the scan list until it finishes.
   useEffect(() => {
@@ -103,7 +111,7 @@ export function NewScan({ onOpen }: { onOpen: (scanId: string) => void }) {
       </label>
       <div className="submit">
         <button type="submit" className="primary" disabled={!ready || busy}>{busy ? "Starting…" : "Authorise and scan"}</button>
-        {!attest && <span className="hint">Tick the confirmation to continue.</span>}
+        {missing.length > 0 && <span className="hint" role="status">Still needed: {missing.join(", ")}.</span>}
       </div>
       {error && <p role="alert" className="error">{error}</p>}
     </form>
