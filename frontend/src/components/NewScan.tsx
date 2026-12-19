@@ -6,7 +6,9 @@ const POLL_MS = 2000
 type Started = { scanId: string, seeds: string[], source: string, verify: boolean, at: number }
 
 /** Seed domains in, a scan out: the attestation is recorded, the scope signed, the scan followed. */
-export function NewScan({ onOpen }: { onOpen: (scanId: string) => void }) {
+export function NewScan({ onOpen, onStatusChange }: {
+  onOpen: (scanId: string) => void, onStatusChange: (status: string | null) => void,
+}) {
   const [seeds, setSeeds] = useState("finbank-demo.internal")
   const [organisation, setOrganisation] = useState("FinBank Demo")
   const [name, setName] = useState("")
@@ -39,12 +41,13 @@ export function NewScan({ onOpen }: { onOpen: (scanId: string) => void }) {
     const poll = () => loadScans(request.signal).then(rows => {
       const row = rows.find(r => r.scan_id === started.scanId)
       setScan(row)
+      onStatusChange(row?.status ?? "running")
       tick(Date.now())
       if (!row || row.status === "running" || row.status === "queued") timer.current = window.setTimeout(poll, POLL_MS)
     }).catch(e => { if (!request.signal.aborted) setError(e.message) })
     poll()
     return () => { request.abort(); window.clearTimeout(timer.current) }
-  }, [started])
+  }, [started, onStatusChange])
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
@@ -56,6 +59,7 @@ export function NewScan({ onOpen }: { onOpen: (scanId: string) => void }) {
         authorisation_reference: reference.trim() || undefined, attest, source, verify })
       setScan(undefined)
       setStarted({ scanId: res.scan_id, seeds: res.seeds, source: res.source, verify: res.verify, at: Date.now() })
+      onStatusChange("running")
       // On a narrow screen the status sits below the form: bring it into view.
       requestAnimationFrame(() => document.querySelector(".scanstatus")?.scrollIntoView({ block: "nearest" }))
     } catch (err) {
