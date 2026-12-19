@@ -102,14 +102,39 @@ def baseline_reports(session: Investigation) -> dict:
                        "to": current_snapshot["taken_at"] if current_snapshot else None,
                        "meaning": "Snapshot collection times bound observation; they do not establish event onset."}
     for change in changes:
+        observed_evidence = change.get("evidence_ids", [])
         causal_hypotheses.append({
             "hypotheses": [
                 "The underlying asset or dependency state changed between snapshot collections.",
                 "Collection coverage or source visibility changed without a corresponding system change.",
             ],
+            "candidate_explanations": [
+                {
+                    "mechanism": "Underlying asset or dependency state changed.",
+                    "supporting_observation_evidence_ids": observed_evidence,
+                    "direct_causal_evidence_ids": [],
+                    "conflicting_evidence_ids": [],
+                    "assessment": "candidate_only; observation evidence supports the recorded change, not its cause",
+                },
+                {
+                    "mechanism": "Collection coverage or source visibility changed.",
+                    "supporting_observation_evidence_ids": [],
+                    "direct_causal_evidence_ids": [],
+                    "conflicting_evidence_ids": [],
+                    "assessment": "plausible alternative; collector coverage telemetry was not supplied",
+                },
+            ],
+            "conflicting_evidence_assessment": (
+                "Not evaluated: snapshots contain no independent incident or collector telemetry; "
+                "empty evidence lists do not establish that contrary evidence is absent."
+            ),
+            "assumptions": [
+                "The supplied completed snapshots passed their integrity checks.",
+                "Snapshot timestamps identify collection time, not event time.",
+            ],
             "observation": change.get("title"), "change_type": change.get("change_type"),
             "event_time": None, "observed_window": observed_window,
-            "candidate_evidence_ids": change.get("evidence_ids", []),
+            "candidate_evidence_ids": observed_evidence,
             "status": "correlation_only_requires_independent_validation",
         })
     return {

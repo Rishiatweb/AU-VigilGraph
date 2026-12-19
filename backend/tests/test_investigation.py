@@ -2,6 +2,7 @@ from pathlib import Path
 import asyncio
 import hashlib
 import sys
+from datetime import timedelta
 
 import pytest
 from pydantic import ValidationError
@@ -128,6 +129,12 @@ def test_synthetic_threat_leads_keep_provenance_and_can_be_inspected(session):
     assert lead["same_origin_notice_count"] > 0
     notice_evidence = session.call(ToolCall(tool="evidence", evidence_id=lead["notice_evidence_ids"][0]))
     assert notice_evidence["items"][0]["synthetic"] is True
+    stale_notices = tuple(notice.model_copy(update={"reported_at": t2.taken_at - timedelta(days=8)})
+                          for notice in notices)
+    stale_session = Investigation(store, ControlRoom(), t2.scan_id, lambda scan: scan in store.batches,
+                                  baseline_scan_id=t1.scan_id, threat_notices=stale_notices)
+    stale_leads = stale_session.call(ToolCall(tool="threat_activity"))["items"][0]["leads"]
+    assert any(row["review_status"] == "stale" and row["stale_origins"] > 0 for row in stale_leads)
     session.baseline_scan_id = "other-scan"
     with pytest.raises(PermissionError, match="baseline"):
         session.call(ToolCall(tool="drift"))
@@ -463,6 +470,11 @@ def test_full_provider_check_calls_tool_and_validates_inspected_citation():
     assert cited_id in {obs.evidence_id for obs in t2.observations}
     assert result["reports"]["causal_assessment"]["observation_window"]["from"]
     assert result["reports"]["causal_assessment"]["threat_leads_not_causal_evidence"]
+    hypothesis = result["reports"]["causal_assessment"]["hypotheses"][0]
+    assert hypothesis["candidate_explanations"][0]["supporting_observation_evidence_ids"]
+    assert hypothesis["candidate_explanations"][0]["direct_causal_evidence_ids"] == []
+    assert "not evaluated" in hypothesis["conflicting_evidence_assessment"].casefold()
+    assert hypothesis["assumptions"]
     assert all("finbank-demo.internal" not in json.dumps(req) for req in requests)
 
 
