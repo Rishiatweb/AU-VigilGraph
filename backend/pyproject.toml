@@ -19,11 +19,26 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+evaluation = ["scikit-learn==1.8.0"]
 dev = [
     "pytest>=8",
+    "ruff==0.14.10",
 ]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests"]
 markers = ["integration: needs the running Docker stack (set VIGIL_INTEGRATION=1)"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 120
+
+[tool.ruff.lint]
+# Pyflakes: undefined names, unused imports and variables, syntax-level mistakes. Style rules can be
+# added later; these are the ones that catch bugs.
+select = ["F"]
+
+[tool.ruff.lint.per-file-ignores]
+# Package __init__ modules re-export names on purpose.
+"**/__init__.py" = ["F401"]
