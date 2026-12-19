@@ -36,6 +36,7 @@ class Example:
     baseline: str
     conflict: bool
     strong_rule: bool
+    case_type: str | None = None
 
 
 def ownership(group: str, host: str, registry: str, tls: str, domain: str, network: str, brand: str):
@@ -100,6 +101,7 @@ def examples(task: str, directory: Path = DATA) -> dict[str, list[Example]]:
     with (directory / f"{task}.csv").open(encoding="utf-8", newline="") as stream:
         for row in csv.DictReader(stream):
             label, part, group = row.pop("truth"), row.pop("split"), row.pop("group").strip().lower()
+            case_type = row.pop("case_type", None)  # v2 names the scenario each case was written for
             asset = f'{row.pop("host")}.{group}.example'.lower()
             if (not re.fullmatch(r"[a-z]+", group) or asset in seen
                     or part not in split or label not in CLASSES[task]):
@@ -108,7 +110,7 @@ def examples(task: str, directory: Path = DATA) -> dict[str, list[Example]]:
             features, baseline, conflict, strong = extractor(group, asset, **row)
             if baseline not in CLASSES[task]:
                 baseline = ABSTAIN
-            split[part].append(Example(asset, group, label, features, baseline, conflict, strong))
+            split[part].append(Example(asset, group, label, features, baseline, conflict, strong, case_type))
 
     if {e.group for e in split["train"]} & {e.group for e in split["test"]}:
         raise ValueError("An organisation occurs on both sides of the split")
@@ -156,8 +158,8 @@ def metrics(task: str, test: list[Example], predictions: list[str]) -> dict:
     return stats
 
 
-def compare(task: str, rules_only: bool = False) -> dict:
-    split = examples(task)
+def compare(task: str, rules_only: bool = False, directory: Path = DATA) -> dict:
+    split = examples(task, directory)
     train, test = split["train"], split["test"]
     predictions = {"rules": predict(task, None, test)}
     if not rules_only:
@@ -170,7 +172,7 @@ def compare(task: str, rules_only: bool = False) -> dict:
         ]
     known = {content_hash(row.features) for row in train}
     repeated = [row.asset for row in test if content_hash(row.features) in known]
-    return {
+    result = {
         "model_threshold": THRESHOLDS[task],
         "groups": {part: sorted({row.group for row in rows}) for part, rows in split.items()},
         "test_assets_sharing_a_training_feature_vector": repeated,
@@ -179,15 +181,33 @@ def compare(task: str, rules_only: bool = False) -> dict:
         "cases": [{"asset": row.asset, "truth": row.truth, **{k: v[i] for k, v in predictions.items()}}
                   for i, row in enumerate(test)],
     }
+    if any(row.case_type for row in test):
+        result["by_case_type"] = by_case_type(test, predictions)
+    return result
 
 
-def report(rules_only: bool = False) -> dict:
+def by_case_type(test: list[Example], predictions: dict[str, list[str]]) -> dict:
+    """Errors and abstentions per scenario, so a false-positive trap that fools a method shows up."""
+    out: dict[str, dict] = {}
+    for i, row in enumerate(test):
+        entry = out.setdefault(row.case_type or "unlabelled", {"cases": 0, "truth": row.truth})
+        entry["cases"] += 1
+        for name, values in predictions.items():
+            slot = entry.setdefault(name, {"errors": 0, "abstentions": 0})
+            if values[i] == ABSTAIN:
+                slot["abstentions"] += 1
+            elif values[i] != row.truth:
+                slot["errors"] += 1
+    return dict(sorted(out.items()))
+
+
+def report(rules_only: bool = False, directory: Path = DATA) -> dict:
     # Canonical CSV text gives the same data fingerprint on Windows and Linux.
-    fingerprints = {task: content_hash((DATA / f"{task}.csv").read_text(encoding="utf-8")) for task in CLASSES}
-    result = {"synthetic": True, "data_version": "v1", "dataset_sha256": fingerprints,
+    fingerprints = {task: content_hash((directory / f"{task}.csv").read_text(encoding="utf-8")) for task in CLASSES}
+    result = {"synthetic": True, "data_version": directory.name, "dataset_sha256": fingerprints,
               "features": FEATURE_VERSION, "attribution_rules": RULE_SET_VERSION,
               "model": None if rules_only else "sklearn LogisticRegression C=2",
-              "tasks": {task: compare(task, rules_only) for task in CLASSES}}
+              "tasks": {task: compare(task, rules_only, directory) for task in CLASSES}}
     if not rules_only:
         import sklearn
         result["scikit_learn"] = sklearn.__version__
@@ -198,9 +218,10 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--rules-only", action="store_true", help="Run without scikit-learn")
     parser.add_argument("--output", type=Path)
+    parser.add_argument("--data", type=Path, default=DATA, help="Dataset folder (default: evaluation/v1)")
     args = parser.parse_args()
     try:
-        output = json.dumps(report(args.rules_only), ensure_ascii=False, indent=2) + "\n"
+        output = json.dumps(report(args.rules_only, args.data), ensure_ascii=False, indent=2) + "\n"
     except ModuleNotFoundError as exc:
         if exc.name != "sklearn":
             raise
