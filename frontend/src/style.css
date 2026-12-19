@@ -227,3 +227,29 @@ main.state h2 { margin-bottom: 8px }
   .changes small { grid-column: 2 }
 }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; transition: none !important } }
+
+/* Threat review stays separate from the baseline findings. */
+.threat-activity { margin-top: 28px; border-top: 2px solid var(--rule); padding-top: 16px; overflow-wrap: anywhere }
+.threat-title, .threat-heading { display: flex; justify-content: space-between; gap: 14px; align-items: start; flex-wrap: wrap }
+.threat-title h3 { margin: 0 }
+.threat-title p { margin: 4px 0 12px }
+.threat-list { display: grid; gap: 16px }
+.threat-lead { border-top: 1px solid var(--hair); padding: 16px 0 }
+.threat-heading small { display: block; color: var(--ink-2) }
+.threat-priority { border: 1px solid var(--hair); padding: 3px 8px; font-size: 13px; white-space: nowrap }
+.threat-priority.analyst_review { border-color: var(--ink); font-weight: 700 }
+.threat-facts { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 13px; color: var(--ink-2) }
+.threat-baseline { display: flex; justify-content: space-between; gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--hair) }
+.threat-evidence { margin-top: 12px }
+.threat-evidence summary { cursor: pointer; font-weight: 600; min-height: 32px }
+.threat-evidence dl { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 8px 12px; font-size: 13px }
+.threat-evidence dd { margin: 0 }
+.threat-evidence code { display: block; overflow-wrap: anywhere }
+.threat-review-button { border: 1px solid var(--ink); padding: 8px 14px; min-height: 44px; margin-top: 12px; font-weight: 700 }
+.threat-empty small { display: block }
+.threat-expired { color: var(--ink-2); font-size: 13px }
+@media (max-width: 860px) {
+  .threat-baseline { align-items: start; flex-direction: column; gap: 4px }
+  .threat-evidence dl { grid-template-columns: minmax(0, 1fr); gap: 5px }
+  .threat-evidence dd { margin-bottom: 7px }
+}

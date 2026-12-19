@@ -13,11 +13,14 @@ from __future__ import annotations
 from datetime import timedelta
 
 from fastapi import APIRouter, HTTPException, Query, Request
+from pydantic import TypeAdapter
 
 from app.api.v1.drift import load_cmdb, organisation_key
 from app.api.v1.findings import completed_batch
 from app.layer2_graph.evidence_store import EvidenceIntegrityError
 from app.layer2_graph.graph_view import GraphView
+from app.layer3_ai.lead_review import Notice
+from app.layer3_ai.threat_review import ThreatActivity, build_threat_activity
 from app.layer3_risk.drift_engine import diff_batches
 from app.layer3_risk.review_findings import is_demo, review_findings
 from app.schemas import EdgeType, EvidenceRecord, ExecutiveOverview, Finding, NodeLabel, ScanListItem, ScanStatus, utcnow
@@ -130,6 +133,22 @@ def overview(request: Request, scan_id: str = Query(min_length=1)) -> ExecutiveO
         changes_last_24h=recent, previous_scan_id=previous, changes_since_previous=changes,
         changes_by_severity=dict(sorted(changes_by_severity.items())),
     )
+
+
+@router.get("/threat-activity", response_model=ThreatActivity)
+def threat_activity(request: Request, scan_id: str = Query(min_length=1)) -> ThreatActivity:
+    """Return synthetic lead review cues for this scan without changing finding scores."""
+    state = request.app.state
+    batch = completed_batch(state.store, scan_id)
+    if not is_demo(batch):
+        return build_threat_activity(batch, [], [])
+    source = getattr(state, "findings", None)
+    findings: list[Finding] = list(source(scan_id)) if source is not None else review_findings(
+        batch, GraphView.from_batch(batch))
+    open_findings = [finding for finding in findings if finding.status == FindingStatus.OPEN]
+    notices = TypeAdapter(list[Notice]).validate_json(
+        (state.settings.twin_dir / "demo_notices.json").read_bytes())
+    return build_threat_activity(batch, open_findings, notices)
 
 
 @router.get("/evidence/{evidence_id}", response_model=list[EvidenceRecord])

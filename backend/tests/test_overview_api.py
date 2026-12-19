@@ -111,8 +111,28 @@ def test_t2_overview_compares_with_the_previous_scan():
 
 def test_another_organisation_gets_no_cmdb_comparison():
     other = T1.model_copy(update={"scan_id": "other", "organisation": "Other Co"})
-    body = client(FakeStore(other)).get("/api/v1/overview", params={"scan_id": "other"}).json()
+    api = client(FakeStore(other))
+    body = api.get("/api/v1/overview", params={"scan_id": "other"}).json()
     assert body["cmdb_checked"] is False and body["shadow_asset_count"] == 0 and body["top_findings"] == []
+    activity = api.get("/api/v1/threat-activity", params={"scan_id": "other"}).json()
+    assert activity["leads"] == []
+
+
+def test_threat_activity_is_scan_scoped_and_does_not_change_baseline_scores():
+    api = client(FakeStore(T1, T2))
+    t1 = api.get("/api/v1/threat-activity", params={"scan_id": T1.scan_id}).json()
+    assert t1["scan_id"] == T1.scan_id and t1["leads"] == []
+    body = api.get("/api/v1/threat-activity", params={"scan_id": T2.scan_id}).json()
+    lead = next(item for item in body["leads"] if item["event"] == "scenario-1")
+    assert body["scan_id"] == T2.scan_id
+    assert lead["review_priority"] == "analyst_review"
+    assert lead["current_origins"] == 1 and lead["same_origin_notice_count"] == 1
+    assert lead["newest_report_age_hours"] == 152
+    assert [item["risk_score"] for item in lead["baseline_findings"]] == [62, 41]
+    assert lead["notice_evidence_ids"] == ["demo-notice-1", "demo-notice-2"]
+    assert len(lead["asset_evidence_ids"]) == 1
+    unrelated = next(item for item in body["leads"] if item["event"] == "scenario-2")
+    assert unrelated["review_priority"] == "no_direct_link" and unrelated["linked_assets"] == []
 
 
 @pytest.mark.parametrize(("status", "code"), [("running", 409), ("halted", 409), (None, 404)])
@@ -120,7 +140,9 @@ def test_overview_refuses_incomplete_or_unknown_scans(status, code):
     store = FakeStore(T1, statuses={"partial": status} if status else {})
     if status:
         store.batches["partial"] = T1.model_copy(update={"scan_id": "partial"})
-    assert client(store).get("/api/v1/overview", params={"scan_id": "partial"}).status_code == code
+    api = client(store)
+    assert api.get("/api/v1/overview", params={"scan_id": "partial"}).status_code == code
+    assert api.get("/api/v1/threat-activity", params={"scan_id": "partial"}).status_code == code
 
 
 def test_evidence_lookup_is_scoped_to_the_scan():
@@ -152,7 +174,8 @@ def test_scan_list_and_node_properties():
 def test_main_app_serves_the_dashboard_routes():
     from app.main import app
 
-    assert {"/api/v1/scans/list", "/api/v1/overview", "/api/v1/evidence/{evidence_id}"} <= set(app.openapi()["paths"])
+    assert {"/api/v1/scans/list", "/api/v1/overview", "/api/v1/evidence/{evidence_id}",
+            "/api/v1/threat-activity"} <= set(app.openapi()["paths"])
 
 
 integration = pytest.mark.skipif(os.environ.get("VIGIL_INTEGRATION") != "1", reason="set VIGIL_INTEGRATION=1")
@@ -174,5 +197,7 @@ def test_overview_and_scan_list_on_stored_scans(test_stack):
     evidence_id = body["top_findings"][0]["evidence_ids"][0]
     rows = api.get(f"/api/v1/evidence/{evidence_id}", params={"scan_id": T2.scan_id}).json()
     assert rows and rows[0]["raw_evidence"]["content_hash"] == evidence_id
+    threat = api.get("/api/v1/threat-activity", params={"scan_id": T2.scan_id}).json()
+    assert threat["scan_id"] == T2.scan_id and threat["leads"][0]["notice_count"] == 2
 
 

@@ -137,6 +137,33 @@ export async function loadOverview(scanId: string, signal: AbortSignal) {
   return overview
 }
 
+const threatFinding = z.object({
+  finding_id: id, asset_key: id, risk_score: z.number().min(0).max(100),
+  severity: id, evidence_ids: z.array(digest),
+})
+const threatLead = z.object({
+  vendor: id, event: id, linked_assets: z.array(id), baseline_findings: z.array(threatFinding),
+  newest_report_age_hours: z.number().int().nonnegative().nullable(), current_origins: z.number().int().nonnegative(),
+  stale_origins: z.number().int().nonnegative(), notice_count: z.number().int().nonnegative(),
+  same_origin_notice_count: z.number().int().nonnegative(),
+  review_status: z.enum(["review", "corroborated", "stale", "not_evaluated", "no_direct_match"]),
+  review_priority: z.enum(["analyst_review", "monitor", "no_direct_link"]),
+  analyst_disposition: z.enum(["pending", "confirmed", "dismissed", "needs_more_evidence"]),
+  notice_evidence_ids: z.array(id), asset_evidence_ids: z.array(digest), recommendation: id,
+})
+const threatActivityResponse = z.object({
+  scan_id: id, as_of: id, expired_notice_count: z.number().int().nonnegative(), leads: z.array(threatLead),
+})
+export type ThreatActivityData = z.infer<typeof threatActivityResponse>
+export type ThreatLead = z.infer<typeof threatLead>
+
+export async function loadThreatActivity(scanId: string, signal: AbortSignal) {
+  const activity = threatActivityResponse.parse(
+    await getJson("/api/v1/threat-activity?" + scanQuery(scanId), signal))
+  if (activity.scan_id !== scanId) throw new Error("Wrong threat activity scan")
+  return activity
+}
+
 export type Drift = z.infer<typeof driftResponse>
 
 export async function loadDrift(t1: string, t2: string, signal: AbortSignal) {
