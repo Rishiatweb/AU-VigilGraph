@@ -1,0 +1,57 @@
+{
+  "synthetic": true,
+  "about": "Expected detections for the benchmark (#26), written from what each fixture serves or plants, never from pipeline output. Sources: backend/scripts/make_active_fixture.py (pages, headers, TLS probe outcomes, API documents), backend/scripts/make_twin_t2.py (planned T2 changes), demo_twin/cmdb_inventory.csv and README.md (hosts deliberately omitted from the CMDB).",
+  "active_fixture": {
+    "technologies": [
+      {"host": "netbanking.finbank-demo.internal", "product": "nginx", "version": "1.18.0", "source": "Server: nginx/1.18.0"},
+      {"host": "netbanking.finbank-demo.internal", "product": "jquery", "version": "1.12.4", "source": "script code.jquery.com/jquery-1.12.4.min.js"},
+      {"host": "www.finbank-demo.internal", "product": "bootstrap", "version": "4.3.1", "source": "script cdn.jsdelivr.net/npm/bootstrap@4.3.1"},
+      {"host": "uat-api.finbank-demo.internal", "product": "nginx", "version": "1.14.0", "source": "Server: nginx/1.14.0"},
+      {"host": "uat-api.finbank-demo.internal", "product": "express", "version": null, "source": "X-Powered-By: Express (no version served)"}
+    ],
+    "vendors": [
+      {"host": "netbanking.finbank-demo.internal", "vendor": "jquery.com", "source": "script"},
+      {"host": "netbanking.finbank-demo.internal", "vendor": "googletagmanager.com", "source": "script"},
+      {"host": "netbanking.finbank-demo.internal", "vendor": "chatassist-demo.example", "source": "script"},
+      {"host": "netbanking.finbank-demo.internal", "vendor": "stripe.com", "source": "CSP script-src / frame-src"},
+      {"host": "www.finbank-demo.internal", "vendor": "jsdelivr.net", "source": "script"},
+      {"host": "www.finbank-demo.internal", "vendor": "googletagmanager.com", "source": "script"},
+      {"host": "www.finbank-demo.internal", "vendor": "akamai.com", "source": "Server: AkamaiGHost"},
+      {"host": "mail.finbank-demo.internal", "vendor": "microsoftonline.com", "source": "redirect to login.microsoftonline.com"}
+    ],
+    "pqc": [
+      {"host": "finbank-demo.internal", "status": "classical_only", "source": "TLS 1.3, ML-KEM offer refused (alert 40)"},
+      {"host": "www.finbank-demo.internal", "status": "classical_only", "source": "TLS 1.3, ML-KEM offer refused (alert 40)"},
+      {"host": "netbanking.finbank-demo.internal", "status": "hybrid_pqc", "source": "X25519MLKEM768 negotiated"},
+      {"host": "uat-api.finbank-demo.internal", "status": "classical_only", "source": "TLS 1.2 only"},
+      {"host": "mail.finbank-demo.internal", "status": "unknown", "source": "probe connection reset; never asserted"}
+    ],
+    "apis": [
+      {"url": "https://netbanking.finbank-demo.internal/api/v1/accounts", "documented": true, "auth": "OAuth2"},
+      {"url": "https://netbanking.finbank-demo.internal/api/v1/accounts/{id}/transactions", "documented": true, "auth": "OAuth2"},
+      {"url": "https://netbanking.finbank-demo.internal/api/v1/payees", "documented": true, "auth": "OAuth2"},
+      {"url": "https://netbanking.finbank-demo.internal/api/v1/statements", "documented": false, "auth": null},
+      {"url": "https://netbanking.finbank-demo.internal/graphql", "documented": false, "auth": null},
+      {"url": "https://netbanking.finbank-demo.internal/internal/v1/admin/users", "documented": false, "auth": null},
+      {"url": "https://netbanking.finbank-demo.internal/legacy/CustomerService.asmx", "documented": true, "auth": null},
+      {"url": "https://api.finbank-demo.internal/v2", "documented": false, "auth": null},
+      {"url": "https://uat-api.finbank-demo.internal/accounts-api/v1/customers", "documented": true, "auth": "APIKey"},
+      {"url": "https://uat-api.finbank-demo.internal/accounts-api/v1/customers/{customerId}", "documented": true, "auth": "Unauthenticated"},
+      {"url": "https://uat-api.finbank-demo.internal/accounts-api/v1/health", "documented": true, "auth": "Unauthenticated"}
+    ]
+  },
+  "t2_planned_changes": [
+    {"id": "exposed_uat_api", "match": "New API endpoint https://uat-cards."},
+    {"id": "dangling_cname", "match": "Dangling CNAME: status."},
+    {"id": "script_without_sri", "match": "now loads a script from chatwidget.example without Subresource Integrity"},
+    {"id": "fourth_party_script", "match": "Fourth-party script: chatwidget.example"},
+    {"id": "kev_listed", "match": "CVE-2099-41001 is now KEV-listed"},
+    {"id": "certificate_near_expiry", "match": "Certificate for payments."},
+    {"id": "shadow_login_portal", "match": "New host beta."},
+    {"id": "removed_asset", "match": "Host archive.finbank-demo.internal is no longer observed"}
+  ],
+  "cmdb_omissions": {
+    "t1": ["archive.finbank-demo.internal", "preview.finbank-demo.internal", "sandbox-cards.finbank-demo.internal"],
+    "t2": ["beta.finbank-demo.internal", "preview.finbank-demo.internal", "sandbox-cards.finbank-demo.internal"]
+  }
+}
