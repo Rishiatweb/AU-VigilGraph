@@ -38,6 +38,12 @@ def registrable_domain(host: str) -> str:
     return ".".join(labels[-2:]) if len(labels) >= 2 else host
 
 
+def is_public_suffix(host: str) -> bool:
+    """Whether ``host`` is itself a known public suffix in the bundled PSL snapshot."""
+    parts = _EXTRACT(host.strip().rstrip(".").lower())
+    return bool(parts.suffix and not parts.domain)
+
+
 class ObservationFactory:
     """Builds Observations for one scan with a fixed collection time."""
 
