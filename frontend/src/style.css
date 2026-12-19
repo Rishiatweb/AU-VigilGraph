@@ -58,6 +58,9 @@ select.scan { min-height: 44px; padding: 8px 10px; border: 1px solid var(--ink);
 .banner input { padding: 6px 8px; border: 1px solid var(--ink-2); background: var(--bg); min-height: 36px; font-size: 16px }
 .error { color: var(--red) }
 .warn-text { color: var(--red); margin-top: 12px }
+.note-text { color: var(--ink-2); margin-top: 12px }
+.unscored { max-width: 64ch }
+.unscored p + p { margin-top: 10px }
 
 /* intro + guidance */
 .intro { background: var(--wash); border-bottom: 1px solid var(--hair) }
@@ -220,6 +223,38 @@ button.primary:disabled { background: var(--hair); color: var(--ink-2); cursor: 
 .pill { font-weight: 800; padding: 2px 8px; border: 2px solid currentColor; text-transform: lowercase; color: var(--ink) }
 .pill.completed { color: #0a8a1d } .pill.failed, .pill.halted { color: var(--red) }
 
+button.secondary { border: 1px solid var(--ink); padding: 11px 18px; font-weight: 700; min-height: 48px }
+button.secondary:disabled { opacity: .4; cursor: not-allowed }
+.phases { list-style: none; padding: 0; margin: 12px 0; border-top: 1px solid var(--hair) }
+.phases li { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 2px 8px; padding: 8px 0;
+  border-bottom: 1px solid var(--hair); font-size: 14px; color: var(--ink-2) }
+.phases li.running { color: var(--ink); font-weight: 600 }
+.phases li.done .mark { color: #0a8a1d }
+.phases li.running .mark { color: var(--red) }
+.phases li.stopped { color: var(--ink) }
+.phases li.stopped .mark { color: var(--red) }
+.phases .count { font-variant-numeric: tabular-nums }
+.phases .bar { grid-column: 2 / -1; height: 4px; background: var(--hair) }
+.phases .bar span { display: block; height: 4px; background: var(--red) }
+.phases .detail { grid-column: 2 / -1; font-weight: 400; color: var(--ink-2); font-size: 13px; overflow-wrap: anywhere }
+.plan h4 { margin: 14px 0 4px; font-size: 15px }
+.plan ul { padding-left: 18px; margin: 4px 0; font-size: 14px }
+.plan li { margin: 4px 0 }
+.plan dl { display: grid; grid-template-columns: 80px minmax(0, 1fr); gap: 4px 10px; font-size: 14px; margin: 10px 0 }
+.plan dt { color: var(--ink-2) } .plan dd { margin: 0 }
+.plan .hosts { padding-left: 0; list-style: none }
+.plan .notes { color: var(--ink-2) }
+
+.graph-bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 0 0 14px }
+.viewswitch { display: inline-flex; border: 1px solid var(--ink) }
+.viewswitch button { padding: 7px 14px; font-weight: 600; min-height: 36px; border: 0 }
+.viewswitch button[aria-pressed="true"] { background: var(--ink); color: var(--bg) }
+.globe { position: relative }
+.globe canvas.canvas { display: block; width: 100%; height: clamp(520px, 80vh, 900px); outline-offset: 2px }
+.globe-hover { position: absolute; left: 12px; bottom: 12px; margin: 0; padding: 6px 10px; font-size: 13px;
+  background: var(--bg); border: 1px solid var(--hair); pointer-events: none; max-width: 70% }
+.globe-hover span { color: var(--ink-2) }
+
 /* tour + glossary */
 .tour { position: fixed; left: max(16px, 2vw); bottom: 16px; width: min(380px, calc(100vw - 32px)); background: var(--bg);
   border: 2px solid var(--rule); border-top: 8px solid var(--red); padding: 16px 18px; z-index: 20; box-shadow: 0 12px 32px rgb(0 0 0 / .18) }
@@ -254,6 +289,12 @@ main.state h2 { margin-bottom: 8px }
 }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; transition: none !important } }
 
+/* Full window: the Graph tab's workspace covers the screen (browser fullscreen or fixed overlay). */
+.workspace.full { position: fixed; inset: 0; z-index: 40; margin: 0; max-width: none; background: var(--bg);
+  padding: 16px 24px; gap: 20px; overflow: auto }
+.workspace.full:fullscreen { padding: 16px 24px }
+.workspace.full .canvas, .workspace.full .globe canvas.canvas { height: calc(100vh - 150px); min-height: 360px }
+.workspace.full .drawer { max-height: calc(100vh - 32px); top: 0 }
 /* Threat review stays separate from the baseline findings. */
 .threat-activity { margin-top: 28px; border-top: 2px solid var(--rule); padding-top: 16px; overflow-wrap: anywhere }
 .threat-title, .threat-heading { display: flex; justify-content: space-between; gap: 14px; align-items: start; flex-wrap: wrap }

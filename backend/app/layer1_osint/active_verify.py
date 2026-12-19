@@ -20,6 +20,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from app.layer1_osint.progress import NO_PROGRESS, Progress
 from app.layer0_governance.control_room import ControlRoom, control_room
 from app.layer0_governance.http_guard import AddressPolicy, GuardEvent, HostRateLimiter, HttpGuard, Resolver, \
     system_resolver
@@ -44,12 +45,36 @@ class VerificationStats:
     skipped: list[str] = field(default_factory=list)
 
 
+
+def select_verification_hosts(scope: Scope, batch: ObservationBatch, max_hosts: int) -> tuple[list[str], list[str]]:
+    """The hosts active checks contact, and why others are left out. Shared with the dry run, so a
+    preview lists exactly the hosts a scan would contact."""
+    answers: dict[str, set[bool]] = {}
+    for o in batch.observations:
+        if o.kind == "node" and o.label in (NodeLabel.ROOT_DOMAIN, NodeLabel.SUBDOMAIN) and o.key:
+            answers.setdefault(o.key, set())
+            if isinstance(o.properties.get("resolves"), bool):
+                answers[o.key].add(o.properties["resolves"])
+    # Seen resolving by any observation: contact. Seen only failing: skip. No DNS answer
+    # at all (CT-only names, twin data, root domains): contact, and let the TLS and HTTP
+    # steps report an unresolvable name without touching anything.
+    unresolved = {h for h, seen in answers.items() if seen == {False}}
+    hosts = (set(answers) - unresolved) | set(scope.manifest.verification_hosts)
+    allowed = sorted(h for h in hosts if not h.startswith("*.") and scope.allows_verification(h))
+    skipped = [f"{h}: does not resolve (passive DNS); not contacted"
+               for h in sorted(unresolved) if scope.allows_verification(h)]
+    if len(allowed) > max_hosts:
+        skipped.append(f"{len(allowed) - max_hosts} hosts over the limit of {max_hosts}")
+        allowed = allowed[:max_hosts]
+    return allowed, skipped
+
 class ActiveVerifier:
     def __init__(self, scope: Scope, tls: TlsAuditor, http: HttpFingerprinter, *,
                  api: ApiExtractor | None = None, guard: HttpGuard | None = None,
                  now: Callable[[], datetime] = utcnow, max_hosts: int = DEFAULT_MAX_HOSTS) -> None:
         self.scope, self.tls, self.http, self.api, self.guard = scope, tls, http, api, guard
         self.now, self.max_hosts = now, max_hosts
+        self.progress: Progress = NO_PROGRESS
         self.stats = VerificationStats(tls=tls.stats, http=http.stats, api=api.stats if api else ApiStats())
 
     async def aclose(self) -> None:
@@ -66,23 +91,8 @@ class ActiveVerifier:
         return NodeLabel.ROOT_DOMAIN if host in self.scope.manifest.root_domains else NodeLabel.SUBDOMAIN
 
     def select_hosts(self, batch: ObservationBatch) -> list[str]:
-        answers: dict[str, set[bool]] = {}
-        for o in batch.observations:
-            if o.kind == "node" and o.label in (NodeLabel.ROOT_DOMAIN, NodeLabel.SUBDOMAIN) and o.key:
-                answers.setdefault(o.key, set())
-                if isinstance(o.properties.get("resolves"), bool):
-                    answers[o.key].add(o.properties["resolves"])
-        # Seen resolving by any observation: contact. Seen only failing: skip. No DNS answer
-        # at all (CT-only names, twin data, root domains): contact, and let the TLS and HTTP
-        # steps report an unresolvable name without touching anything.
-        unresolved = {h for h, seen in answers.items() if seen == {False}}
-        hosts = (set(answers) - unresolved) | set(self.scope.manifest.verification_hosts)
-        allowed = sorted(h for h in hosts if not h.startswith("*.") and self.scope.allows_verification(h))
-        skipped_unresolved = sorted(h for h in unresolved if self.scope.allows_verification(h))
-        self.stats.skipped += [f"{h}: does not resolve (passive DNS); not contacted" for h in skipped_unresolved]
-        if len(allowed) > self.max_hosts:
-            self.stats.skipped.append(f"{len(allowed) - self.max_hosts} hosts over the limit of {self.max_hosts}")
-            allowed = allowed[: self.max_hosts]
+        allowed, skipped = select_verification_hosts(self.scope, batch, self.max_hosts)
+        self.stats.skipped += skipped
         self.stats.hosts_selected = len(allowed)
         return allowed
 
@@ -90,7 +100,10 @@ class ActiveVerifier:
         f = ObservationFactory(batch.scan_id, self.now())
         tls_records: dict[str, dict[str, Any]] = {}
         http_records: list[dict[str, Any]] = []
-        for host in self.select_hosts(batch):
+        hosts = self.select_hosts(batch)
+        self.progress.begin("active_checks", total=len(hosts))
+        for host in hosts:
+            self.progress.step("active_checks", detail=host, count=0)
             try:
                 if (record := await self.tls.audit(host)) is not None:
                     tls_records[host] = record
@@ -101,6 +114,8 @@ class ActiveVerifier:
                     http_records.append(record)
             except ReplayMissError as exc:
                 self.stats.skipped.append(f"http {host}: {exc}")
+            self.progress.step("active_checks", detail=host)
+        self.progress.end("active_checks")
 
         out: list[Observation] = tls_observations(f, tls_records, self.host_label, parse_certificate)
         builder = HttpObservationBuilder(f, self.scope, self.host_label)

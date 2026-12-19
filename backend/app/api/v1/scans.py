@@ -113,3 +113,21 @@ def build_scheduler(state: Any) -> ScanScheduler | None:
 
     return ScanScheduler(job, timedelta(minutes=settings.scan_schedule_minutes), room=room_of(state),
                          audit=state.store.audit, mode=mode.value)
+
+
+@router.get("/{scan_id}/progress")
+def get_progress(scan_id: str, request: Request) -> dict:
+    """Live progress of a scan this API process is running or ran recently: each phase with its
+    status, done/total counts and current item, the outcome once it is over, and ``stopping`` while
+    a halt waits for the request in flight. 404 when this process has no progress for it
+    (scans run elsewhere, or before the API restarted); the scan list still has its status."""
+    from app.api.v1.scope import progress_registry
+
+    progress = progress_registry(request.app.state).get(scan_id)
+    if progress is None:
+        raise HTTPException(status_code=404, detail=f"no progress recorded for scan {scan_id} in this process")
+    snapshot = progress.snapshot()
+    # A halt stops the scan at its next check, after the request in flight returns (up to the source's
+    # timeout). Until then the scan is still running, but it is stopping: say so.
+    snapshot["stopping"] = snapshot["outcome"] is None and room_of(request.app.state).halted
+    return snapshot

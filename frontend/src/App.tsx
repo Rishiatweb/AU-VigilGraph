@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from "react"
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react"
 import { createRoot } from "react-dom/client"
 import {
   loadGraph, loadOverview, loadScans, loadSupplyChain,
@@ -14,11 +14,15 @@ import { Glossary, Intro, introDismissed, TabHelp, Tour } from "./components/Gui
 import { InventoryTables } from "./components/InventoryTables"
 import { NewScan } from "./components/NewScan"
 import { headline, TABS, tourSteps, type Tab } from "./lib/guide"
+import { shouldShowControlRoom } from "./lib/seedScan"
 import "@fontsource-variable/archivo/wdth.css"
 import "./style.css"
 
 // Cytoscape is the largest dependency: load it only when the graph tab opens.
 const AttackSurfaceGraph = lazy(() => import("./components/AttackSurfaceGraph").then(m => ({ default: m.AttackSurfaceGraph })))
+const AttackSurfaceGlobe = lazy(() => import("./components/AttackSurfaceGlobe").then(m => ({ default: m.AttackSurfaceGlobe })))
+/** Above this many nodes the flat map turns into a hairball; the globe is the default there. */
+const GLOBE_FROM = 150
 
 // No scan_id: the offline T1 fixture. A scan_id: the API, and never a silent fallback to the fixture.
 const scanId = new URLSearchParams(location.search).get("scan_id")
@@ -80,10 +84,15 @@ function Relationships({ graph, onSelect }: { graph: Subgraph, onSelect: (id: st
   </section>
 }
 
-function Dashboard({ graph }: { graph: Subgraph }) {
+function Dashboard({ graph, seedScanStatus, onSeedScanStatusChange }: {
+  graph: Subgraph, seedScanStatus: string | null, onSeedScanStatusChange: (status: string | null) => void,
+}) {
   const [tab, setTab] = useState<Tab>(scanId === null ? "graph" : "overview")
   const [selected, select] = useState<string | null>(null)
   const [pathIndex, setPath] = useState<number | null>(null)
+  const [graphView, setGraphView] = useState<"map" | "globe" | null>(null)
+  const [fullWindow, setFullWindow] = useState(false)
+  const workspace = useRef<HTMLDivElement>(null)
   const [scans, setScans] = useState<ScanItem[]>([])
   const [overview, setOverview] = useState<Overview>()
   const [threatActivity, setThreatActivity] = useState<ThreatActivityData>()
@@ -93,6 +102,26 @@ function Dashboard({ graph }: { graph: Subgraph }) {
   const [intro, showIntro] = useState(!introDismissed())
   const [glossary, showGlossary] = useState(false)
   const [tourAt, setTourAt] = useState<number | null>(null)
+
+  // Full window: the graph and its evidence drawer fill the screen. Browser fullscreen when it is
+  // allowed, otherwise a fixed overlay. Leaving fullscreen (Esc) or the Graph tab ends it.
+  const full = fullWindow && tab === "graph"
+  useEffect(() => {
+    if (!full) return
+    const box = workspace.current
+    if (box && !document.fullscreenElement) box.requestFullscreen?.().catch(() => { /* overlay only */ })
+    const left = () => { if (!document.fullscreenElement) setFullWindow(false) }
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape" && !document.fullscreenElement) setFullWindow(false) }
+    let entered = false
+    const change = () => { if (document.fullscreenElement) entered = true; else if (entered) left() }
+    document.addEventListener("fullscreenchange", change)
+    window.addEventListener("keydown", key)
+    return () => {
+      document.removeEventListener("fullscreenchange", change)
+      window.removeEventListener("keydown", key)
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {})
+    }
+  }, [full])
 
   useEffect(() => {
     if (scanId === null) return
@@ -125,6 +154,8 @@ function Dashboard({ graph }: { graph: Subgraph }) {
   const shadowHosts = overview?.cmdb_checked ? overview.shadow_hosts : null
   const taken = new Date(overview?.taken_at ?? graph.generated_at)
   const lead = overview ? headline(overview, paths) : null
+  const orgName = overview?.organisation ?? (scanId === null ? "FinBank Demo" : null)
+  useEffect(() => { document.title = orgName ? `${orgName} · VigilGraph` : "VigilGraph" }, [orgName])
 
   function openThreatEvidence(lead: ThreatLead) {
     const edge = graph.elements.edges.find(item =>
@@ -137,7 +168,7 @@ function Dashboard({ graph }: { graph: Subgraph }) {
   return <>
     <header className="top band"><div className="shell">
       <span className="brand">VigilGraph</span>
-      <span className="org">{overview?.organisation ?? "FinBank Demo"}</span>
+      {orgName && <span className="org">{orgName}</span>}
       <div className="head-actions">
         {scanId === null ? <>
           <span className="mode-tag">Offline example (T1)</span>
@@ -159,7 +190,8 @@ function Dashboard({ graph }: { graph: Subgraph }) {
         <button onClick={() => showGlossary(true)}>Glossary</button>
       </div>
     </div></header>
-    {scanId !== null && <ControlRoomBanner />}
+    {/* Shown for stored scans, active seed scans and the New scan tab, so a halt can always be lifted. */}
+    {(tab === "scan" || shouldShowControlRoom(scanId, seedScanStatus)) && <ControlRoomBanner />}
     {intro && <Intro onTour={() => setTourAt(0)} onClose={() => showIntro(false)} />}
     <main className="band"><div className="shell">
       <div className="page-head">
@@ -170,7 +202,8 @@ function Dashboard({ graph }: { graph: Subgraph }) {
         <p className="meta">Scan of {taken.toLocaleDateString("en-GB", { timeZone: "UTC", day: "numeric", month: "long", year: "numeric" })}
           <br />{graph.elements.nodes.length} assets · {graph.elements.edges.length} relationships</p>
       </div>
-      {graph.truncated && <p className="warn-text">Partial graph. Some relationships may be missing.</p>}
+      {graph.truncated && <p className="note-text">This scan is large: these views show its first {graph.elements.nodes.length.toLocaleString("en-GB")} assets,
+        the most VigilGraph draws at once.</p>}
       {apiError && <p role="alert" className="warn-text">Some scan details could not be loaded: {apiError}</p>}
       {modeError && <p role="alert" className="warn-text">{modeError}</p>}
       <div className="tabs" role="tablist">
@@ -178,7 +211,7 @@ function Dashboard({ graph }: { graph: Subgraph }) {
           title={t.api && scanId === null ? "Needs a stored scan" : undefined} onClick={() => setTab(t.id)}>{t.title}</button>)}
       </div>
       <TabHelp tab={tab} />
-      <div className={element ? "workspace with-drawer" : "workspace"}>
+      <div ref={workspace} className={["workspace", element && "with-drawer", full && "full"].filter(Boolean).join(" ")}>
         <div className="pane">
           {tab === "overview" && (overview
             ? <>
@@ -186,22 +219,37 @@ function Dashboard({ graph }: { graph: Subgraph }) {
               {threatActivity && <ThreatActivity data={threatActivity} onReview={openThreatEvidence} />}
             </>
             : !apiError && <p role="status">Loading overview…</p>)}
-          {tab === "graph" && <Suspense fallback={<p role="status">Loading graph…</p>}>
-            <AttackSurfaceGraph graph={graph} paths={paths} selected={selected} onSelect={select}
-              pathIndex={pathIndex} onPath={setPath} /></Suspense>}
+          {tab === "graph" && (() => {
+            const shown = graphView ?? (graph.elements.nodes.length > GLOBE_FROM ? "globe" : "map")
+            const View = shown === "globe" ? AttackSurfaceGlobe : AttackSurfaceGraph
+            return <>
+              <div className="graph-bar">
+                <div className="viewswitch" role="group" aria-label="Graph view">
+                  {(["globe", "map"] as const).map(v => <button key={v} aria-pressed={shown === v}
+                    onClick={() => setGraphView(v)}>{v === "globe" ? "Globe" : "Flat map"}</button>)}
+                </div>
+                <button className="secondary fullwindow" aria-pressed={full} onClick={() => setFullWindow(!full)}
+                  title={full ? "Back to the page (Esc)" : "Fill the screen with the graph"}>
+                  {full ? "Exit full window" : "Full window"}</button>
+              </div>
+              <Suspense fallback={<p role="status">Loading graph…</p>}>
+                <View graph={graph} paths={paths} selected={selected} onSelect={select}
+                  pathIndex={pathIndex} onPath={setPath} /></Suspense>
+            </>
+          })()}
           {tab === "inventory" && <InventoryTables graph={graph} shadowHosts={shadowHosts} onSelect={select} />}
           {tab === "relationships" && <Relationships graph={graph} onSelect={select} />}
           {tab === "changes" && scanId !== null && (scans.length
             ? <DriftTimeline scans={scans} scanId={scanId} /> : !apiError && <p role="status">Loading scans…</p>)}
           {tab === "findings" && scanId !== null && <Findings scanId={scanId} />}
-          {tab === "scan" && <NewScan onOpen={openScan} />}
+          {tab === "scan" && <NewScan onOpen={openScan} onStatusChange={onSeedScanStatusChange} />}
         </div>
         {element && <EvidenceDrawer element={element} scanId={scanId} onClose={() => select(null)} />}
       </div>
     </div></main>
     <footer className="band"><div className="shell">Scan {graph.scan_id} · {scanId === null
       ? "Offline example: artifacts and changes need a stored scan" : "Stored scan"}
-      {(overview?.organisation ?? "FinBank Demo") === "FinBank Demo" && " · FinBank Demo is fictional; all its data is synthetic."}</div></footer>
+      {orgName === "FinBank Demo" && " · FinBank Demo is fictional; all its data is synthetic."}</div></footer>
     {glossary && <Glossary onClose={() => showGlossary(false)} />}
     {tourAt !== null && <Tour steps={steps} index={tourAt} onIndex={setTourAt} onClose={() => setTourAt(null)} />}
   </>
@@ -209,6 +257,7 @@ function Dashboard({ graph }: { graph: Subgraph }) {
 
 function App() {
   const [attempt, retry] = useState(0)
+  const [seedScanStatus, setSeedScanStatus] = useState<string | null>(null)
   const [graph, setGraph] = useState<Subgraph>()
   const [failed, fail] = useState(false)
   useEffect(() => {
@@ -224,7 +273,8 @@ function App() {
       <button onClick={() => { fail(false); retry(attempt + 1) }}>Retry</button>
       {scanId !== null && <a href="?">Open the offline fixture</a>}
     </div></main>
-  return graph ? <Dashboard graph={graph} /> : <main role="status" className="state"><p>Loading…</p></main>
+  return graph ? <Dashboard graph={graph} seedScanStatus={seedScanStatus} onSeedScanStatusChange={setSeedScanStatus} />
+    : <main role="status" className="state"><p>Loading…</p></main>
 }
 
 createRoot(document.getElementById("root")!).render(<App />)

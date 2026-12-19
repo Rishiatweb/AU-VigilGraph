@@ -24,6 +24,18 @@ function Artifacts({ item }: { item: Finding }) {
   </div>
 }
 
+/** A real scan: VigilGraph records what it saw but has no vulnerability data to rank it with. */
+function Unscored() {
+  return <div className="unscored">
+    <p><strong>This scan has no scored findings.</strong> A finding links an asset to a known weakness
+      (a published vulnerability) and gives it a risk score. VigilGraph scores findings only for the
+      recorded demo, which ships its own example vulnerability data. It has no vulnerability feed for
+      real domains yet, so it does not guess.</p>
+    <p>What the scan saw is still here: the Overview, the post-quantum readiness of each certificate,
+      the inventory and the graph. Each item opens the evidence it came from.</p>
+  </div>
+}
+
 function Page({ scanId, offset, go }: { scanId: string, offset: number, go: (offset: number) => void }) {
   const [page, setPage] = useState<Awaited<ReturnType<typeof loadFindings>>>()
   const [selected, select] = useState<Finding>()
@@ -36,7 +48,8 @@ function Page({ scanId, offset, go }: { scanId: string, offset: number, go: (off
     return () => controller.abort()
   }, [scanId, offset])
   if (failed) return <p role="alert">Could not load findings from this scan.</p>
-  if (!page) return <p role="status">Loading findings…</p>
+  if (page === undefined) return <p role="status">Loading findings…</p>
+  if (page === null) return <Unscored />
   if (!page.items.length) return <p>No scored candidates in this scan.</p>
   return <>
     {page.items.map(item => <div key={item.finding_id}>
