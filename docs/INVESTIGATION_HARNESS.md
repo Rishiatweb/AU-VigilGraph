@@ -35,8 +35,8 @@ Use `--agent openrouter` or `--agent groq` to select one configured provider. Se
 
 ## Acceptance still required
 
-- Current live CLI status: one synthetic T1 attempt each with Codex CLI 0.128.0 and Claude Code 2.1.260 exited nonzero and was recorded as `agent_failed`. The adapter intentionally retains no raw CLI diagnostic text. No provider retry was made, and T2 was not sent to either CLI after T1 failed.
-- Rerun T1 and T2 with Codex and Claude Code after their local CLI failure is diagnosed. The present environment reports Claude authentication as active; Codex's login status command fails while reading the user's config, and OpenRouter/Groq credentials are absent. These conditions do not establish the cause of the harness runs' generic failures.
+- Current live CLI status: the first synthetic T1 attempt with Codex CLI 0.128.0 and one attempt with Claude Code 2.1.260 exited nonzero as `agent_failed`. After correcting Codex's disabled-feature list, a second T1 attempt also exited as `agent_failed`. The adapter retains no raw CLI diagnostics. No attempt was repeated after a failure, and T2 was not sent to either CLI.
+- Claude authentication reports active. Codex authentication status succeeds when the invalid user-config `service_tier` value is overridden for that status command; the harness itself ignores user config. This does not identify the cause of the generic run failures. OpenRouter/Groq credentials are absent.
 - OpenRouter/Groq response, refusal, invalid output, timeout, halt, throttle and no-failover paths are covered by mocked transport tests; run against a configured provider only after its account/data-processing approval.
 - Recheck that each emitted dependency path points to present relationship evidence and that unrelated nodes joined only by ownership/resolution edges are excluded.
 - Check precision/recall, false positives/negatives, freshness, scope coverage, reviewer usability and realistic effort against labelled fixtures before any production suitability claim.
