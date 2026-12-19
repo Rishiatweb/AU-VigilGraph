@@ -183,3 +183,49 @@ def test_seed_scan_progress_is_served_while_it_runs(tmp_path, monkeypatch):
     assert client.get("/api/v1/scans/unknown/progress").status_code == 404
 
 
+
+
+def test_a_halted_scan_shows_its_running_phase_as_stopped_and_later_phases_pending():
+    progress = ScanProgress.for_scan("s", verify=True)
+    progress.begin("certificate_search", total=1)
+    progress.step("certificate_search")
+    progress.end("certificate_search")
+    progress.begin("certificates", total=100)
+    progress.finish("halted")
+    snap = progress.snapshot()
+    states = {p["phase"]: p["status"] for p in snap["phases"]}
+    assert snap["outcome"] == "halted" and snap["current"] is None
+    assert states["certificate_search"] == "done" and states["certificates"] == "stopped"
+    assert states["dns"] == states["active_checks"] == "pending"
+
+
+def test_progress_says_stopping_while_a_halt_waits_for_the_request_in_flight(tmp_path, monkeypatch):
+    from app.layer0_governance.manifest import generate_keypair
+    from tests.test_seed_scan import BODY, FakeStore
+
+    private, public = generate_keypair()
+    key = tmp_path / "op.key"
+    key.write_text(private, encoding="utf-8")
+    room = ControlRoom()
+    seen = {}
+
+    def fake_scan(scope, graph, store, **kw):
+        kw["progress"].begin("certificates", total=10)
+        room.halt("stop", requested_by="test")  # the halt arrives while a crt.sh request is in flight
+        seen["during"] = client.get(f"/api/v1/scans/{kw['scan_id']}/progress").json()
+        raise HaltedError("Control Room halt active: stop")  # the scan's next check
+
+    monkeypatch.setattr(scope_api, "run_passive_scan", fake_scan)
+    app = FastAPI()
+    app.include_router(scope_api.router, prefix="/api/v1")
+    app.include_router(scans_api.router, prefix="/api/v1")
+    app.state.store, app.state.graph, app.state.room = FakeStore(), None, room
+    app.state.settings = get_settings().model_copy(update={"operator_signing_key_file": key,
+                                                            "manifest_trusted_keys": public})
+    app.state.run_background = lambda job: job()
+    client = TestClient(app)
+    scan_id = client.post("/api/v1/scope/seed", json=BODY).json()["scan_id"]
+    assert seen["during"]["stopping"] is True and seen["during"]["outcome"] is None
+    after = client.get(f"/api/v1/scans/{scan_id}/progress").json()
+    assert after["stopping"] is False and after["outcome"] == "halted"
+    assert phases(after)["certificates"]["status"] == "stopped"

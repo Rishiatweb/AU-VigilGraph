@@ -25,7 +25,8 @@ PHASES: dict[str, str] = {
     "active_checks": "Active checks on authorised hosts",
     "storing": "Storing evidence and building the graph",
 }
-Status = Literal["pending", "running", "done", "skipped"]
+Status = Literal["pending", "running", "done", "skipped", "stopped"]
+Outcome = Literal["completed", "halted", "failed"]
 
 
 class Progress(Protocol):
@@ -64,6 +65,7 @@ class ScanProgress:
     phases: dict[str, PhaseState]
     started_at: datetime = field(default_factory=utcnow)
     updated_at: datetime = field(default_factory=utcnow)
+    outcome: Outcome | None = None
     _lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
 
     @classmethod
@@ -99,10 +101,21 @@ class ScanProgress:
                 state.status, state.detail = "done", None
             self.updated_at = utcnow()
 
+    def finish(self, outcome: Outcome) -> None:
+        """The scan is over. On a halt or failure the phase that was running is marked stopped and the
+        phases after it stay pending, so the screen never shows work that is no longer happening."""
+        with self._lock:
+            self.outcome = outcome
+            for state in self.phases.values():
+                if state.status == "running":
+                    state.status = "done" if outcome == "completed" else "stopped"
+            self.updated_at = utcnow()
+
     def snapshot(self) -> dict:
         with self._lock:
             running = next((p.phase for p in self.phases.values() if p.status == "running"), None)
-            return {"scan_id": self.scan_id, "current": running, "started_at": self.started_at,
+            return {"scan_id": self.scan_id, "current": running, "outcome": self.outcome,
+                    "started_at": self.started_at,
                     "updated_at": self.updated_at,
                     "phases": [{"phase": p.phase, "label": p.label, "status": p.status, "done": p.done,
                                 "total": p.total, "detail": p.detail} for p in self.phases.values()]}

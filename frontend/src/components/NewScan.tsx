@@ -8,14 +8,14 @@ const POLL_MS = 2000
 
 type Started = { scanId: string, seeds: string[], source: string, verify: boolean, at: number }
 
-const MARK: Record<string, string> = { done: "✓", running: "●", pending: "○", skipped: "–" }
+const MARK: Record<string, string> = { done: "✓", running: "●", pending: "○", skipped: "–", stopped: "■" }
 
 /** One row per phase: its state, how far through, and the item being worked on. */
 function Phases({ progress }: { progress: ScanProgress }) {
   return <ol className="phases">
     {progress.phases.map(p => <li key={p.phase} className={p.status}>
       <span className="mark" aria-hidden="true">{MARK[p.status]}</span>
-      <span className="name">{p.label}{p.status === "skipped" && " (off)"}</span>
+      <span className="name">{p.label}{p.status === "skipped" && " (off)"}{p.status === "stopped" && " (stopped)"}</span>
       <span className="count">{p.total ? `${p.done} / ${p.total}` : p.status === "running" || p.done ? p.done || "" : ""}</span>
       {p.status === "running" && p.total ? <span className="bar" aria-hidden="true">
         <span style={{ width: `${Math.min(100, (p.done / p.total) * 100)}%` }} /></span> : null}
@@ -83,7 +83,8 @@ export function NewScan({ onOpen }: { onOpen: (scanId: string) => void }) {
       setScan(row)
       setProgress(live)
       tick(Date.now())
-      if (!row || row.status === "running" || row.status === "queued") timer.current = window.setTimeout(poll, POLL_MS)
+      const over = row && row.status !== "running" && row.status !== "queued"
+      if (!over || (live && !live.outcome)) timer.current = window.setTimeout(poll, POLL_MS)
     }).catch(e => { if (!request.signal.aborted) setError(e.message) })
     poll()
     return () => { request.abort(); window.clearTimeout(timer.current) }
@@ -188,7 +189,9 @@ export function NewScan({ onOpen }: { onOpen: (scanId: string) => void }) {
         appears here and in the scan picker.</p> : null}
       {started && <>
         <p className="state-line"><span className={"pill " + status}>{status}</span>
-          {status === "running" && <> {seconds}s · {progress?.current
+          {status === "running" && progress?.stopping && <> {seconds}s · stopping: the Control Room halted
+            scanning; the request in flight finishes first, then nothing more is sent…</>}
+          {status === "running" && !progress?.stopping && <> {seconds}s · {progress?.current
             ? progress.phases.find(p => p.phase === progress.current)?.label.toLowerCase()
             : `collecting from ${started.source === "recorded" ? "the recording" : "public sources"}`}…</>}</p>
         {progress && <Phases progress={progress} />}

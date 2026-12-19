@@ -228,6 +228,8 @@ button.secondary:disabled { opacity: .4; cursor: not-allowed }
 .phases li.running { color: var(--ink); font-weight: 600 }
 .phases li.done .mark { color: #0a8a1d }
 .phases li.running .mark { color: var(--red) }
+.phases li.stopped { color: var(--ink) }
+.phases li.stopped .mark { color: var(--red) }
 .phases .count { font-variant-numeric: tabular-nums }
 .phases .bar { grid-column: 2 / -1; height: 4px; background: var(--hair) }
 .phases .bar span { display: block; height: 4px; background: var(--red) }

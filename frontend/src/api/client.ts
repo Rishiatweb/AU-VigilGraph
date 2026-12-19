@@ -221,10 +221,11 @@ export function parseSeeds(text: string): string[] {
     .filter(Boolean))]
 }
 
-const progressPhase = z.object({ phase: id, label: id, status: z.enum(["pending", "running", "done", "skipped"]),
+const progressPhase = z.object({ phase: id, label: id, status: z.enum(["pending", "running", "done", "skipped", "stopped"]),
   done: z.int().nonnegative(), total: z.int().nonnegative().nullish(), detail: z.string().nullish() })
-export const progressResponse = z.object({ scan_id: id, current: z.string().nullish(), started_at: id, updated_at: id,
-  phases: z.array(progressPhase) })
+export const progressResponse = z.object({ scan_id: id, current: z.string().nullish(),
+  outcome: z.enum(["completed", "halted", "failed"]).nullish(), stopping: z.boolean().default(false),
+  started_at: id, updated_at: id, phases: z.array(progressPhase) })
 export type ScanProgress = z.infer<typeof progressResponse>
 
 /** Live progress of a scan this API process runs; null when it has none (404). */

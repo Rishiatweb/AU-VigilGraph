@@ -174,9 +174,11 @@ def seed_scan(body: SeedScanRequest, request: Request) -> SeedScanResponse:
             run_passive_scan(Scope(manifest), state.graph, store, scan_id=scan_id, source_mode=source_mode,
                              folder=folder, verify=body.verify, room=room, openssl=settings.openssl_bin,
                              max_verify_hosts=settings.verify_max_hosts, progress=progress)
+            progress.finish("completed")
         except HaltedError:
-            pass  # recorded as halted by the worker
+            progress.finish("halted")  # recorded as halted by the worker
         except Exception as exc:  # the request has returned: record the reason on the scan
+            progress.finish("failed")
             reason = safe_text(f"{type(exc).__name__}: {exc}")[:500]
             store.upsert_scan(running.model_copy(update={"status": ScanStatus.FAILED, "finished_at": utcnow(),
                                                           "error": reason}))
