@@ -8,6 +8,7 @@ from app.layer0_governance.control_room import ControlRoom, HaltedError
 from app.layer3_ai.investigation import Investigation, ToolCall
 from app.layer3_ai.investigation_reports import baseline_reports
 from app.layer3_ai.investigation_agent import run_agent
+from app.layer3_ai.investigation_artifacts import export_run
 from app.schemas import ObservationBatch
 
 
@@ -72,6 +73,9 @@ def test_report_does_not_present_dependencies_as_incident_spread(session):
 def test_drift_requires_separately_authorized_baseline(session):
     with pytest.raises(PermissionError, match="baseline"):
         session.call(ToolCall(tool="drift"))
+    session.baseline_scan_id = "other-scan"
+    with pytest.raises(PermissionError, match="baseline"):
+        session.call(ToolCall(tool="drift"))
 
 
 def test_agent_loop_terminates_and_rejects_uninspected_citations(session):
@@ -86,6 +90,37 @@ def test_agent_loop_terminates_and_rejects_uninspected_citations(session):
 
     with pytest.raises(RuntimeError, match="step budget"):
         asyncio.run(run_agent(session, repeating, max_steps=2))
-    session.baseline_scan_id = "other-scan"
-    with pytest.raises(PermissionError, match="baseline"):
-        session.call(ToolCall(tool="drift"))
+
+
+def test_halt_cancels_pending_agent_call(session):
+    async def scenario():
+        started = asyncio.Event()
+        cancelled = asyncio.Event()
+
+        async def waiting(_):
+            started.set()
+            try:
+                await asyncio.Event().wait()
+            finally:
+                cancelled.set()
+
+        task = asyncio.create_task(run_agent(session, waiting))
+        await started.wait()
+        session.room.halt("stop pending model", "test")
+        with pytest.raises(HaltedError):
+            await asyncio.wait_for(task, timeout=1)
+        assert cancelled.is_set()
+
+    asyncio.run(scenario())
+
+
+def test_export_preserves_runs_and_distinguishes_baseline_from_agent(session, tmp_path):
+    import json
+
+    folder = tmp_path / "run"
+    export_run(folder, session, reports=baseline_reports(session))
+    meta = json.loads((folder / "run.json").read_text())
+    assert meta["status"] == "completed" and meta["agent_completed"] is False
+    assert json.loads((folder / "transcript.json").read_text())
+    with pytest.raises(FileExistsError):
+        export_run(folder, session)
