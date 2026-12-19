@@ -1,14 +1,26 @@
 from pathlib import Path
 import asyncio
+import hashlib
+import sys
 
 import pytest
 from pydantic import ValidationError
 
 from app.layer0_governance.control_room import ControlRoom, HaltedError
+from app.layer3_ai.honeytoken_guard import CanaryDetected
 from app.layer3_ai.investigation import Investigation, ToolCall
 from app.layer3_ai.investigation_reports import baseline_reports
 from app.layer3_ai.investigation_agent import run_agent
+from app.layer3_ai.investigation_provider import ProviderAdapter
+from app.layer3_ai.investigation_reports import full_check
+from app.layer3_ai.investigation_cli import LocalAgentAdapter
+from app.layer3_ai.investigation_errors import InvestigationFailure
 from app.layer3_ai.investigation_artifacts import export_run
+from app.config import Settings
+from app.layer3_ai.lead_review import Notice
+import httpx
+import json
+from pydantic import SecretStr
 from app.schemas import ObservationBatch
 
 
@@ -68,11 +80,53 @@ def test_report_does_not_present_dependencies_as_incident_spread(session):
     assert comparison["assumptions"] and comparison["evidence_ids"]
     assert {row["scenario"] for row in comparison["outcomes"]} == {"baseline", "outage", "fallback"}
     assert report["transcript"]
+    assert report["correlation"]["potential_dependency_impact"]
+    assert all(item["status"] == "potential_dependency_scope_only"
+               for item in report["correlation"]["potential_dependency_impact"])
+    assert all(segment["type"] not in {"OWNS", "RESOLVES_TO"}
+               for item in report["correlation"]["potential_dependency_impact"]
+               for segment in item["relationship_path"])
+    assert all(segment["evidence_ids"] for item in report["correlation"]["potential_dependency_impact"]
+               for segment in item["relationship_path"])
+    assert report["causal_assessment"]["causality_boundary"]
+    assert report["causal_assessment"]["observation_window"]["to"]
 
 
 def test_drift_requires_separately_authorized_baseline(session):
     with pytest.raises(PermissionError, match="baseline"):
         session.call(ToolCall(tool="drift"))
+
+
+def test_synthetic_threat_leads_keep_provenance_and_can_be_inspected(session):
+    from pydantic import TypeAdapter
+
+    notices = TypeAdapter(list[Notice]).validate_json(
+        (Path(__file__).resolve().parents[2] / "demo_twin/demo_notices.json").read_bytes())
+    t1 = ObservationBatch.model_validate_json(
+        (Path(__file__).resolve().parents[2] / "demo_twin/snapshot_t1_baseline.json").read_bytes())
+    t2 = ObservationBatch.model_validate_json(
+        (Path(__file__).resolve().parents[2] / "demo_twin/snapshot_t2_drift.json").read_bytes())
+
+    class Store:
+        batches = {t1.scan_id: t1, t2.scan_id: t2}
+
+        def scan_status(self, scan_id):
+            return "completed" if scan_id in self.batches else None
+
+        def scan_batch(self, scan_id):
+            return self.batches.get(scan_id)
+
+    store = Store()
+    session = Investigation(store, ControlRoom(), t2.scan_id, lambda scan: scan in store.batches,
+                            baseline_scan_id=t1.scan_id, threat_notices=notices)
+    page = session.call(ToolCall(tool="threat_activity"))
+    activity = page["items"][0]
+    assert activity["as_of"] and activity["leads"]
+    lead = activity["leads"][0]
+    assert lead["notice_evidence_ids"] and lead["asset_evidence_ids"]
+    assert lead["review_status"] in {"review", "corroborated", "stale", "not_evaluated", "no_direct_match"}
+    notice_evidence = session.call(ToolCall(tool="evidence", evidence_id=lead["notice_evidence_ids"][0]))
+    assert notice_evidence["items"][0]["synthetic"] is True
     session.baseline_scan_id = "other-scan"
     with pytest.raises(PermissionError, match="baseline"):
         session.call(ToolCall(tool="drift"))
@@ -122,5 +176,279 @@ def test_export_preserves_runs_and_distinguishes_baseline_from_agent(session, tm
     meta = json.loads((folder / "run.json").read_text())
     assert meta["status"] == "completed" and meta["agent_completed"] is False
     assert json.loads((folder / "transcript.json").read_text())
+    manifest = json.loads((folder / "run.json").read_text())["sha256"]
+    assert "reports.json" in manifest and "run.json" not in manifest
+    assert manifest["reports.json"] == hashlib.sha256((folder / "reports.json").read_bytes()).hexdigest()
     with pytest.raises(FileExistsError):
         export_run(folder, session)
+
+
+def test_provider_projection_keeps_graph_shape_but_removes_asset_keys_and_raw_evidence(session):
+    inventory = session.call(ToolCall(tool="inventory"))
+    relationships = session.call(ToolCall(tool="relationships"))
+    context = {"scan_id": session.scan_id, "history": [
+        {"decision": {"call": {"tool": "inventory"}}, "tool_response": inventory},
+        {"decision": {"call": {"tool": "relationships"}}, "tool_response": relationships},
+    ]}
+    adapter = ProviderAdapter.__new__(ProviderAdapter)
+    adapter.aliases = {}
+    projected = json.dumps(adapter.project(context))
+    assert '"kind": "edge"' in projected
+    assert "login.finbank-demo.internal" not in projected
+    assert "raw_evidence" not in projected
+    assert '"source": "(' not in projected
+
+
+def test_provider_evidence_projection_keeps_provenance_without_payload_or_host(session):
+    relationships = session.call(ToolCall(tool="relationships"))
+    evidence_id = relationships["items"][0]["evidence_ids"][0]
+    response = session.call(ToolCall(tool="evidence", evidence_id=evidence_id))
+    adapter = ProviderAdapter.__new__(ProviderAdapter)
+    adapter.aliases, adapter.value_aliases = {}, {}
+    projected = json.dumps(adapter.project({"scan_id": session.scan_id, "history": [
+        {"decision": {"call": {"tool": "evidence"}}, "tool_response": response},
+    ]}))
+    assert "raw_evidence" not in projected and "source_url" not in projected and '"payload"' not in projected
+    assert "login.finbank-demo.internal" not in projected
+    assert '"evidence_type"' in projected and '"observed_at"' in projected
+
+
+def test_provider_projection_uses_opaque_vendor_product_and_threat_handles():
+    adapter = ProviderAdapter.__new__(ProviderAdapter)
+    adapter.aliases = {}
+    adapter.value_aliases = {}
+    notice = {"evidence_id": "demo-source-1", "vendor": "bank.example", "event": "scenario-1",
+              "source": "demo-bulletin", "original_source": "demo-bulletin", "reported_at": "2026-12-16T00:00:00Z",
+              "confidence": 0.7, "synthetic": True}
+    context = {"scan_id": "private-scan", "history": [
+        {"decision": {"call": {"tool": "evidence"}}, "tool_response": {
+            "offset": 0, "total": 1, "items": [notice]}}
+    ]}
+    serialized = json.dumps(adapter.project(context))
+    assert "bank.example" not in serialized and "scenario-1" not in serialized
+    assert "demo-source-1" not in serialized and "private-scan" not in serialized
+    assert '"kind": "threat_notice"' in serialized
+
+
+def test_provider_adapter_single_attempt_and_maps_opaque_evidence_handles(session):
+    edges = session.call(ToolCall(tool="relationships"))
+    evidence_id = edges["items"][0]["evidence_ids"][0]
+    history = [{"decision": {"call": {"tool": "relationships"}}, "tool_response": edges}]
+    settings = Settings(llm_enabled=True, llm_provider="openrouter", openrouter_api_key="test-key",
+                        openrouter_reasoning_model="test-model", llm_max_tokens=512)
+    captured = []
+
+    async def handler(request):
+        captured.append(request)
+        return httpx.Response(200, json={"choices": [{"finish_reason": "stop", "message": {
+            "content": json.dumps({"action": "call", "call": {"tool": "evidence", "evidence_id": "e1"},
+                                   "cited_evidence_ids": [], "review_notes": ""})}}]})
+
+    adapter = ProviderAdapter(settings, session.room, lambda *args: None,
+                              transport=httpx.MockTransport(handler))
+    decision = asyncio.run(adapter({"scan_id": session.scan_id, "history": history}))
+    assert decision["call"]["evidence_id"] == evidence_id
+    assert len(captured) == 1 and captured[0].url.host == "openrouter.ai"
+    payload = json.loads(captured[0].content)
+    assert payload["provider"]["data_collection"] == "deny"
+    assert "login.finbank-demo.internal" not in captured[0].content.decode()
+
+
+@pytest.mark.parametrize("status", [401, 403, 429, 500])
+def test_provider_adapter_stops_on_refusal_or_throttle_without_retry(session, status):
+    settings = Settings(llm_enabled=True, llm_provider="groq", groq_api_key="test-key",
+                        groq_reasoning_model="test-model", llm_max_tokens=512, llm_allow_failover=True)
+    requests = []
+
+    async def handler(request):
+        requests.append(request)
+        return httpx.Response(status)
+
+    adapter = ProviderAdapter(settings, session.room, lambda *args: None,
+                              transport=httpx.MockTransport(handler))
+    with pytest.raises(InvestigationFailure) as failure:
+        asyncio.run(adapter({"scan_id": session.scan_id, "history": []}))
+    assert failure.value.failure_code == f"provider_http_{status}"
+    assert len(requests) == 1 and requests[0].url.host == "api.groq.com"
+    assert "max_completion_tokens" in json.loads(requests[0].content)
+
+
+def test_provider_adapter_canary_halts_before_sending(session):
+    settings = Settings(llm_enabled=True, openrouter_api_key="test-key", openrouter_reasoning_model="test-model",
+                        llm_max_tokens=512, llm_canaries=SecretStr("INTERNAL_CANARY"))
+    requests = []
+
+    async def handler(request):
+        requests.append(request)
+        return httpx.Response(500)
+
+    adapter = ProviderAdapter(settings, session.room, lambda *args: None,
+                              transport=httpx.MockTransport(handler))
+    history = [{"decision": {"call": {"tool": "inventory"}}, "tool_response": {
+        "offset": 0, "total": 1, "items": [{"label": "Technology", "key": "private-asset",
+                                              "props": {"vendor": "INTERNAL_CANARY"}, "evidence_ids": []}],
+    }}]
+    with pytest.raises(CanaryDetected):
+        asyncio.run(adapter({"scan_id": session.scan_id, "history": history}))
+    assert session.room.halted and requests == []
+
+
+def test_provider_adapter_rejects_refusal_and_invalid_decision_once(session):
+    settings = Settings(llm_enabled=True, llm_provider="openrouter", openrouter_api_key="test-key",
+                        openrouter_reasoning_model="test-model", llm_max_tokens=512)
+    for body in ({"choices": [{"finish_reason": "stop", "message": {"refusal": "cannot comply"}}]},
+                 {"choices": [{"finish_reason": "stop", "message": {"content": '{"action":"unknown"}'}}]}):
+        calls = []
+
+        async def handler(request):
+            calls.append(request)
+            return httpx.Response(200, json=body)
+
+        adapter = ProviderAdapter(settings, session.room, lambda *args: None,
+                                  transport=httpx.MockTransport(handler))
+        with pytest.raises(InvestigationFailure):
+            asyncio.run(adapter({"scan_id": session.scan_id, "history": []}))
+        assert len(calls) == 1
+
+
+def test_provider_adapter_cancels_inflight_request_on_halt(session):
+    async def scenario():
+        settings = Settings(llm_enabled=True, llm_provider="groq", groq_api_key="test-key",
+                            groq_reasoning_model="test-model", llm_max_tokens=512)
+        started = asyncio.Event()
+        cancelled = asyncio.Event()
+
+        async def handler(_request):
+            started.set()
+            try:
+                await asyncio.Event().wait()
+            finally:
+                cancelled.set()
+
+        adapter = ProviderAdapter(settings, session.room, lambda *args: None,
+                                  transport=httpx.MockTransport(handler))
+        task = asyncio.create_task(adapter({"scan_id": session.scan_id, "history": []}))
+        await started.wait()
+        session.room.halt("stop provider call", "test")
+        with pytest.raises(HaltedError):
+            await asyncio.wait_for(task, timeout=1)
+        assert cancelled.is_set()
+
+    asyncio.run(scenario())
+
+
+def test_full_check_includes_both_reports_and_agent_assessment(session):
+    from pydantic import TypeAdapter
+
+    session.threat_notices = tuple(TypeAdapter(list[Notice]).validate_json(
+        (Path(__file__).resolve().parents[2] / "demo_twin/demo_notices.json").read_bytes()))
+    async def finish(context):
+        assert context["history"]
+        return {"action": "finish", "cited_evidence_ids": [], "review_notes": "No incident cause established."}
+
+    result = asyncio.run(full_check(session, finish))
+    assert result["status"] == "completed"
+    assert "potential_dependency_impact" in result["reports"]["correlation"]
+    assert result["reports"]["causal_assessment"]["status"] == "simulation_only"
+    assert result["reports"]["correlation"]["threat_activity"]
+    assert all(lead["status"] == "lead_only_requires_analyst_corroboration"
+               for lead in result["reports"]["causal_assessment"]["threat_leads_not_causal_evidence"])
+    assert result["agent"]["notes_status"] == "unvalidated_agent_suggestions"
+
+
+def test_full_provider_check_calls_tool_and_validates_inspected_citation():
+    from pydantic import TypeAdapter
+
+    root = Path(__file__).resolve().parents[2]
+    t1 = ObservationBatch.model_validate_json((root / "demo_twin/snapshot_t1_baseline.json").read_bytes())
+    t2 = ObservationBatch.model_validate_json((root / "demo_twin/snapshot_t2_drift.json").read_bytes())
+    notices = TypeAdapter(list[Notice]).validate_json((root / "demo_twin/demo_notices.json").read_bytes())
+
+    class Store:
+        batches = {t1.scan_id: t1, t2.scan_id: t2}
+
+        def scan_status(self, scan_id):
+            return "completed" if scan_id in self.batches else None
+
+        def scan_batch(self, scan_id):
+            return self.batches.get(scan_id)
+
+    store, room = Store(), ControlRoom()
+    session = Investigation(store, room, t2.scan_id, lambda scan: scan in store.batches,
+                            baseline_scan_id=t1.scan_id, threat_notices=notices)
+    settings = Settings(llm_enabled=True, llm_provider="openrouter", openrouter_api_key="test-key",
+                        openrouter_reasoning_model="test-model", llm_max_tokens=512)
+    requests, selected = [], {}
+
+    def first_handle(value):
+        if isinstance(value, dict):
+            for key, child in value.items():
+                if key in {"evidence_handles", "evidence_handle"}:
+                    values = child if isinstance(child, list) else [child]
+                    if values:
+                        return values[0]
+                found = first_handle(child)
+                if found:
+                    return found
+        elif isinstance(value, list):
+            for child in value:
+                found = first_handle(child)
+                if found:
+                    return found
+        return None
+
+    async def handler(request):
+        payload = json.loads(request.content)
+        requests.append(payload)
+        projected = json.loads(payload["messages"][1]["content"])
+        if len(requests) == 1:
+            selected["handle"] = first_handle(projected)
+            decision = {"action": "call", "call": {"tool": "evidence", "offset": 0,
+                                                       "limit": 25, "evidence_id": selected["handle"]},
+                        "cited_evidence_ids": [], "review_notes": ""}
+        else:
+            decision = {"action": "finish", "call": None,
+                        "cited_evidence_ids": [selected["handle"]],
+                        "review_notes": "The relationship paths are potential scope. The cause and event time remain unconfirmed."}
+        return httpx.Response(200, json={"choices": [{"finish_reason": "stop", "message": {
+            "content": json.dumps(decision)}}]})
+
+    adapter = ProviderAdapter(settings, room, lambda *args: None, transport=httpx.MockTransport(handler))
+    result = asyncio.run(full_check(session, adapter, max_steps=3))
+    cited_id = result["agent"]["decision"]["cited_evidence_ids"][0]
+    assert len(requests) == 2 and selected["handle"] == "e1"
+    assert cited_id in {obs.evidence_id for obs in t2.observations}
+    assert result["reports"]["causal_assessment"]["observation_window"]["from"]
+    assert result["reports"]["causal_assessment"]["threat_leads_not_causal_evidence"]
+    assert all("finbank-demo.internal" not in json.dumps(req) for req in requests)
+
+
+def test_local_cli_adapter_runs_schema_limited_response_and_bounds_output():
+    response = json.dumps({"action": "finish", "call": None,
+                           "cited_evidence_ids": [], "review_notes": "No cause established."})
+    adapter = LocalAgentAdapter("codex", ControlRoom(), lambda *args: None, executable=sys.executable)
+    adapter._arguments = lambda _context, _workdir: [sys.executable, "-c",
+                                                    f"import sys;sys.stdout.write({response!r})"]
+    context = {"scan_id": "synthetic", "history": [], "decision_schema": {"type": "object"}}
+    result = asyncio.run(adapter(context))
+    assert result["action"] == "finish" and adapter.identity["version"]
+
+    too_large = LocalAgentAdapter("codex", ControlRoom(), lambda *args: None, executable=sys.executable)
+    too_large._arguments = lambda _context, _workdir: [sys.executable, "-c",
+                                                       "import sys;sys.stdout.write('x'*70000)"]
+    with pytest.raises(InvestigationFailure) as failure:
+        asyncio.run(too_large(context))
+    assert failure.value.failure_code == "response_too_large"
+
+
+def test_local_cli_agents_have_all_general_purpose_tools_disabled(tmp_path):
+    context = {"decision_schema": {"type": "object"}}
+    codex = LocalAgentAdapter("codex", ControlRoom(), lambda *args: None, executable="codex")
+    codex_args = codex._arguments(context, str(tmp_path))
+    assert "--sandbox" in codex_args and codex_args[codex_args.index("--sandbox") + 1] == "read-only"
+    assert all(feature in codex_args for feature in ("shell_tool", "web_search", "apps", "multi_agent"))
+
+    claude = LocalAgentAdapter("claude", ControlRoom(), lambda *args: None, executable="claude")
+    claude_args = claude._arguments(context, str(tmp_path))
+    assert claude_args[claude_args.index("--tools") + 1] == ""
+    assert "--safe-mode" in claude_args and "--strict-mcp-config" in claude_args
