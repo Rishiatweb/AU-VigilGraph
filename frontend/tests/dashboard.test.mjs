@@ -87,3 +87,20 @@ test("halt and resume post to the Control Room and surface the server's refusal"
   assert.deepEqual(calls, [["/api/v1/control-room/halt", { reason: "Demo stop", requested_by: "op" }],
     ["/api/v1/control-room/resume", { requested_by: "op" }]])
 })
+
+test("seed lists are cleaned, and the seed request carries the attestation", async t => {
+  const { parseSeeds, startSeedScan } = await import("../src/api/client.ts")
+  assert.deepEqual(parseSeeds(" Bank.example\nhttps://shop.bank.example/path, bank.example ;"), ["bank.example", "shop.bank.example"])
+  assert.deepEqual(parseSeeds("  \n "), [])
+  const calls = []
+  t.mock.method(globalThis, "fetch", async (url, init) => {
+    calls.push([url, JSON.parse(init.body)])
+    return Response.json({ scan_id: "scan-seed-1", manifest_id: "seed-1", seeds: ["bank.example"], source: "recorded",
+      verify: false, expires_at: "2026-12-19T10:00:00Z" }, { status: 202 })
+  })
+  const res = await startSeedScan({ seeds: ["bank.example"], organisation: "Bank", authorised_by: "Asha", attest: true,
+    source: "recorded", verify: false })
+  assert.equal(res.scan_id, "scan-seed-1")
+  assert.deepEqual(calls[0], ["/api/v1/scope/seed", { seeds: ["bank.example"], organisation: "Bank", authorised_by: "Asha",
+    attest: true, source: "recorded", verify: false }])
+})

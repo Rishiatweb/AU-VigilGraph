@@ -62,6 +62,8 @@ services:
       CONSTRAINTS_FILE: /app/infra/neo4j/constraints.cypher
       # Set to a folder under /app/demo_twin/recordings to make API passive scans replay offline.
       PASSIVE_REPLAY_DIR: ${PASSIVE_REPLAY_DIR:-}
+      # Enables seed-domain scans (POST /api/v1/scope/seed): the operator key that signs their short-lived scope.
+      OPERATOR_SIGNING_KEY_FILE: ${OPERATOR_SIGNING_KEY_FILE:-}
     ports:
       - "127.0.0.1:8000:8000"
     volumes:

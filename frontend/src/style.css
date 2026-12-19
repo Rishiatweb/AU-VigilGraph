@@ -196,6 +196,30 @@ tr.shadow td:nth-child(2) { color: var(--red); font-weight: 700 }
 .artifacts { padding: 4px 0 12px 16px; border-left: 3px solid var(--hair) }
 .artifacts pre { overflow: auto; padding: 12px; background: var(--ink); color: var(--bg); font-size: 12px }
 
+/* new scan */
+.newscan { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 32px 48px; align-items: start }
+.scanform { display: grid; gap: 18px }
+.field { display: grid; gap: 6px; border: 0; padding: 0; margin: 0 }
+.field label, .field legend { font-weight: 700 }
+.field legend { margin-bottom: 6px }
+.field input, .field textarea { min-height: 44px; padding: 10px; border: 1px solid var(--ink-2); background: var(--bg); border-radius: 0; font: 16px/1.4 inherit }
+.field textarea { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; resize: vertical }
+.row2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px }
+.choice { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 10px; align-items: start; padding: 8px 0; cursor: pointer }
+.choice input { width: 18px; height: 18px; margin: 3px 0 0; accent-color: var(--ink) }
+.choice span { color: var(--ink-2) } .choice b { color: var(--ink) }
+.choice.attest { border-top: 3px solid var(--rule); border-bottom: 1px solid var(--hair); padding: 14px 0 }
+.submit { display: flex; flex-wrap: wrap; gap: 14px; align-items: center }
+button.primary { background: var(--red); color: #fff; padding: 12px 20px; font-weight: 700; min-height: 48px }
+button.primary:disabled { background: var(--hair); color: var(--ink-2); cursor: not-allowed }
+.scanstatus { border-top: 8px solid var(--rule); padding-top: 14px; position: sticky; top: 16px }
+.scanstatus h3 { margin-bottom: 10px }
+.scanstatus dl { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 6px 12px; font-size: 14px; margin: 12px 0 18px }
+.scanstatus dt { color: var(--ink-2) } .scanstatus dd { margin: 0; overflow-wrap: anywhere }
+.state-line { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; color: var(--ink-2) }
+.pill { font-weight: 800; padding: 2px 8px; border: 2px solid currentColor; text-transform: lowercase; color: var(--ink) }
+.pill.completed { color: #0a8a1d } .pill.failed, .pill.halted { color: var(--red) }
+
 /* tour + glossary */
 .tour { position: fixed; left: max(16px, 2vw); bottom: 16px; width: min(380px, calc(100vw - 32px)); background: var(--bg);
   border: 2px solid var(--rule); border-top: 8px solid var(--red); padding: 16px 18px; z-index: 20; box-shadow: 0 12px 32px rgb(0 0 0 / .18) }
@@ -218,6 +242,8 @@ main.state h2 { margin-bottom: 8px }
 .state-actions button { border: 1px solid var(--ink); padding: 8px 16px; font-weight: 700; min-height: 44px }
 
 @media (max-width: 860px) {
+  .newscan, .row2 { grid-template-columns: minmax(0, 1fr) }
+  .scanstatus { position: static }
   .figures { grid-template-columns: repeat(2, minmax(0, 1fr)) }
   .workspace.with-drawer, .lede, .split, .intro .shell, .page-head { grid-template-columns: minmax(0, 1fr) }
   .drawer { position: static; border-left: 0; border-top: 3px solid var(--rule); padding: 16px 0 0; max-height: none }
