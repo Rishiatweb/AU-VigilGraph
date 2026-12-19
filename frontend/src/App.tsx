@@ -14,6 +14,7 @@ import { Glossary, Intro, introDismissed, TabHelp, Tour } from "./components/Gui
 import { InventoryTables } from "./components/InventoryTables"
 import { NewScan } from "./components/NewScan"
 import { headline, TABS, tourSteps, type Tab } from "./lib/guide"
+import { shouldShowControlRoom } from "./lib/seedScan"
 import "@fontsource-variable/archivo/wdth.css"
 import "./style.css"
 
@@ -80,7 +81,9 @@ function Relationships({ graph, onSelect }: { graph: Subgraph, onSelect: (id: st
   </section>
 }
 
-function Dashboard({ graph }: { graph: Subgraph }) {
+function Dashboard({ graph, seedScanStatus, onSeedScanStatusChange }: {
+  graph: Subgraph, seedScanStatus: string | null, onSeedScanStatusChange: (status: string | null) => void,
+}) {
   const [tab, setTab] = useState<Tab>(scanId === null ? "graph" : "overview")
   const [selected, select] = useState<string | null>(null)
   const [pathIndex, setPath] = useState<number | null>(null)
@@ -159,7 +162,7 @@ function Dashboard({ graph }: { graph: Subgraph }) {
         <button onClick={() => showGlossary(true)}>Glossary</button>
       </div>
     </div></header>
-    {scanId !== null && <ControlRoomBanner />}
+    {shouldShowControlRoom(scanId, seedScanStatus) && <ControlRoomBanner />}
     {intro && <Intro onTour={() => setTourAt(0)} onClose={() => showIntro(false)} />}
     <main className="band"><div className="shell">
       <div className="page-head">
@@ -194,7 +197,7 @@ function Dashboard({ graph }: { graph: Subgraph }) {
           {tab === "changes" && scanId !== null && (scans.length
             ? <DriftTimeline scans={scans} scanId={scanId} /> : !apiError && <p role="status">Loading scans…</p>)}
           {tab === "findings" && scanId !== null && <Findings scanId={scanId} />}
-          {tab === "scan" && <NewScan onOpen={openScan} />}
+          {tab === "scan" && <NewScan onOpen={openScan} onStatusChange={onSeedScanStatusChange} />}
         </div>
         {element && <EvidenceDrawer element={element} scanId={scanId} onClose={() => select(null)} />}
       </div>
@@ -209,6 +212,7 @@ function Dashboard({ graph }: { graph: Subgraph }) {
 
 function App() {
   const [attempt, retry] = useState(0)
+  const [seedScanStatus, setSeedScanStatus] = useState<string | null>(null)
   const [graph, setGraph] = useState<Subgraph>()
   const [failed, fail] = useState(false)
   useEffect(() => {
@@ -224,7 +228,8 @@ function App() {
       <button onClick={() => { fail(false); retry(attempt + 1) }}>Retry</button>
       {scanId !== null && <a href="?">Open the offline fixture</a>}
     </div></main>
-  return graph ? <Dashboard graph={graph} /> : <main role="status" className="state"><p>Loading…</p></main>
+  return graph ? <Dashboard graph={graph} seedScanStatus={seedScanStatus} onSeedScanStatusChange={setSeedScanStatus} />
+    : <main role="status" className="state"><p>Loading…</p></main>
 }
 
 createRoot(document.getElementById("root")!).render(<App />)
