@@ -31,7 +31,7 @@ from app.layer0_governance.manifest import (
     sign_manifest,
     verify_manifest,
 )
-from app.layer1_osint.base import SourceMode, safe_text
+from app.layer1_osint.base import SourceMode, is_public_suffix, safe_text
 from app.layer1_osint.progress import ProgressRegistry
 from app.layer1_osint.scan_plan import ScanPlan, plan_seed_scan
 from app.layer1_osint.worker import run_passive_scan
@@ -80,6 +80,8 @@ def _check_seeds(seeds: list[str]) -> None:
             raise HTTPException(status_code=422, detail=f"{seed} is an IP address; seed scans take domain names")
         if "." not in seed or len(seed) > 253:
             raise HTTPException(status_code=422, detail=f"{seed} is not a domain name")
+        if is_public_suffix(seed):
+            raise HTTPException(status_code=422, detail=f"{seed} is a public suffix; seed a domain below it")
 
 
 def progress_registry(state: Any) -> ProgressRegistry:
