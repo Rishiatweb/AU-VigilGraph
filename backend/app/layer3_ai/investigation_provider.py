@@ -18,13 +18,18 @@ from app.schemas.common import Environment
 from app.schemas.nodes import AttributionDecision, AuthScheme
 
 
-class ProviderAdapter:
-    def __init__(self, settings, room, audit, *, transport=None):
-        self.settings, self.room, self.audit, self.transport = settings, room, audit, transport
+class Projector:
+    """Turns investigation context into the opaque, minimised view an agent may see.
+
+    Shared by the API provider adapter and the local CLI adapters. It was previously part of
+    ``ProviderAdapter``, which forced the CLI adapters to fabricate an instance with
+    ``__new__`` and set attributes by hand; that half-built object is what the defensive
+    ``getattr(self, "value_aliases", None)`` existed to survive.
+    """
+
+    def __init__(self):
         self.aliases = {}
         self.value_aliases = {}
-        self.identity = {"agent": settings.llm_provider,
-                         "model": getattr(settings, settings.llm_provider + "_reasoning_model")}
 
     def _alias(self, evidence_id):
         if evidence_id not in self.aliases:
@@ -32,9 +37,7 @@ class ProviderAdapter:
         return self.aliases[evidence_id]
 
     def _value_alias(self, category, value):
-        aliases = getattr(self, "value_aliases", None)
-        if aliases is None:
-            aliases = self.value_aliases = {}
+        aliases = self.value_aliases
         identity = (category, str(value))
         if identity not in aliases:
             prefix = {"vendor": "v", "product": "p", "version": "x", "event": "t",
@@ -70,7 +73,12 @@ class ProviderAdapter:
                 if digest:
                     evidence.add(self._alias(digest))
                 item = {"evidence_handles": sorted(evidence)}
-                if "label" in row and "key" in row:
+                # Presence is not enough: Observation.model_dump() always emits label, key and
+                # edge, leaving the unused ones None. Testing "label" in row therefore matched
+                # edge observations too, projecting every one of them as a node with the ref
+                # "None:None" and dropping its type, source and target -- so the agent could not
+                # tell what an inspected relationship connected. Test the values.
+                if row.get("label") and row.get("key"):
                     item.update(kind="node", ref=node_ref(row["label"], row["key"]),
                                 label=row["label"], properties=self._safe_properties(row.get("props", {})))
                     if "raw_evidence" in row:
@@ -79,7 +87,7 @@ class ProviderAdapter:
                                     observed_at=row.get("observed_at"),
                                     confidence=row.get("confidence"), evidence_status=row.get("evidence_status"),
                                     properties=self._safe_properties(row.get("properties", {})))
-                elif "edge" in row and "raw_evidence" in row:
+                elif row.get("edge") and "raw_evidence" in row:
                     edge = row["edge"]
                     item.update(kind="edge_observation", type=edge["type"],
                                 source=node_ref(edge["from_label"], edge["from_key"]),
@@ -196,6 +204,16 @@ class ProviderAdapter:
             if isinstance(value, str) and value.casefold() in values:
                 clean[key] = values[value.casefold()]
         return clean
+
+
+class ProviderAdapter(Projector):
+    """Calls a configured API provider with the projected context."""
+
+    def __init__(self, settings, room, audit, *, transport=None):
+        super().__init__()
+        self.settings, self.room, self.audit, self.transport = settings, room, audit, transport
+        self.identity = {"agent": settings.llm_provider,
+                         "model": getattr(settings, settings.llm_provider + "_reasoning_model")}
 
     async def __call__(self, context):
         cfg = self.settings

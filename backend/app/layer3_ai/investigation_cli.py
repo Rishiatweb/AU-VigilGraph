@@ -7,6 +7,7 @@ The application remains the only component that executes investigation tools.
 
 import asyncio
 import json
+import re
 import shutil
 import sys
 import tempfile
@@ -17,7 +18,7 @@ from app.config import get_settings
 from app.layer3_ai.honeytoken_guard import CanaryDetected, check_prompt
 from app.layer3_ai.investigation_errors import InvestigationFailure
 from app.layer3_ai.investigation_agent import Decision
-from app.layer3_ai.investigation_provider import ProviderAdapter
+from app.layer3_ai.investigation_provider import Projector
 
 _CODEX_DISABLED_FEATURES = (
     "shell_tool", "browser_use", "in_app_browser", "computer_use", "image_generation",
@@ -51,8 +52,7 @@ class LocalAgentAdapter:
         self.executable = executable or shutil.which(name)
         self.identity = {"agent": name, "version": None}
         self.canaries = canaries or get_settings().llm_canaries
-        self.projector = ProviderAdapter.__new__(ProviderAdapter)
-        self.projector.aliases = {}
+        self.projector = Projector()
 
     def _command(self, *args):
         """Invoke installed Windows npm CLIs through their actual binaries, without a shell."""
@@ -173,23 +173,33 @@ class LocalAgentAdapter:
         return (joined if lines else text[-2000:]).casefold()
 
     @staticmethod
+    def _status(text, *codes):
+        """Match an HTTP status as a whole number.
+
+        As bare substrings these codes appear in ordinary prose -- "max 500 tokens" classified
+        as provider_unavailable -- so a token boundary is required on both sides.
+        """
+        return re.search(r"(?<!\d)(?:%s)(?!\d)" % "|".join(codes), text) is not None
+
+    @staticmethod
     def _failure_code(output, diagnostic):
         text = LocalAgentAdapter._error_signal(output, diagnostic)
-        if "429" in text or "rate limit" in text or "rate_limit" in text or "too many requests" in text:
+        status = LocalAgentAdapter._status
+        if status(text, "429") or "rate limit" in text or "rate_limit" in text or "too many requests" in text:
             return "rate_limited"
         if "quota" in text or "billing" in text or "credit" in text:
             return "quota_exhausted"
-        if "529" in text or "overloaded_error" in text or "overloaded" in text:
+        if status(text, "529") or "overloaded_error" in text or "overloaded" in text:
             return "provider_overloaded"
-        if "401" in text or "unauthorized" in text or "invalid_api_key" in text \
+        if status(text, "401") or "unauthorized" in text or "invalid_api_key" in text \
                 or "not logged in" in text or "not authenticated" in text or "authentication required" in text:
             return "authentication_required"
-        if "403" in text or "forbidden" in text:
+        if status(text, "403") or "forbidden" in text:
             return "provider_denied"
-        if "404" in text or "model_not_found" in text or "unknown model" in text:
+        if status(text, "404") or "model_not_found" in text or "unknown model" in text:
             return "model_unavailable"
-        if any(marker in text for marker in ("econnreset", "enotfound", "etimedout", "network error",
-                                              "service unavailable", "503", "500")):
+        if status(text, "500", "503") or any(marker in text for marker in (
+                "econnreset", "enotfound", "etimedout", "network error", "service unavailable")):
             return "provider_unavailable"
         if any(marker in text for marker in ("invalid_request_error", "validation_error", "bad request")):
             return "provider_request_rejected"
