@@ -92,6 +92,29 @@ def test_bad_requests_are_refused_before_anything_is_signed(keys, change, code, 
     assert store.manifests == [] and store.scans == {}
 
 
+def test_public_suffix_seed_is_refused_before_signing_or_starting_scan(keys):
+    store, jobs = FakeStore(), []
+    response = client(store, configured(keys), jobs=jobs).post(
+        "/api/v1/scope/seed", json=BODY | {"seeds": ["co.uk"], "verify": True})
+
+    assert response.status_code == 422
+    assert "public suffix" in response.json()["detail"].lower()
+    assert store.manifests == [] and store.events == [] and store.scans == {} and jobs == []
+
+
+def test_registrable_domain_seed_can_be_signed_for_active_checks(keys):
+    store, jobs = FakeStore(), []
+    response = client(store, configured(keys), jobs=jobs).post(
+        "/api/v1/scope/seed", json=BODY | {"seeds": ["example.co.uk"], "verify": True})
+
+    assert response.status_code == 202, response.text
+    (signed,) = store.manifests
+    manifest = verify_manifest(signed, [keys[1]])
+    assert manifest.root_domains == ["example.co.uk"]
+    assert manifest.verification_domains == ["example.co.uk"]
+    assert len(jobs) == 1
+
+
 def test_no_key_untrusted_key_or_halt_refuse_the_scan(keys):
     store = FakeStore()
     off = get_settings().model_copy(update={"operator_signing_key_file": None})
