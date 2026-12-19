@@ -18,6 +18,9 @@ import "./style.css"
 
 // Cytoscape is the largest dependency: load it only when the graph tab opens.
 const AttackSurfaceGraph = lazy(() => import("./components/AttackSurfaceGraph").then(m => ({ default: m.AttackSurfaceGraph })))
+const AttackSurfaceGlobe = lazy(() => import("./components/AttackSurfaceGlobe").then(m => ({ default: m.AttackSurfaceGlobe })))
+/** Above this many nodes the flat map turns into a hairball; the globe is the default there. */
+const GLOBE_FROM = 150
 
 // No scan_id: the offline T1 fixture. A scan_id: the API, and never a silent fallback to the fixture.
 const scanId = new URLSearchParams(location.search).get("scan_id")
@@ -83,6 +86,7 @@ function Dashboard({ graph }: { graph: Subgraph }) {
   const [tab, setTab] = useState<Tab>(scanId === null ? "graph" : "overview")
   const [selected, select] = useState<string | null>(null)
   const [pathIndex, setPath] = useState<number | null>(null)
+  const [graphView, setGraphView] = useState<"map" | "globe" | null>(null)
   const [scans, setScans] = useState<ScanItem[]>([])
   const [overview, setOverview] = useState<Overview>()
   const [paths, setPaths] = useState<SupplyPath[]>([])
@@ -170,9 +174,19 @@ function Dashboard({ graph }: { graph: Subgraph }) {
           {tab === "overview" && (overview
             ? <ExecutiveOverview overview={overview} onChanges={() => setTab("changes")} onFinding={() => setTab("findings")} />
             : !apiError && <p role="status">Loading overview…</p>)}
-          {tab === "graph" && <Suspense fallback={<p role="status">Loading graph…</p>}>
-            <AttackSurfaceGraph graph={graph} paths={paths} selected={selected} onSelect={select}
-              pathIndex={pathIndex} onPath={setPath} /></Suspense>}
+          {tab === "graph" && (() => {
+            const shown = graphView ?? (graph.elements.nodes.length > GLOBE_FROM ? "globe" : "map")
+            const View = shown === "globe" ? AttackSurfaceGlobe : AttackSurfaceGraph
+            return <>
+              <div className="viewswitch" role="group" aria-label="Graph view">
+                {(["globe", "map"] as const).map(v => <button key={v} aria-pressed={shown === v}
+                  onClick={() => setGraphView(v)}>{v === "globe" ? "Globe" : "Flat map"}</button>)}
+              </div>
+              <Suspense fallback={<p role="status">Loading graph…</p>}>
+                <View graph={graph} paths={paths} selected={selected} onSelect={select}
+                  pathIndex={pathIndex} onPath={setPath} /></Suspense>
+            </>
+          })()}
           {tab === "inventory" && <InventoryTables graph={graph} shadowHosts={shadowHosts} onSelect={select} />}
           {tab === "relationships" && <Relationships graph={graph} onSelect={select} />}
           {tab === "changes" && scanId !== null && (scans.length

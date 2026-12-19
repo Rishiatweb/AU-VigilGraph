@@ -242,6 +242,15 @@ button.secondary:disabled { opacity: .4; cursor: not-allowed }
 .plan .hosts { padding-left: 0; list-style: none }
 .plan .notes { color: var(--ink-2) }
 
+.viewswitch { display: inline-flex; margin: 0 0 14px; border: 1px solid var(--ink) }
+.viewswitch button { padding: 7px 14px; font-weight: 600; min-height: 36px; border: 0 }
+.viewswitch button[aria-pressed="true"] { background: var(--ink); color: var(--bg) }
+.globe { position: relative }
+.globe canvas.canvas { display: block; width: 100%; height: clamp(520px, 80vh, 900px); outline-offset: 2px }
+.globe-hover { position: absolute; left: 12px; bottom: 12px; margin: 0; padding: 6px 10px; font-size: 13px;
+  background: var(--bg); border: 1px solid var(--hair); pointer-events: none; max-width: 70% }
+.globe-hover span { color: var(--ink-2) }
+
 /* tour + glossary */
 .tour { position: fixed; left: max(16px, 2vw); bottom: 16px; width: min(380px, calc(100vw - 32px)); background: var(--bg);
   border: 2px solid var(--rule); border-top: 8px solid var(--red); padding: 16px 18px; z-index: 20; box-shadow: 0 12px 32px rgb(0 0 0 / .18) }
