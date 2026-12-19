@@ -13,7 +13,7 @@ from app.layer3_ai.investigation import Investigation
 from app.layer3_ai.investigation_artifacts import export_run
 from app.layer3_ai.investigation_cli import LocalAgentAdapter
 from app.layer3_ai.investigation_provider import ProviderAdapter
-from app.layer3_ai.investigation_reports import full_check
+from app.layer3_ai.investigation_reports import baseline_reports, full_check
 from app.schemas import ObservationBatch
 from pydantic import TypeAdapter
 
@@ -62,10 +62,11 @@ async def _run(args) -> int:
         settings = get_settings().model_copy(update={"llm_enabled": True, "llm_provider": args.agent})
         adapter = ProviderAdapter(settings, room, audit)
     runner = adapter.identity
+    reports = baseline_reports(session)
     try:
-        result = await full_check(session, adapter, max_steps=8)
+        result = await full_check(session, adapter, max_steps=8, reports=reports)
     except Exception as exc:
-        export_run(args.out, session, runner=runner, failure=exc)
+        export_run(args.out, session, reports=reports, runner=runner, failure=exc)
         print(json.dumps({"status": "failed", "failure_type": type(exc).__name__,
                           "failure_code": getattr(exc, "failure_code", None), "artifact_dir": str(args.out)}))
         return 1

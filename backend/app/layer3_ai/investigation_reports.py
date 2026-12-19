@@ -156,9 +156,9 @@ def baseline_reports(session: Investigation) -> dict:
     }
 
 
-async def full_check(session: Investigation, adapter, *, max_steps=20) -> dict:
+async def full_check(session: Investigation, adapter, *, max_steps=20, reports=None) -> dict:
     """Run deterministic reports first, then let an agent inspect projected results and evidence."""
-    reports = baseline_reports(session)
+    reports = reports if reports is not None else baseline_reports(session)
     seed_history = [
         {"decision": {"call": entry["request"]}, "tool_response": entry["response"]}
         for entry in session.transcript

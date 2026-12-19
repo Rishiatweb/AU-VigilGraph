@@ -183,6 +183,15 @@ def test_export_preserves_runs_and_distinguishes_baseline_from_agent(session, tm
     with pytest.raises(FileExistsError):
         export_run(folder, session)
 
+    failed_folder = tmp_path / "failed-agent"
+    failed_report = baseline_reports(session)
+    export_run(failed_folder, session, reports=failed_report,
+               failure=InvestigationFailure("agent_failed"))
+    failed_meta = json.loads((failed_folder / "run.json").read_text())
+    assert failed_meta["status"] == "failed" and failed_meta["failure_code"] == "agent_failed"
+    assert "reports.json" in failed_meta["files"]
+    assert json.loads((failed_folder / "reports.json").read_text())["causal_assessment"]
+
 
 def test_provider_projection_keeps_graph_shape_but_removes_asset_keys_and_raw_evidence(session):
     inventory = session.call(ToolCall(tool="inventory"))
@@ -376,6 +385,18 @@ def test_full_check_includes_both_reports_and_agent_assessment(session):
     assert all(lead["status"] == "lead_only_requires_analyst_corroboration"
                for lead in result["reports"]["causal_assessment"]["threat_leads_not_causal_evidence"])
     assert result["agent"]["notes_status"] == "unvalidated_agent_suggestions"
+
+
+def test_full_check_accepts_precomputed_reports_for_failure_artifact(session):
+    reports = baseline_reports(session)
+    tool_calls = session.calls
+
+    async def fail(_context):
+        raise InvestigationFailure("agent_failed")
+
+    with pytest.raises(InvestigationFailure, match="agent_failed"):
+        asyncio.run(full_check(session, fail, reports=reports))
+    assert session.calls == tool_calls
 
 
 def test_full_provider_check_calls_tool_and_validates_inspected_citation():

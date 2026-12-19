@@ -31,7 +31,7 @@ Use `--agent openrouter` or `--agent groq` to select one configured provider. Se
 
 `baseline_reports` collects fully paginated inventory, relationships, findings, synthetic threat leads, optional drift and controlled simulation. The correlation report traces bounded paths across dependency, script, authentication, applicability and API edges from findings to connected nodes. It attaches risk/criticality context and supporting evidence IDs. Paths are treated as undirected relationship connectivity, not attack flow; scope is marked potential and does not claim compromise or incident propagation. The causal assessment lists snapshot collection times and evidence observation ranges separately from incident time, keeps competing drift explanations, and includes synthetic threat leads and the outage/fallback comparison as non-causal inputs. Real incident cause and onset remain unestablished.
 
-`export_run` writes reports, transcript, optional agent result and run metadata into a new directory; it refuses to overwrite a previous run. The metadata distinguishes baseline completion, agent completion and failure. Keep raw artifacts local unless an explicit data policy permits sharing.
+`export_run` writes reports, transcript, optional agent result and run metadata into a new directory; it refuses to overwrite a previous run. The metadata distinguishes baseline completion, agent completion and failure. If the agent fails after deterministic report generation, the runner still saves both reports with the failure code and transcript. Keep raw artifacts local unless an explicit data policy permits sharing.
 
 ## Acceptance still required
 
