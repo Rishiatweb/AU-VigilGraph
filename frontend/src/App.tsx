@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from "react"
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react"
 import { createRoot } from "react-dom/client"
 import {
   loadGraph, loadOverview, loadScans, loadSupplyChain,
@@ -87,6 +87,8 @@ function Dashboard({ graph }: { graph: Subgraph }) {
   const [selected, select] = useState<string | null>(null)
   const [pathIndex, setPath] = useState<number | null>(null)
   const [graphView, setGraphView] = useState<"map" | "globe" | null>(null)
+  const [fullWindow, setFullWindow] = useState(false)
+  const workspace = useRef<HTMLDivElement>(null)
   const [scans, setScans] = useState<ScanItem[]>([])
   const [overview, setOverview] = useState<Overview>()
   const [paths, setPaths] = useState<SupplyPath[]>([])
@@ -95,6 +97,26 @@ function Dashboard({ graph }: { graph: Subgraph }) {
   const [intro, showIntro] = useState(!introDismissed())
   const [glossary, showGlossary] = useState(false)
   const [tourAt, setTourAt] = useState<number | null>(null)
+
+  // Full window: the graph and its evidence drawer fill the screen. Browser fullscreen when it is
+  // allowed, otherwise a fixed overlay. Leaving fullscreen (Esc) or the Graph tab ends it.
+  const full = fullWindow && tab === "graph"
+  useEffect(() => {
+    if (!full) return
+    const box = workspace.current
+    if (box && !document.fullscreenElement) box.requestFullscreen?.().catch(() => { /* overlay only */ })
+    const left = () => { if (!document.fullscreenElement) setFullWindow(false) }
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape" && !document.fullscreenElement) setFullWindow(false) }
+    let entered = false
+    const change = () => { if (document.fullscreenElement) entered = true; else if (entered) left() }
+    document.addEventListener("fullscreenchange", change)
+    window.addEventListener("keydown", key)
+    return () => {
+      document.removeEventListener("fullscreenchange", change)
+      window.removeEventListener("keydown", key)
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {})
+    }
+  }, [full])
 
   useEffect(() => {
     if (scanId === null) return
@@ -172,7 +194,7 @@ function Dashboard({ graph }: { graph: Subgraph }) {
           title={t.api && scanId === null ? "Needs a stored scan" : undefined} onClick={() => setTab(t.id)}>{t.title}</button>)}
       </div>
       <TabHelp tab={tab} />
-      <div className={element ? "workspace with-drawer" : "workspace"}>
+      <div ref={workspace} className={["workspace", element && "with-drawer", full && "full"].filter(Boolean).join(" ")}>
         <div className="pane">
           {tab === "overview" && (overview
             ? <ExecutiveOverview overview={overview} onChanges={() => setTab("changes")} onFinding={() => setTab("findings")} />
@@ -181,9 +203,14 @@ function Dashboard({ graph }: { graph: Subgraph }) {
             const shown = graphView ?? (graph.elements.nodes.length > GLOBE_FROM ? "globe" : "map")
             const View = shown === "globe" ? AttackSurfaceGlobe : AttackSurfaceGraph
             return <>
-              <div className="viewswitch" role="group" aria-label="Graph view">
-                {(["globe", "map"] as const).map(v => <button key={v} aria-pressed={shown === v}
-                  onClick={() => setGraphView(v)}>{v === "globe" ? "Globe" : "Flat map"}</button>)}
+              <div className="graph-bar">
+                <div className="viewswitch" role="group" aria-label="Graph view">
+                  {(["globe", "map"] as const).map(v => <button key={v} aria-pressed={shown === v}
+                    onClick={() => setGraphView(v)}>{v === "globe" ? "Globe" : "Flat map"}</button>)}
+                </div>
+                <button className="secondary fullwindow" aria-pressed={full} onClick={() => setFullWindow(!full)}
+                  title={full ? "Back to the page (Esc)" : "Fill the screen with the graph"}>
+                  {full ? "Exit full window" : "Full window"}</button>
               </div>
               <Suspense fallback={<p role="status">Loading graph…</p>}>
                 <View graph={graph} paths={paths} selected={selected} onSelect={select}

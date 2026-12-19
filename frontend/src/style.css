@@ -245,7 +245,8 @@ button.secondary:disabled { opacity: .4; cursor: not-allowed }
 .plan .hosts { padding-left: 0; list-style: none }
 .plan .notes { color: var(--ink-2) }
 
-.viewswitch { display: inline-flex; margin: 0 0 14px; border: 1px solid var(--ink) }
+.graph-bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 0 0 14px }
+.viewswitch { display: inline-flex; border: 1px solid var(--ink) }
 .viewswitch button { padding: 7px 14px; font-weight: 600; min-height: 36px; border: 0 }
 .viewswitch button[aria-pressed="true"] { background: var(--ink); color: var(--bg) }
 .globe { position: relative }
@@ -287,3 +288,10 @@ main.state h2 { margin-bottom: 8px }
   .changes small { grid-column: 2 }
 }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; transition: none !important } }
+
+/* Full window: the Graph tab's workspace covers the screen (browser fullscreen or fixed overlay). */
+.workspace.full { position: fixed; inset: 0; z-index: 40; margin: 0; max-width: none; background: var(--bg);
+  padding: 16px 24px; gap: 20px; overflow: auto }
+.workspace.full:fullscreen { padding: 16px 24px }
+.workspace.full .canvas, .workspace.full .globe canvas.canvas { height: calc(100vh - 150px); min-height: 360px }
+.workspace.full .drawer { max-height: calc(100vh - 32px); top: 0 }
