@@ -11,7 +11,7 @@ import pytest
 
 from app.layer0_governance.control_room import ControlRoom, HaltedError
 from app.layer0_governance.manifest import Scope
-from app.layer1_osint.base import ReplayMissError, SourceMode, http_get_text
+from app.layer1_osint.base import SourceMode, http_get_text
 from app.layer1_osint.passive_ct_dns import build_collector
 from app.layer1_osint.whois_asn import CloudRangeSource, build_enricher, parse_rdap_domain, _parse_ranges
 from app.schemas import EdgeType, NodeLabel, ScopeManifest

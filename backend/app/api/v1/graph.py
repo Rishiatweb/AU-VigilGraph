@@ -4,8 +4,8 @@ Every route reads one ``GraphView``: the cumulative graph when ``scan_id`` is om
 that scan alone, rebuilt from its stored observations (``layer2_graph.queries.graph_view``), so a
 later scan never changes what an earlier one shows.
 
-Risk filtering needs the risk scorer's findings. Until findings are stored, a ``min_risk`` filter
-is refused rather than answered with an empty graph that would look like "nothing risky".
+Risk filtering uses the same scored snapshot as the findings list. Cumulative and unscored
+graphs refuse a risk threshold until a matching source is available.
 """
 
 from __future__ import annotations
@@ -14,7 +14,7 @@ from collections.abc import Callable, Iterable
 
 from fastapi import APIRouter, HTTPException, Query, Request
 
-from app.layer2_graph.evidence_store import EvidenceIntegrityError
+from app.api.v1.findings import completed_batch
 from app.layer2_graph.graph_view import GraphView
 from app.layer2_graph.queries import (
     DEFAULT_VENDOR_HOPS,
@@ -22,13 +22,13 @@ from app.layer2_graph.queries import (
     MAX_VENDOR_HOPS,
     DanglingCname,
     SupplyChainPath,
-    UnknownScanError,
     dangling_cnames,
     graph_view,
     subgraph,
     supply_chain_paths,
 )
-from app.schemas import Environment, Finding, ScanStatus, SubgraphResponse
+from app.layer3_risk.review_findings import is_demo, review_findings
+from app.schemas import Environment, Finding, SubgraphResponse
 
 router = APIRouter(prefix="/graph", tags=["graph"])
 
@@ -44,17 +44,8 @@ def _view(request: Request, scan_id: str | None) -> GraphView:
     or partial graph would mislead) and 409 when its stored evidence fails verification."""
     state = request.app.state
     if scan_id is not None:
-        status = state.store.scan_status(scan_id)
-        if status is None:
-            raise HTTPException(status_code=404, detail=f"unknown scan: {scan_id}")
-        if status != ScanStatus.COMPLETED:
-            raise HTTPException(status_code=409, detail=f"scan not completed: {scan_id} ({status})")
-    try:
-        return graph_view(state.graph, state.store, scan_id)
-    except UnknownScanError:
-        raise HTTPException(status_code=404, detail=f"unknown scan: {scan_id}") from None
-    except EvidenceIntegrityError as exc:
-        raise HTTPException(status_code=409, detail="stored scan evidence failed integrity verification") from exc
+        return GraphView.from_batch(completed_batch(state.store, scan_id))
+    return graph_view(state.graph)
 
 
 def _findings(request: Request, scan_id: str | None) -> list[Finding] | None:
@@ -73,10 +64,19 @@ def get_subgraph(
     limit: int = Query(default=500, ge=1, le=MAX_NODES, description="Most nodes returned."),
 ) -> SubgraphResponse:
     """Cytoscape elements: the organisation's hosts and what they reach within ``depth`` hops."""
-    findings = _findings(request, scan_id)
+    if scan_id is not None:
+        batch = completed_batch(request.app.state.store, scan_id)
+        view = GraphView.from_batch(batch)
+        findings = _findings(request, scan_id)
+        if findings is None and is_demo(batch):
+            findings = review_findings(batch, view)
+    else:
+        findings = _findings(request, None)
+        if min_risk is not None and findings is None:
+            raise HTTPException(status_code=409, detail="risk scores require a scored scan_id")
+        view = _view(request, None)
     if min_risk is not None and findings is None:
         raise HTTPException(status_code=409, detail="risk scores are not available yet; omit min_risk")
-    view = _view(request, scan_id)
     return subgraph(view, organisation=organisation, environment=environment, min_risk=min_risk,
                     findings=findings or (), depth=depth, limit=limit)
 

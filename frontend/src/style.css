@@ -31,6 +31,11 @@ button:hover,summary:hover {text-decoration:underline}
 .link {padding:14px 0}
 .link button {display:block;padding:3px 0;font-weight:650}
 code {display:block;padding:8px;background:#f3f5f8;margin-top:5px}
+.findings {margin-top:20px;background:white;border:1px solid #d7e0e7;padding:18px 24px;border-radius:12px}
+.findings button {padding:10px 0;width:100%;font-weight:600}
+.findings button:disabled {opacity:.55;cursor:default}
+.artifacts {padding:12px;overflow-wrap:anywhere}
+.artifacts pre {overflow:auto;padding:16px;background:#12263d;color:#f3faf8;border-radius:6px}
 @media(max-width:760px){
   section {display:block}
   nav {height:190px}
