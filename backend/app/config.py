@@ -26,6 +26,11 @@ class Settings(BaseSettings):
     manifest_trusted_keys: str = Field(
         default="", description="Comma-separated base64 Ed25519 public keys allowed to sign scope manifests."
     )
+    api_tokens: SecretStr = Field(
+        default=SecretStr(""),
+        description="Comma-separated 'name:role:token' triples; role is analyst or operator. "
+                    "Empty disables API access control outside prod, and refuses to start in prod.",
+    )
     twin_dir: Path = Field(default=_REPO_ROOT / "demo_twin", description="Folder holding twin snapshot files.")
     constraints_file: Path = _REPO_ROOT / "infra" / "neo4j" / "constraints.cypher"
     passive_replay_dir: Path | None = Field(

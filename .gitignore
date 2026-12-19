@@ -10,3 +10,8 @@ demo_twin/.keys/
 # Dashboard build
 frontend/node_modules/
 frontend/dist/
+
+# Confidential bank source documents. The product roadmap PDF is the bank's and is
+# marked CONFIDENTIAL; this repository is public. Nothing marked CONFIDENTIAL is
+# tracked, whatever the repository's visibility.
+docs/*.pdf
