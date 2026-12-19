@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 from app.api.v1 import graph as graph_api
 from app.layer2_graph.graph_view import GraphView
 from app.layer2_graph.queries import dangling_cnames, subgraph, supply_chain_paths
+from app.layer3_risk.review_findings import review_findings
 from app.schemas import Finding, ObservationBatch
 
 TWIN = Path(__file__).resolve().parents[2] / "demo_twin"
@@ -63,7 +64,8 @@ def test_subgraph_of_a_scan_matches_the_query():
     for batch in (T1, T2):
         response = api.get("/api/v1/graph/subgraph", params={"scan_id": batch.scan_id})
         assert response.status_code == 200, response.text
-        expected = subgraph(GraphView.from_batch(batch)).model_dump(mode="json")
+        view = GraphView.from_batch(batch)
+        expected = subgraph(view, findings=review_findings(batch, view)).model_dump(mode="json")
         assert without_time(response.json()) == without_time(expected)
     body = api.get("/api/v1/graph/subgraph", params={"scan_id": T1.scan_id}).json()
     assert (len(body["elements"]["nodes"]), len(body["elements"]["edges"])) == (35, 34)
@@ -101,7 +103,7 @@ def test_subgraph_filters_and_limits():
 
 
 def test_risk_filter_needs_findings():
-    api = client(FakeStore(T2))
+    api = client(FakeStore(T2.model_copy(update={"observations": []})))
     refused = api.get("/api/v1/graph/subgraph", params={"scan_id": T2.scan_id, "min_risk": 50})
     assert refused.status_code == 409 and "risk scores" in refused.json()["detail"]
 
