@@ -124,7 +124,8 @@ export const overviewResponse = z.object({
   exposed_non_production_count: z.int().nonnegative(), api_count: z.int().nonnegative(),
   undocumented_api_count: z.int().nonnegative(), third_party_count: z.int().nonnegative(),
   open_findings_by_severity: z.record(z.string(), z.int().nonnegative()), kev_finding_count: z.int().nonnegative(),
-  pqc_ready_ratio: z.number().min(0).max(1), pqc_status_counts: z.record(z.string(), z.int().nonnegative()),
+  pqc_ready_ratio: z.number().min(0).max(1), pqc_endpoint_count: z.int().nonnegative().default(0),
+  pqc_status_counts: z.record(z.string(), z.int().nonnegative()),
   top_findings: z.array(finding), previous_scan_id: z.string().nullish(),
   changes_since_previous: z.int().nonnegative().nullish(), changes_by_severity: z.record(z.string(), z.int()),
 })

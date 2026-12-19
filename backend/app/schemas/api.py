@@ -176,7 +176,8 @@ class ExecutiveOverview(Contract):
     third_party_count: int
     open_findings_by_severity: dict[Severity, int]
     kev_finding_count: int
-    pqc_ready_ratio: Confidence = Field(description="Share of in-scope TLS endpoints negotiating hybrid ML-KEM.")
+    pqc_ready_ratio: Confidence = Field(description="Share of assessed in-scope TLS endpoints negotiating hybrid ML-KEM.")
+    pqc_endpoint_count: int = Field(default=0, ge=0, description="TLS endpoints with handshake evidence in this scan.")
     top_finding_ids: list[str] = Field(max_length=10)
     changes_last_24h: int
     # Additive detail for the dashboard (#21); every field above keeps its meaning.

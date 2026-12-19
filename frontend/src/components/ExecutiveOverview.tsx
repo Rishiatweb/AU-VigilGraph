@@ -27,7 +27,7 @@ export function ExecutiveOverview({ overview, onChanges, onFinding }: {
   overview: Overview, onChanges: () => void, onFinding: () => void,
 }) {
   const open = Object.values(overview.open_findings_by_severity).reduce((a, b) => a + b, 0)
-  const certs = Object.values(overview.pqc_status_counts).reduce((a, b) => a + b, 0)
+  const pqcEndpoints = overview.pqc_endpoint_count
   const hosts = (overview.asset_counts.RootDomain ?? 0) + (overview.asset_counts.Subdomain ?? 0)
   const risk = overview.aggregate_risk_score
   return <div className="overview">
@@ -44,8 +44,8 @@ export function ExecutiveOverview({ overview, onChanges, onFinding }: {
         <Figure value={overview.undocumented_api_count} label={`of ${overview.api_count} APIs undocumented`}
           alert={overview.undocumented_api_count > 0} />
         <Figure value={overview.third_party_count} label="third parties relied on" />
-        <Figure value={certs ? `${Math.round(overview.pqc_ready_ratio * 100)}%` : "—"}
-          label={certs ? "certificates quantum-ready" : "no certificates observed"} />
+        <Figure value={pqcEndpoints ? `${Math.round(overview.pqc_ready_ratio * 100)}%` : "—"}
+          label={pqcEndpoints ? "TLS endpoints quantum-ready" : "no TLS endpoints assessed"} />
       </div>
     </div>
     <div className="columns">
