@@ -23,15 +23,7 @@ from app.layer3_ai.lead_review import Notice
 from app.layer3_ai.threat_review import ThreatActivity, build_threat_activity
 from app.layer3_risk.drift_engine import diff_batches
 from app.layer3_risk.review_findings import is_demo, review_findings
-from app.schemas import (
-    EvidenceRecord,
-    ExecutiveOverview,
-    Finding,
-    NodeLabel,
-    ScanListItem,
-    ScanStatus,
-    utcnow,
-)
+from app.schemas import EdgeType, EvidenceRecord, ExecutiveOverview, Finding, NodeLabel, ScanListItem, ScanStatus, utcnow
 from app.schemas.findings import FindingStatus, Severity
 
 router = APIRouter(tags=["overview"])
@@ -39,6 +31,22 @@ router = APIRouter(tags=["overview"])
 _HOSTS = {NodeLabel.ROOT_DOMAIN.value, NodeLabel.SUBDOMAIN.value}
 #: Certificates whose handshake negotiated a hybrid post-quantum key exchange.
 _PQC_READY = {"hybrid_pqc", "pqc_only"}
+
+
+def _pqc_endpoint_summary(view: GraphView) -> tuple[int, float]:
+    """Return assessed TLS endpoint count and the hybrid-PQC share from handshake edges."""
+    handshakes = [
+        edge for edge in view.edges
+        if edge.type == EdgeType.PROTECTED_BY.value
+        and edge.source[0] in _HOSTS
+        and edge.target[0] == NodeLabel.TLS_CERTIFICATE.value
+        and edge.props.get("protection_type") == "tls"
+        and (edge.props.get("attributes") or {}).get("basis") == "tls_handshake"
+    ]
+    if not handshakes:
+        return 0, 0.0
+    ready = sum((edge.props.get("attributes") or {}).get("pqc_status") in _PQC_READY for edge in handshakes)
+    return len(handshakes), ready / len(handshakes)
 
 
 @router.get("/scans/list", response_model=list[ScanListItem])
@@ -88,6 +96,7 @@ def overview(request: Request, scan_id: str = Query(min_length=1)) -> ExecutiveO
     for cert in certs:
         status = str(cert.props.get("pqc_status") or "not_assessed")
         pqc[status] = pqc.get(status, 0) + 1
+    pqc_endpoint_count, pqc_ready_ratio = _pqc_endpoint_summary(view)
     by_severity: dict[Severity, int] = {}
     for f in open_findings:
         severity = f.severity or Severity.INFO
@@ -118,7 +127,7 @@ def overview(request: Request, scan_id: str = Query(min_length=1)) -> ExecutiveO
         third_party_count=counts.get(NodeLabel.THIRD_PARTY_VENDOR, 0),
         open_findings_by_severity=dict(sorted(by_severity.items())),
         kev_finding_count=sum(1 for f in open_findings if f.risk_inputs.kev_listed),
-        pqc_ready_ratio=(sum(pqc.get(s, 0) for s in _PQC_READY) / len(certs)) if certs else 0,
+        pqc_ready_ratio=pqc_ready_ratio, pqc_endpoint_count=pqc_endpoint_count,
         pqc_status_counts=dict(sorted(pqc.items())),
         top_finding_ids=[f.finding_id for f in open_findings[:10]], top_findings=open_findings[:5],
         changes_last_24h=recent, previous_scan_id=previous, changes_since_previous=changes,
