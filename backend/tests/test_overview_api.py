@@ -11,8 +11,9 @@ from fastapi.testclient import TestClient
 
 from app.api.v1 import overview as overview_api
 from app.config import get_settings
+from app.layer2_graph.graph_view import GraphView, ViewEdge
 from app.layer3_risk.drift_engine import diff_batches
-from app.schemas import EvidenceRecord, ObservationBatch, ScanListItem
+from app.schemas import EdgeType, EvidenceRecord, NodeLabel, ObservationBatch, ScanListItem
 
 TWIN = Path(__file__).resolve().parents[2] / "demo_twin"
 ROOT = "finbank-demo.internal"
@@ -66,6 +67,30 @@ def test_t1_overview_matches_the_twin():
     assert body["aggregate_risk_score"] == 41 and body["open_findings_by_severity"] == {"medium": 1}
     assert body["top_findings"][0]["cve_id"] == "DEMO-UI-001" and body["kev_finding_count"] == 0
     assert body["previous_scan_id"] is None and body["changes_since_previous"] is None
+
+
+def test_pqc_readiness_counts_handshake_endpoints_not_shared_certificates(monkeypatch):
+    shared_cert = (NodeLabel.TLS_CERTIFICATE.value, "shared-cert")
+    edges = [
+        ViewEdge(type=EdgeType.PROTECTED_BY.value,
+                 source=(NodeLabel.SUBDOMAIN.value, "hybrid.example"), target=shared_cert,
+                 props={"protection_type": "tls", "attributes": {"basis": "tls_handshake",
+                                                                      "pqc_status": "hybrid_pqc"}}),
+        ViewEdge(type=EdgeType.PROTECTED_BY.value,
+                 source=(NodeLabel.SUBDOMAIN.value, "classical.example"), target=shared_cert,
+                 props={"protection_type": "tls", "attributes": {"basis": "tls_handshake",
+                                                                      "pqc_status": "classical_only"}}),
+        ViewEdge(type=EdgeType.PROTECTED_BY.value,
+                 source=(NodeLabel.SUBDOMAIN.value, "ct-only.example"), target=shared_cert,
+                 props={"protection_type": "tls", "attributes": {"basis": "ct_san_listing"}}),
+    ]
+    view = GraphView(scan_id=T1.scan_id, nodes={}, edges=edges)
+    monkeypatch.setattr(overview_api.GraphView, "from_batch", lambda _batch: view)
+
+    body = client(FakeStore(T1)).get("/api/v1/overview", params={"scan_id": T1.scan_id}).json()
+
+    assert body["pqc_endpoint_count"] == 2
+    assert body["pqc_ready_ratio"] == pytest.approx(0.5)
 
 
 def test_t2_overview_compares_with_the_previous_scan():
