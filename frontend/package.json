@@ -9,11 +9,14 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@fontsource-variable/archivo": "5.3.1",
+    "cytoscape": "3.33.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@types/cytoscape": "3.21.9",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "typescript": "5.9.3",

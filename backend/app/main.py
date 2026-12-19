@@ -13,7 +13,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from app.api.v1 import control_room as control_room_api
-from app.api.v1 import drift, findings, graph, scans, scope
+from app.api.v1 import drift, findings, graph, overview, scans, scope
 from app.config import get_settings
 from app.layer0_governance.control_room import control_room
 from app.layer1_osint.worker import clients
@@ -55,6 +55,7 @@ app.include_router(drift.router, prefix="/api/v1")
 app.include_router(control_room_api.router, prefix="/api/v1")
 app.include_router(graph.router, prefix="/api/v1")
 app.include_router(findings.router, prefix="/api/v1")
+app.include_router(overview.router, prefix="/api/v1")
 
 
 @app.get("/healthz", tags=["ops"])

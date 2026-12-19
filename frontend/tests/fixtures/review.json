@@ -17,7 +17,15 @@
             "first_seen": "2026-12-12T10:00:00Z",
             "last_seen": "2026-12-12T10:00:00Z",
             "changed_in_latest_scan": false,
-            "properties": {}
+            "properties": {
+              "vendor": "finbank_demo",
+              "product": "ui_components",
+              "version": "1.0",
+              "category": "js_library",
+              "evidence_ids": [
+                "0029e805390febda16a1ce75c9fddd7695a6313a1f695e20d068c9690b46bb68"
+              ]
+            }
           },
           "classes": ""
         },
@@ -36,7 +44,13 @@
             "first_seen": "2026-12-12T10:00:00Z",
             "last_seen": "2026-12-12T10:00:00Z",
             "changed_in_latest_scan": false,
-            "properties": {}
+            "properties": {
+              "page_title": "FinBank Demo | Login",
+              "is_login_portal": true,
+              "evidence_ids": [
+                "7d2ddf565ec45be78b4c300561b462edff07efcabb8ada101855fdf975538974"
+              ]
+            }
           },
           "classes": ""
         }

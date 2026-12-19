@@ -1,12 +1,33 @@
-import { useEffect, useState } from "react"
+import { lazy, Suspense, useEffect, useMemo, useState } from "react"
 import { createRoot } from "react-dom/client"
-import { loadGraph, type Subgraph } from "./api/client"
+import {
+  loadGraph, loadOverview, loadScans, loadSupplyChain,
+  type Overview, type ScanItem, type Subgraph, type SupplyPath,
+} from "./api/client"
+import { ControlRoomBanner } from "./components/ControlRoomBanner"
+import { DriftTimeline } from "./components/DriftTimeline"
+import { EvidenceDrawer } from "./components/EvidenceDrawer"
+import { ExecutiveOverview } from "./components/ExecutiveOverview"
 import { Findings } from "./components/Findings"
+import { Glossary, Intro, introDismissed, TabHelp, Tour } from "./components/Guide"
+import { InventoryTables } from "./components/InventoryTables"
+import { headline, TABS, tourSteps, type Tab } from "./lib/guide"
+import "@fontsource-variable/archivo/wdth.css"
 import "./style.css"
 
+// Cytoscape is the largest dependency: load it only when the graph tab opens.
+const AttackSurfaceGraph = lazy(() => import("./components/AttackSurfaceGraph").then(m => ({ default: m.AttackSurfaceGraph })))
+
+// No scan_id: the offline T1 fixture. A scan_id: the API, and never a silent fallback to the fixture.
 const scanId = new URLSearchParams(location.search).get("scan_id")
 
-function Inventory({ graph }: { graph: Subgraph }) {
+
+function openScan(id: string) {
+  location.assign("?" + new URLSearchParams({ scan_id: id }))
+}
+
+/** The original list-and-detail view: every node with its relationships and evidence IDs. */
+function Relationships({ graph, onSelect }: { graph: Subgraph, onSelect: (id: string) => void }) {
   const [query, search] = useState("")
   const [kind, filter] = useState("")
   const [selected, select] = useState("Subdomain:login.finbank-demo.internal")
@@ -21,52 +42,149 @@ function Inventory({ graph }: { graph: Subgraph }) {
     search("")
     select(id)
   }
-  return <>
-    <header><strong>VigilGraph</strong><span>FinBank Demo</span>
-      <small>{scanId === null ? "Synthetic · T1" : "Stored scan · API"}</small></header>
-    <main>
-      <div className="title"><div><small>Inventory</small><h1>Asset relationships</h1></div>
-        <p>{nodes.length} nodes &nbsp; / &nbsp; {edges.length} relationships<br/>
-        <time>{new Date(graph.generated_at).toLocaleString("en-GB", {timeZone:"UTC"})} UTC</time></p>
+  return <section className="split">
+    <div>
+      <div className="tools">
+        <input type="search" placeholder="Search inventory" aria-label="Search relationships" value={query}
+          onChange={e => search(e.target.value)} />
+        <select aria-label="Filter by type" value={kind} onChange={e => filter(e.target.value)}>
+          <option value="">All types</option>
+          {[...new Set(nodes.map(n => n.label))].sort().map(label => <option key={label}>{label}</option>)}
+        </select>
       </div>
-      {graph.truncated && <p>Partial graph. Some relationships may be missing.</p>}
-      <section>
-        <div className="list">
-          <div className="tools">
-            <input type="search" placeholder="Search inventory" aria-label="Search inventory" value={query}
-              onChange={e => search(e.target.value)} />
-            <select aria-label="Filter by type" value={kind} onChange={e => filter(e.target.value)}>
-              <option value="">All types</option>
-              {[...new Set(nodes.map(n => n.label))].sort().map(label => <option key={label}>{label}</option>)}
-            </select>
-          </div>
-          <nav aria-label="Inventory">
-            {visible.map(n => <button key={n.id} aria-current={current.id === n.id} onClick={() => select(n.id)}>
-              <b>{n.display}</b><span>{n.label}</span></button>)}
-            {!visible.length && <p>{nodes.length ? "No matching items" : "Empty inventory"}</p>}
-          </nav>
+      <nav aria-label="Inventory">
+        {visible.map(n => <button key={n.id} aria-current={current?.id === n.id} onClick={() => select(n.id)}>
+          <b>{n.display}</b><span>{n.label}</span></button>)}
+        {!visible.length && <p className="empty">{nodes.length ? "No matching items." : "Empty inventory."}</p>}
+      </nav>
+    </div>
+    {current ? <article>
+      <span className="label">{current.label}</span><h2>{current.display}</h2>
+      <p className="hint">{current.evidence_status} · {Math.round(current.confidence * 100)}% source confidence</p>
+      <button className="more" onClick={() => onSelect(current.id)}>Open evidence →</button>
+      <h3>Relationships ({links.length})</h3>
+      {links.map(e => {
+        const outgoing = e.source === current.id
+        const target = outgoing ? e.target : e.source
+        const other = nodes.find(n => n.id === target)
+        return <div className="link" key={e.id}>
+          <span className="label">{outgoing ? "Outgoing" : "Incoming"} · {e.type.replaceAll("_", " ").toLowerCase()}</span>
+          <button disabled={!other} onClick={() => navigate(target)}>{other?.display ?? target} →</button>
+          <button className="evidence-link" onClick={() => onSelect(e.id)}>
+            {e.evidence_status} · {e.properties.evidence_ids.length} evidence</button>
         </div>
-        {current ? <article>
-          <small>{current.label}</small><h2>{current.display}</h2>
-          <p>{current.evidence_status} · {Math.round(current.confidence * 100)}% source confidence</p>
-          <details><summary>Evidence IDs</summary><code>{current.properties.evidence_ids.join(" · ") || "Unavailable"}</code></details>
-          <h3>Relationships ({links.length})</h3>
-          {links.map(e => {
-            const outgoing = e.source === current.id
-            const target = outgoing ? e.target : e.source
-            const other = nodes.find(n => n.id === target)
-            return <div className="link" key={e.id}>
-              <small>{outgoing ? "Outgoing" : "Incoming"} · {e.type.replaceAll("_"," ")}</small>
-              <button disabled={!other} onClick={() => navigate(target)}>{other?.display ?? target} →</button>
-              <details><summary>{e.evidence_status} · Evidence IDs</summary>
-                <code>{e.properties.evidence_ids.join(" · ") || "Unavailable"}</code></details>
-            </div>
-          })}
-        </article> : <article>Choose a different filter or clear the search.</article>}
-      </section>
-      {scanId !== null && <Findings scanId={scanId} />}
-      <footer>Scan {graph.scan_id} · {scanId === null ? "Offline fixture" : "Stored scan"}</footer>
-    </main>
+      })}
+    </article> : <article>Choose a different filter or clear the search.</article>}
+  </section>
+}
+
+function Dashboard({ graph }: { graph: Subgraph }) {
+  const [tab, setTab] = useState<Tab>(scanId === null ? "graph" : "overview")
+  const [selected, select] = useState<string | null>(null)
+  const [pathIndex, setPath] = useState<number | null>(null)
+  const [scans, setScans] = useState<ScanItem[]>([])
+  const [overview, setOverview] = useState<Overview>()
+  const [paths, setPaths] = useState<SupplyPath[]>([])
+  const [apiError, setApiError] = useState<string>()
+  const [modeError, setModeError] = useState<string>()
+  const [intro, showIntro] = useState(!introDismissed())
+  const [glossary, showGlossary] = useState(false)
+  const [tourAt, setTourAt] = useState<number | null>(null)
+
+  useEffect(() => {
+    if (scanId === null) return
+    const request = new AbortController()
+    Promise.all([loadScans(request.signal), loadOverview(scanId, request.signal), loadSupplyChain(scanId, request.signal)])
+      .then(([s, o, p]) => { setScans(s); setOverview(o); setPaths(p) })
+      .catch(e => { if (!request.signal.aborted) setApiError(e.message) })
+    return () => request.abort()
+  }, [])
+
+  const steps = useMemo(() => tourSteps(scanId !== null, overview, paths), [overview, paths])
+  // A tour step moves the dashboard: its tab, its highlighted path and its open evidence.
+  useEffect(() => {
+    if (tourAt === null || !steps[tourAt]) return
+    const step = steps[tourAt]
+    setTab(step.tab)
+    if (step.path !== undefined) setPath(step.path)
+    if (step.select !== undefined) select(step.select)
+    const smooth = matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"
+    requestAnimationFrame(() => step.top ? scrollTo({ top: 0, behavior: smooth })
+      : document.querySelector(".tabs")?.scrollIntoView({ block: "start", behavior: smooth }))
+  }, [tourAt, steps])
+
+  const element = selected ? graph.elements.nodes.find(n => n.data.id === selected)?.data
+    ?? graph.elements.edges.find(e => e.data.id === selected)?.data : undefined
+  const shadowHosts = overview?.cmdb_checked ? overview.shadow_hosts : null
+  const taken = new Date(overview?.taken_at ?? graph.generated_at)
+  const lead = overview ? headline(overview, paths) : null
+
+  return <>
+    <header className="top band"><div className="shell">
+      <span className="brand">VigilGraph</span>
+      <span className="org">{overview?.organisation ?? "FinBank Demo"}</span>
+      <div className="head-actions">
+        {scanId === null ? <>
+          <span className="mode-tag">Offline example (T1)</span>
+          <button onClick={() => loadScans(new AbortController().signal).then(list => {
+            const latest = list.find(s => s.status === "completed")
+            if (latest) openScan(latest.scan_id); else setModeError("No completed scan is stored yet.")
+          }).catch(() => setModeError("The API is not reachable. Start the backend (make up) and seed a scan."))}>
+            Use stored scans</button>
+        </> : <>
+          <select className="scan" aria-label="Scan" value={scanId} onChange={e => openScan(e.target.value)}>
+            {!scans.some(s => s.scan_id === scanId) && <option value={scanId}>{scanId}</option>}
+            {scans.map(s => <option key={s.scan_id} value={s.scan_id} disabled={s.status !== "completed"}>
+              {s.taken_at ? new Date(s.taken_at).toLocaleDateString("en-GB", { timeZone: "UTC", day: "numeric", month: "short" }) : "—"}
+              {" "}· {s.mode}{s.status !== "completed" ? ` (${s.status})` : ""} · {s.scan_id.slice(0, 8)}</option>)}
+          </select>
+          <a href="?">Offline example</a>
+        </>}
+        <button onClick={() => { showIntro(false); setTourAt(0) }}>Tour</button>
+        <button onClick={() => showGlossary(true)}>Glossary</button>
+      </div>
+    </div></header>
+    {scanId !== null && <ControlRoomBanner />}
+    {intro && <Intro onTour={() => setTourAt(0)} onClose={() => showIntro(false)} />}
+    <main className="band"><div className="shell">
+      <div className="page-head">
+        <div>
+          <h1>{lead ? lead.title : scanId === null ? "FinBank Demo, the baseline snapshot" : "Attack surface"}</h1>
+          {lead?.deck && <p className="deck">{lead.deck}</p>}
+        </div>
+        <p className="meta">Scan of {taken.toLocaleDateString("en-GB", { timeZone: "UTC", day: "numeric", month: "long", year: "numeric" })}
+          <br />{graph.elements.nodes.length} assets · {graph.elements.edges.length} relationships</p>
+      </div>
+      {graph.truncated && <p className="warn-text">Partial graph. Some relationships may be missing.</p>}
+      {apiError && <p role="alert" className="warn-text">Some scan details could not be loaded: {apiError}</p>}
+      {modeError && <p role="alert" className="warn-text">{modeError}</p>}
+      <div className="tabs" role="tablist">
+        {TABS.map(t => <button key={t.id} role="tab" aria-selected={tab === t.id} disabled={t.api && scanId === null}
+          title={t.api && scanId === null ? "Needs a stored scan" : undefined} onClick={() => setTab(t.id)}>{t.title}</button>)}
+      </div>
+      <TabHelp tab={tab} />
+      <div className={element ? "workspace with-drawer" : "workspace"}>
+        <div className="pane">
+          {tab === "overview" && (overview
+            ? <ExecutiveOverview overview={overview} onChanges={() => setTab("changes")} onFinding={() => setTab("findings")} />
+            : !apiError && <p role="status">Loading overview…</p>)}
+          {tab === "graph" && <Suspense fallback={<p role="status">Loading graph…</p>}>
+            <AttackSurfaceGraph graph={graph} paths={paths} selected={selected} onSelect={select}
+              pathIndex={pathIndex} onPath={setPath} /></Suspense>}
+          {tab === "inventory" && <InventoryTables graph={graph} shadowHosts={shadowHosts} onSelect={select} />}
+          {tab === "relationships" && <Relationships graph={graph} onSelect={select} />}
+          {tab === "changes" && scanId !== null && (scans.length
+            ? <DriftTimeline scans={scans} scanId={scanId} /> : !apiError && <p role="status">Loading scans…</p>)}
+          {tab === "findings" && scanId !== null && <Findings scanId={scanId} />}
+        </div>
+        {element && <EvidenceDrawer element={element} scanId={scanId} onClose={() => select(null)} />}
+      </div>
+    </div></main>
+    <footer className="band"><div className="shell">Scan {graph.scan_id} · {scanId === null
+      ? "Offline example: artifacts and changes need a stored scan" : "Stored scan"}
+      {(overview?.organisation ?? "FinBank Demo") === "FinBank Demo" && " · FinBank Demo is fictional; all its data is synthetic."}</div></footer>
+    {glossary && <Glossary onClose={() => showGlossary(false)} />}
+    {tourAt !== null && <Tour steps={steps} index={tourAt} onIndex={setTourAt} onClose={() => setTourAt(null)} />}
   </>
 }
 
@@ -79,9 +197,15 @@ function App() {
     loadGraph(request.signal, scanId).then(setGraph).catch(() => { if (!request.signal.aborted) fail(true) })
     return () => request.abort()
   }, [attempt])
-  if (failed) return <main role="alert">Could not load {scanId === null ? "the T1 snapshot" : "the requested API scan"}.
-    <button onClick={() => { fail(false); retry(attempt + 1) }}>Retry</button></main>
-  return graph ? <Inventory graph={graph}/> : <main role="status">Loading inventory…</main>
+  if (failed) return <main role="alert" className="state">
+    <h2>Could not load {scanId === null ? "the T1 snapshot" : "this scan"}</h2>
+    <p>{scanId === null ? "The bundled fixture did not load." : <>Scan <code className="inline">{scanId}</code> is unknown,
+      not completed, or the API is not reachable. Stored scans never fall back to the fixture.</>}</p>
+    <div className="state-actions">
+      <button onClick={() => { fail(false); retry(attempt + 1) }}>Retry</button>
+      {scanId !== null && <a href="?">Open the offline fixture</a>}
+    </div></main>
+  return graph ? <Dashboard graph={graph} /> : <main role="status" className="state"><p>Loading…</p></main>
 }
 
-createRoot(document.getElementById("root")!).render(<App/>)
+createRoot(document.getElementById("root")!).render(<App />)
