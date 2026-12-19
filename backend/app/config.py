@@ -6,7 +6,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -40,6 +40,9 @@ class Settings(BaseSettings):
         default=None, description="OpenSSL 3.5+ binary for the PQC probe; default: 'openssl' on PATH."
     )
     verify_max_hosts: int = Field(default=100, gt=0, description="Upper bound on hosts contacted per verify scan.")
+    operator_signing_key_file: Path | None = Field(
+        default=None, description="Ed25519 private key the API uses to sign seed-domain scopes (POST /scope/seed). "
+                                  "Its public key must be in MANIFEST_TRUSTED_KEYS. Unset: seed scans are disabled.")
 
     # Scheduled scans (#18). 0 turns the schedule off. The job scans under the manifest given here, or
     # the twin's signed manifest when blank; mode 'twin' reloads scan_schedule_snapshot.
@@ -60,6 +63,12 @@ class Settings(BaseSettings):
     openrouter_reasoning_model: str = "openai/gpt-5.4"
     groq_model: str = "openai/gpt-oss-20b"
     groq_reasoning_model: str = "openai/gpt-oss-120b"
+
+    @field_validator("passive_replay_dir", "openssl_bin", "operator_signing_key_file", mode="before")
+    @classmethod
+    def _blank_is_unset(cls, value: object) -> object:
+        # `PASSIVE_REPLAY_DIR=` in .env would otherwise become Path("."), which reads as "set".
+        return None if isinstance(value, str) and not value.strip() else value
 
     @property
     def trusted_keys(self) -> list[str]:

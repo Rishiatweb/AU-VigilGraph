@@ -71,6 +71,8 @@ from .scope import (
     ControlRoomState,
     HaltRequest,
     ResumeRequest,
+    SeedScanRequest,
+    SeedScanResponse,
     ManifestUploadResponse,
     ScanMode,
     ScanRecord,

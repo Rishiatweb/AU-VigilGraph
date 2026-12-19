@@ -89,6 +89,28 @@ class SignedManifest(Contract):
     signature: str = Field(description="Base64 signature over manifest.signing_payload().")
 
 
+class SeedScanRequest(Contract):
+    """Start a passive scan from seed domains (#roadmap MVP: seed-to-asset discovery under authorised scope)."""
+
+    seeds: list[str] = Field(min_length=1, max_length=10, description="Registrable domains, one per entry.")
+    organisation: str = Field(min_length=2, max_length=120)
+    authorised_by: str = Field(min_length=2, max_length=120, description="The person attesting the authorisation.")
+    authorisation_reference: str | None = Field(default=None, max_length=200)
+    attest: bool = Field(description="Must be true: the organisation has authorised assessment of these domains.")
+    source: Literal["recorded", "live"] = Field(default="recorded",
+                                               description="recorded: offline demo recording; live: public passive sources.")
+    verify: bool = Field(default=False, description="Also run non-intrusive TLS/HTTP checks on the seed domains.")
+
+
+class SeedScanResponse(Contract):
+    scan_id: str
+    manifest_id: str
+    seeds: list[str]
+    source: str
+    verify: bool
+    expires_at: AwareDatetime
+
+
 class ManifestUploadResponse(Contract):
     manifest_id: str
     verified: bool

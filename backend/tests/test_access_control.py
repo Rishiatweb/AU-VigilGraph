@@ -185,6 +185,8 @@ def test_production_with_tokens_starts(monkeypatch):
     "method, path",
     [
         ("post", "/api/v1/scope/manifest"),
+        # Signs a short-lived scope and launches a passive scan against real domains.
+        ("post", "/api/v1/scope/seed"),
         ("post", "/api/v1/scans/trigger"),
         ("post", "/api/v1/control-room/halt"),
         ("post", "/api/v1/control-room/resume"),

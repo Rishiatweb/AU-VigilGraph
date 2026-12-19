@@ -15,6 +15,7 @@ from typing import Any
 import psycopg
 from psycopg.types.json import Json, Jsonb
 
+from app.layer0_governance.control_room import CONTROL_HALT, CONTROL_RESUME
 from app.schemas import (
     ControlRoomState,
     EvidenceRecord,
@@ -26,14 +27,16 @@ from app.schemas import (
     content_hash,
 )
 
-from app.layer0_governance.control_room import CONTROL_HALT, CONTROL_RESUME
-
 from .evidence_payload import EvidenceIntegrityError as EvidenceIntegrityError
 from .evidence_payload import needs_original_json, verified_payload
 
 
 class ObservationConflictError(ValueError):
     """An observation_id was reused for an observation with different content."""
+
+
+class ApprovalAlreadyUsed(ValueError):
+    """A signed suppression already has a committed audit receipt."""
 
 
 def observation_hash(obs: Observation) -> str:
@@ -44,6 +47,14 @@ def observation_hash(obs: Observation) -> str:
 _MIGRATIONS = (
     "ALTER TABLE observations ADD COLUMN IF NOT EXISTS observation_hash CHAR(64)",
     "ALTER TABLE evidence ADD COLUMN IF NOT EXISTS payload_json JSON",
+    # Keep the first receipt even if older versions logged a signature more than once.
+    """CREATE TABLE IF NOT EXISTS consumed_signoffs (
+           signoff_id TEXT PRIMARY KEY, audit_id BIGINT NOT NULL REFERENCES audit_log(audit_id)
+       )""",
+    """INSERT INTO consumed_signoffs (signoff_id, audit_id)
+       SELECT detail->>'signoff_id', MIN(audit_id) FROM audit_log
+       WHERE action = 'finding.suppress' AND detail->>'signoff_id' IS NOT NULL
+       GROUP BY detail->>'signoff_id' ON CONFLICT DO NOTHING""",
 )
 
 
@@ -91,7 +102,11 @@ class EvidenceStore:
                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                    ON CONFLICT (scan_id) DO UPDATE
                    SET status = EXCLUDED.status, finished_at = EXCLUDED.finished_at,
-                       observation_count = EXCLUDED.observation_count, error = EXCLUDED.error""",
+                       observation_count = EXCLUDED.observation_count, error = EXCLUDED.error,
+                       -- A scan registered before collection gets its snapshot details when its batch is stored.
+                       snapshot_id = COALESCE(EXCLUDED.snapshot_id, scans.snapshot_id),
+                       organisation = COALESCE(EXCLUDED.organisation, scans.organisation),
+                       taken_at = COALESCE(EXCLUDED.taken_at, scans.taken_at)""",
                 (
                     scan.scan_id, scan.manifest_id, str(scan.mode), str(scan.status),
                     batch.snapshot_id if batch else None, batch.organisation if batch else None,
@@ -178,11 +193,11 @@ class EvidenceStore:
         """Every stored scan, newest snapshot first (scans without a snapshot time by start time)."""
         with self._connect() as conn:
             rows = conn.execute(
-                """SELECT scan_id, status, mode, organisation, taken_at, started_at, observation_count FROM scans
+                """SELECT scan_id, status, mode, organisation, taken_at, started_at, observation_count, error FROM scans
                    ORDER BY COALESCE(taken_at, started_at) DESC NULLS LAST, scan_id"""
             ).fetchall()
         return [ScanListItem(scan_id=r[0], status=r[1], mode=r[2], organisation=r[3], taken_at=r[4], started_at=r[5],
-                             observation_count=r[6] or 0) for r in rows]
+                             observation_count=r[6] or 0, error=r[7]) for r in rows]
 
     def scan_status(self, scan_id: str) -> str | None:
         """The stored scan status (queued, running, completed, failed, halted), or None if unknown."""
@@ -240,6 +255,17 @@ class EvidenceStore:
                 "INSERT INTO audit_log (actor, action, target, detail) VALUES (%s, %s, %s, %s) RETURNING audit_id",
                 (actor, action, target, Jsonb(json.loads(json.dumps(detail or {}, default=str)))),
             ).fetchone()
+            if action == "finding.suppress":
+                signoff_id = (detail or {}).get("signoff_id")
+                if not isinstance(signoff_id, str) or not signoff_id:
+                    raise ValueError("Suppression requires a signoff ID")
+                # A concurrent loser rolls back its audit insert in this same transaction.
+                claimed = conn.execute(
+                    """INSERT INTO consumed_signoffs (signoff_id, audit_id) VALUES (%s, %s)
+                       ON CONFLICT (signoff_id) DO NOTHING""", (signoff_id, row[0]),
+                )
+                if claimed.rowcount != 1:
+                    raise ApprovalAlreadyUsed("Analyst approval already used")
             return row[0]
 
     def last_control_state(self) -> ControlRoomState | None:
@@ -256,7 +282,9 @@ class EvidenceStore:
 
         ``keep_audit`` keeps the audit log, and with it the Control Room history: a reset must not
         lift a halt. Tests wipe it to start from a clean state."""
-        tables = "findings, observations, evidence, scans, manifests" + ("" if keep_audit else ", audit_log")
+        tables = "findings, observations, evidence, scans, manifests"
+        if not keep_audit:
+            tables += ", consumed_signoffs, audit_log"
         with self._connect() as conn:
             conn.execute(f"TRUNCATE {tables} RESTART IDENTITY")
 

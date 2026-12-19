@@ -202,3 +202,4 @@ class ScanListItem(Contract):
     taken_at: AwareDatetime | None = None
     started_at: AwareDatetime | None = None
     observation_count: int = 0
+    error: str | None = None

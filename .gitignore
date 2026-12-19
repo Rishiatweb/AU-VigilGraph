@@ -1,6 +1,7 @@
 __pycache__/
 *.pyc
 .pytest_cache/
+/artifacts/
 
 # Private signing keys
 *.key

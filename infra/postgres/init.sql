@@ -84,6 +84,12 @@ CREATE TABLE IF NOT EXISTS audit_log (
     detail          JSONB       NOT NULL DEFAULT '{}'
 );
 
+-- One durable receipt per analyst signature, including across process restarts.
+CREATE TABLE IF NOT EXISTS consumed_signoffs (
+    signoff_id TEXT PRIMARY KEY,
+    audit_id   BIGINT NOT NULL REFERENCES audit_log(audit_id)
+);
+
 CREATE OR REPLACE FUNCTION refuse_change() RETURNS trigger AS $$
 BEGIN
     RAISE EXCEPTION '% is append-only', TG_TABLE_NAME;
