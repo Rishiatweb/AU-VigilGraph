@@ -1,0 +1,145 @@
+split,group,host,title,header,truth,case_type
+train,alder,pay,Online banking,,Production,v1
+train,birch,login,Secure sign in,production,Production,v1
+train,cedar,accounts,Accounts,,Production,v1
+train,elm,prod-api,Customer gateway,,Production,v1
+train,forest,banking,Welcome to online banking,,Production,v1
+train,alder,portal,Customer area,prod,Production,v1
+train,alder,uat-portal,Portal,,UAT,v1
+train,birch,staging,Customer gateway,,UAT,v1
+train,cedar,acceptance,Acceptance review,uat,UAT,v1
+train,elm,stg-pay,Payment acceptance,,UAT,v1
+train,forest,review,Acceptance portal,,UAT,v1
+train,birch,cards-uat,Release candidate,,UAT,v1
+train,alder,qa-api,Quality lab,,QA,v1
+train,birch,qa,Regression console,,QA,v1
+train,cedar,quality,Quality control,qa,QA,v1
+train,elm,checks,Quality lab,,QA,v1
+train,forest,qa-bank,Verification suite,,QA,v1
+train,cedar,qa2,Integration review,,QA,v1
+train,alder,dev-api,Developer workspace,,Development,v1
+train,birch,preview,Build preview,,Development,v1
+train,cedar,build,Developer portal,dev,Development,v1
+train,elm,dev-internal,Build server,,Development,v1
+train,forest,builds,Developer workspace,,Development,v1
+train,alder,preview-cards,New build,,Development,v1
+train,alder,test,Test service,,Testing,v1
+train,birch,test-pay,Payment harness,,Testing,v1
+train,cedar,checks,Automated test,testing,Testing,v1
+train,elm,runner,Integration harness,,Testing,v1
+train,forest,testing,Automated checks,,Testing,v1
+train,cedar,test2,Runner,,Testing,v1
+train,alder,sandbox,Partner playground,,Sandbox,v1
+train,birch,sandbox-portal,Developer playground,,Sandbox,v1
+train,cedar,trial,Try the API,sandbox,Sandbox,v1
+train,elm,playground,Partner trials,,Sandbox,v1
+train,forest,sandbox-bank,Trial,,Sandbox,v1
+train,birch,demo,Partner demo,sandbox,Sandbox,v1
+test,maple,transfers,Make a transfer,,Production,v1
+test,willow,login,Customer sign in,,Production,v1
+test,maple,prod-online,Online services,,Production,v1
+test,willow,uat-cards,Cards portal,,UAT,v1
+test,maple,acceptance-pay,Acceptance payments,,UAT,v1
+test,willow,pilot,Sign in,staging,UAT,v1
+test,maple,qa-loan,Loan quality,,QA,v1
+test,willow,quality-pay,Quality review,,QA,v1
+test,maple,verification,Checks,qa,QA,v1
+test,willow,dev-loans,Workspace,,Development,v1
+test,maple,build-apps,Developer builds,,Development,v1
+test,willow,portal-preview,Web portal,,Development,v1
+test,maple,test-auth,Sign in,,Testing,v1
+test,willow,runner-cards,Automated harness,,Testing,v1
+test,maple,check,Test checkout,uat,Testing,v1
+test,willow,sandbox-api,Trial API,,Sandbox,v1
+test,maple,playground,Developer demos,,Sandbox,v1
+test,willow,trial-payments,Partner testing,sandbox,Sandbox,v1
+train,hazel,banking,Online banking,,Production,plain_production
+train,hazel,demo,Book a demo with our team,,Production,production_with_test_word
+train,hazel,developers,Developer docs: try the sandbox,,Production,production_docs_mention_sandbox
+train,hazel,prod-mirror,Online banking,uat,UAT,uat_renamed_or_header
+train,hazel,uat-online,Online services,,UAT,uat_name
+train,hazel,app-review,Release review,qa,QA,qa
+train,hazel,dev-portal,Workspace,,Development,development
+train,hazel,e2e,Automated runner,testing,Testing,testing
+train,hazel,sandbox-api,Partner playground,,Sandbox,sandbox
+train,juniper,login,Secure sign in,production,Production,plain_production
+train,juniper,test-drive,Test drive our new card,,Production,production_with_test_word
+train,juniper,api-docs,API reference and sandbox keys,,Production,production_docs_mention_sandbox
+train,juniper,portal-new,Customer portal,uat,UAT,uat_renamed_or_header
+train,juniper,staging-pay,Payments,,UAT,uat_name
+train,juniper,qa-mobile,Mobile API,,QA,qa
+train,juniper,build-7,Development build,,Development,development
+train,juniper,perf,Load test harness,,Testing,testing
+train,juniper,api-play,API playground,sandbox,Sandbox,sandbox
+train,larch,banking,Online banking,,Production,plain_production
+train,larch,demo,Book a demo with our team,,Production,production_with_test_word
+train,larch,developers,Developer docs: try the sandbox,,Production,production_docs_mention_sandbox
+train,larch,prod-mirror,Online banking,uat,UAT,uat_renamed_or_header
+train,larch,uat-online,Online services,,UAT,uat_name
+train,larch,app-review,Release review,qa,QA,qa
+train,larch,dev-portal,Workspace,,Development,development
+train,larch,e2e,Automated runner,testing,Testing,testing
+train,larch,sandbox-api,Partner playground,,Sandbox,sandbox
+train,oak,login,Secure sign in,production,Production,plain_production
+train,oak,test-drive,Test drive our new card,,Production,production_with_test_word
+train,oak,api-docs,API reference and sandbox keys,,Production,production_docs_mention_sandbox
+train,oak,portal-new,Customer portal,uat,UAT,uat_renamed_or_header
+train,oak,staging-pay,Payments,,UAT,uat_name
+train,oak,qa-mobile,Mobile API,,QA,qa
+train,oak,build-7,Development build,,Development,development
+train,oak,perf,Load test harness,,Testing,testing
+train,oak,api-play,API playground,sandbox,Sandbox,sandbox
+train,spruce,banking,Online banking,,Production,plain_production
+train,spruce,demo,Book a demo with our team,,Production,production_with_test_word
+train,spruce,developers,Developer docs: try the sandbox,,Production,production_docs_mention_sandbox
+train,spruce,prod-mirror,Online banking,uat,UAT,uat_renamed_or_header
+train,spruce,uat-online,Online services,,UAT,uat_name
+train,spruce,app-review,Release review,qa,QA,qa
+train,spruce,dev-portal,Workspace,,Development,development
+train,spruce,e2e,Automated runner,testing,Testing,testing
+train,spruce,sandbox-api,Partner playground,,Sandbox,sandbox
+train,yew,login,Secure sign in,production,Production,plain_production
+train,yew,test-drive,Test drive our new card,,Production,production_with_test_word
+train,yew,api-docs,API reference and sandbox keys,,Production,production_docs_mention_sandbox
+train,yew,portal-new,Customer portal,uat,UAT,uat_renamed_or_header
+train,yew,staging-pay,Payments,,UAT,uat_name
+train,yew,qa-mobile,Mobile API,,QA,qa
+train,yew,build-7,Development build,,Development,development
+train,yew,perf,Load test harness,,Testing,testing
+train,yew,api-play,API playground,sandbox,Sandbox,sandbox
+test,linden,statements,Your statements,,Production,plain_production
+test,linden,demo-day,Join our demo day,,Production,production_with_test_word
+test,linden,devhub,Get sandbox credentials,,Production,production_docs_mention_sandbox
+test,linden,prod-copy,Account overview,staging,UAT,uat_renamed_or_header
+test,linden,acceptance-cards,Card services,,UAT,uat_name
+test,linden,verify,Quality checks,qa,QA,qa
+test,linden,dev-cards,Feature branch,,Development,development
+test,linden,smoke,Smoke tests,testing,Testing,testing
+test,linden,sandbox-pay,Try payments,,Sandbox,sandbox
+test,poplar,signin,Customer access,prod,Production,plain_production
+test,poplar,testimonials,What customers say,,Production,production_with_test_word
+test,poplar,reference,Sandbox and live endpoints,,Production,production_docs_mention_sandbox
+test,poplar,next,Online services,uat,UAT,uat_renamed_or_header
+test,poplar,stg-loans,Loan applications,,UAT,uat_name
+test,poplar,qa-web,Web regression,,QA,qa
+test,poplar,nightly,Nightly build,dev,Development,development
+test,poplar,load,Performance harness,,Testing,testing
+test,poplar,try-api,Developer trial,sandbox,Sandbox,sandbox
+test,rowan,statements,Your statements,,Production,plain_production
+test,rowan,demo-day,Join our demo day,,Production,production_with_test_word
+test,rowan,devhub,Get sandbox credentials,,Production,production_docs_mention_sandbox
+test,rowan,prod-copy,Account overview,staging,UAT,uat_renamed_or_header
+test,rowan,acceptance-cards,Card services,,UAT,uat_name
+test,rowan,verify,Quality checks,qa,QA,qa
+test,rowan,dev-cards,Feature branch,,Development,development
+test,rowan,smoke,Smoke tests,testing,Testing,testing
+test,rowan,sandbox-pay,Try payments,,Sandbox,sandbox
+test,sorrel,signin,Customer access,prod,Production,plain_production
+test,sorrel,testimonials,What customers say,,Production,production_with_test_word
+test,sorrel,reference,Sandbox and live endpoints,,Production,production_docs_mention_sandbox
+test,sorrel,next,Online services,uat,UAT,uat_renamed_or_header
+test,sorrel,stg-loans,Loan applications,,UAT,uat_name
+test,sorrel,qa-web,Web regression,,QA,qa
+test,sorrel,nightly,Nightly build,dev,Development,development
+test,sorrel,load,Performance harness,,Testing,testing
+test,sorrel,try-api,Developer trial,sandbox,Sandbox,sandbox
