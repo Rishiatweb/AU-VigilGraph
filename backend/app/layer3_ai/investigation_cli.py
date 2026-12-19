@@ -19,6 +19,13 @@ from app.layer3_ai.investigation_errors import InvestigationFailure
 from app.layer3_ai.investigation_agent import Decision
 from app.layer3_ai.investigation_provider import ProviderAdapter
 
+_CODEX_DISABLED_FEATURES = (
+    "shell_tool", "browser_use", "in_app_browser", "computer_use", "image_generation",
+    "apps", "enable_mcp_apps", "plugins", "plugin_hooks", "multi_agent", "multi_agent_v2",
+    "tool_search", "tool_search_always_defer_mcp_tools", "skill_mcp_dependency_install",
+    "web_search_cached", "web_search_request",
+)
+
 
 class LocalAgentAdapter:
     def __init__(self, name: str, room, audit, *, executable: str | None = None, timeout: float = 120,
@@ -73,10 +80,12 @@ class LocalAgentAdapter:
         if self.name == "codex":
             schema_file = Path(workdir) / "decision.schema.json"
             schema_file.write_text(json.dumps(context["decision_schema"]), encoding="utf-8")
-            return self._command("--ask-for-approval", "never", "--disable", "shell_tool", "--disable",
-                                 "web_search", "--disable", "apps", "--disable", "multi_agent", "exec", "-",
-                                 "--skip-git-repo-check", "--sandbox", "read-only", "--ephemeral",
-                                 "--ignore-user-config", "--output-schema", str(schema_file), "-C", workdir)
+            args = ["--ask-for-approval", "never"]
+            for feature in _CODEX_DISABLED_FEATURES:
+                args.extend(("--disable", feature))
+            args.extend(("exec", "-", "--skip-git-repo-check", "--sandbox", "read-only", "--ephemeral",
+                         "--ignore-user-config", "--output-schema", str(schema_file), "-C", workdir))
+            return self._command(*args)
         return self._command("--print", "--safe-mode", "--tools", "", "--strict-mcp-config",
                              "--mcp-config", "{}", "--no-session-persistence", "--permission-mode", "dontAsk",
                              "--permission-prompts", "none", "--output-format", "json", "--json-schema",

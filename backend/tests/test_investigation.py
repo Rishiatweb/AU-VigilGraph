@@ -489,7 +489,11 @@ def test_local_cli_agents_have_all_general_purpose_tools_disabled(tmp_path):
     codex = LocalAgentAdapter("codex", ControlRoom(), lambda *args: None, executable="codex")
     codex_args = codex._arguments(context, str(tmp_path))
     assert "--sandbox" in codex_args and codex_args[codex_args.index("--sandbox") + 1] == "read-only"
-    assert all(feature in codex_args for feature in ("shell_tool", "web_search", "apps", "multi_agent"))
+    assert all(feature in codex_args for feature in (
+        "shell_tool", "browser_use", "in_app_browser", "computer_use", "apps", "multi_agent",
+        "plugins", "tool_search", "web_search_cached", "web_search_request",
+    ))
+    assert "web_search" not in codex_args
 
     claude = LocalAgentAdapter("claude", ControlRoom(), lambda *args: None, executable="claude")
     claude_args = claude._arguments(context, str(tmp_path))
