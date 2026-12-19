@@ -29,10 +29,11 @@ _CODEX_DISABLED_FEATURES = (
 
 class LocalAgentAdapter:
     def __init__(self, name: str, room, audit, *, executable: str | None = None, timeout: float = 120,
-                 canaries=None):
+                 canaries=None, capture_diagnostic: bool = False):
         if name not in {"codex", "claude"}:
             raise ValueError("Supported local agents are codex and claude")
         self.name, self.room, self.audit, self.timeout = name, room, audit, timeout
+        self.capture_diagnostic = capture_diagnostic
         self.executable = executable or shutil.which(name)
         self.identity = {"agent": name, "version": None}
         self.canaries = canaries or get_settings().llm_canaries
@@ -220,7 +221,10 @@ class LocalAgentAdapter:
             failure_code = self._failure_code(output, diagnostic)
             self.audit("llm", "investigation.local_failure", self.name,
                        {"returncode": process.returncode, "failure_code": failure_code})
-            raise InvestigationFailure(failure_code)
+            diagnostic_text = None
+            if self.capture_diagnostic:
+                diagnostic_text = (diagnostic + output).decode("utf-8", errors="replace")[:8192]
+            raise InvestigationFailure(failure_code, diagnostic=diagnostic_text)
         if len(output) > 65536:
             raise ValueError("Local agent response exceeds budget")
         text = output.decode("utf-8").strip()

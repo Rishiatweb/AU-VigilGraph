@@ -199,6 +199,14 @@ def test_export_preserves_runs_and_distinguishes_baseline_from_agent(session, tm
     assert "reports.json" in failed_meta["files"]
     assert json.loads((failed_folder / "reports.json").read_text())["causal_assessment"]
 
+    diagnostic_folder = tmp_path / "failed-agent-diagnostic"
+    diagnostic_failure = InvestigationFailure("agent_failed", diagnostic="local cli diagnostic")
+    export_run(diagnostic_folder, session, failure=diagnostic_failure)
+    diagnostic_meta = json.loads((diagnostic_folder / "run.json").read_text())
+    assert "cli-diagnostic.txt" in diagnostic_meta["files"]
+    assert diagnostic_meta["sha256"]["cli-diagnostic.txt"] == hashlib.sha256(
+        (diagnostic_folder / "cli-diagnostic.txt").read_bytes()).hexdigest()
+
 
 def test_provider_projection_keeps_graph_shape_but_removes_asset_keys_and_raw_evidence(session):
     inventory = session.call(ToolCall(tool="inventory"))
@@ -494,6 +502,21 @@ def test_local_cli_adapter_runs_schema_limited_response_and_bounds_output():
     with pytest.raises(InvestigationFailure) as failure:
         asyncio.run(too_large(context))
     assert failure.value.failure_code == "response_too_large"
+
+    failed_cli = LocalAgentAdapter("codex", ControlRoom(), lambda *args: None, executable=sys.executable,
+                                   capture_diagnostic=True)
+    failed_cli._arguments = lambda _context, _workdir: [sys.executable, "-c",
+                                                       "import sys;sys.stderr.write('synthetic cli error');sys.exit(1)"]
+    with pytest.raises(InvestigationFailure) as failure:
+        asyncio.run(failed_cli(context))
+    assert failure.value.failure_code == "agent_failed"
+    assert failure.value.diagnostic == "synthetic cli error"
+
+    no_capture = LocalAgentAdapter("codex", ControlRoom(), lambda *args: None, executable=sys.executable)
+    no_capture._arguments = failed_cli._arguments
+    with pytest.raises(InvestigationFailure) as failure:
+        asyncio.run(no_capture(context))
+    assert failure.value.diagnostic is None
 
 
 def test_local_cli_agents_have_all_general_purpose_tools_disabled(tmp_path):

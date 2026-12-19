@@ -13,6 +13,9 @@ def export_run(directory: Path, session, *, reports=None, agent_result=None, run
         payloads["reports.json"] = reports
     if agent_result is not None:
         payloads["agent.json"] = agent_result
+    diagnostic = getattr(failure, "diagnostic", None) if failure else None
+    if isinstance(diagnostic, str) and diagnostic:
+        payloads["cli-diagnostic.txt"] = diagnostic
     payloads["run.json"] = {
         "version": "investigation-run/1",
         "exported_at": datetime.now(timezone.utc).isoformat(),

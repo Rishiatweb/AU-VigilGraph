@@ -40,6 +40,8 @@ def _parser():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--snapshot", choices=("t1", "t2"), default="t1")
     parser.add_argument("--agent", choices=("none", "codex", "claude", "openrouter", "groq"), required=True)
+    parser.add_argument("--capture-cli-diagnostics", action="store_true",
+                        help="Save up to 8 KiB of local CLI stderr/stdout on failure; may contain sensitive details")
     parser.add_argument("--out", type=Path, required=True, help="New local directory; existing paths are refused")
     return parser
 
@@ -64,7 +66,8 @@ async def _run(args) -> int:
                           "tool_calls": session.calls, "artifact_dir": str(args.out)}, indent=2))
         return 0
     if args.agent in {"codex", "claude"}:
-        adapter = LocalAgentAdapter(args.agent, room, audit)
+        adapter = LocalAgentAdapter(args.agent, room, audit,
+                                    capture_diagnostic=args.capture_cli_diagnostics)
     else:
         settings = get_settings().model_copy(update={"llm_enabled": True, "llm_provider": args.agent})
         adapter = ProviderAdapter(settings, room, audit)

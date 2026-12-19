@@ -2,6 +2,7 @@
 
 
 class InvestigationFailure(RuntimeError):
-    def __init__(self, failure_code: str):
+    def __init__(self, failure_code: str, *, diagnostic: str | None = None):
         self.failure_code = failure_code
+        self.diagnostic = diagnostic
         super().__init__(failure_code)
