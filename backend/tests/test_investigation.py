@@ -526,9 +526,17 @@ def test_local_cli_agents_have_all_general_purpose_tools_disabled(tmp_path):
     assert "--sandbox" in codex_args and codex_args[codex_args.index("--sandbox") + 1] == "read-only"
     assert all(feature in codex_args for feature in (
         "shell_tool", "browser_use", "in_app_browser", "computer_use", "apps", "multi_agent",
-        "plugins", "tool_search", "web_search_cached", "web_search_request",
+        "plugins", "tool_search",
     ))
-    assert "web_search" not in codex_args
+    # Codex 0.179 deprecated these two and turned web search on by default, so disabling the
+    # features no longer disables the tool. The config override is what actually closes it.
+    assert "web_search_cached" not in codex_args and "web_search_request" not in codex_args
+    assert 'web_search="disabled"' in codex_args
+    # The top-level --ask-for-approval is not applied to an exec run; without this override the
+    # banner reports approval: on-request and the run rejects its own approval requests.
+    assert 'approval_policy="never"' in codex_args
+    assert "--ask-for-approval" not in codex_args
+    assert codex_args[codex_args.index("exec") + 1] == "-"
 
     claude = LocalAgentAdapter("claude", ControlRoom(), lambda *args: None, executable="claude")
     claude_args = claude._arguments(context, str(tmp_path))
@@ -544,7 +552,65 @@ def test_local_cli_agents_have_all_general_purpose_tools_disabled(tmp_path):
     (b"503 service unavailable", "provider_unavailable"),
     (b"400 invalid_request_error", "provider_request_rejected"),
     (b"unknown variant in config", "cli_configuration_error"),
+    (b"ERROR: Your workspace is out of credits.", "quota_exhausted"),
     (b"unknown process failure", "agent_failed"),
 ])
 def test_local_cli_failures_are_reduced_to_safe_actionable_codes(diagnostic, expected):
     assert LocalAgentAdapter._failure_code(b"", diagnostic) == expected
+
+
+#: Codex echoes the whole prompt to stderr before failing. The prompt carries the decision
+#: schema and the word "rejects", which the classifier used to match instead of the error.
+_PROMPT_ECHO = b"\n".join((
+    b"user",
+    b"Return exactly one JSON decision matching the supplied schema.",
+    b"Decision schema: {...}",
+    b"WARNING: codex exec runs non-interactively and immediately rejects approval requests.",
+    b"",
+))
+
+
+@pytest.mark.parametrize(("error_line", "expected"), [
+    (b"ERROR: Your workspace is out of credits. Ask your workspace owner to refill.", "quota_exhausted"),
+    (b'ERROR: {"code":"model_not_found"}', "model_unavailable"),
+    (b"ERROR: not logged in", "authentication_required"),
+    (b"error: unexpected argument '--nope'", "cli_configuration_error"),
+])
+def test_failure_codes_classify_the_error_not_the_echoed_prompt(error_line, expected):
+    assert LocalAgentAdapter._failure_code(b"", _PROMPT_ECHO + error_line) == expected
+
+
+def test_failure_signal_falls_back_to_the_tail_when_no_error_line_is_printed():
+    """A CLI that fails without an ERROR: line still gets classified on its last words."""
+    assert LocalAgentAdapter._failure_code(b"", _PROMPT_ECHO + b"something odd at the end") == "agent_failed"
+    assert "out of credits" in LocalAgentAdapter._error_signal(b"", b"x" * 5000 + b"out of credits")
+
+
+class _FakeStream:
+    """Yields the payload in small chunks, like a real subprocess pipe."""
+
+    def __init__(self, payload: bytes, chunk: int = 2048):
+        self._payload, self._chunk, self._at = payload, chunk, 0
+
+    async def read(self, _n: int) -> bytes:
+        piece = self._payload[self._at:self._at + self._chunk]
+        self._at += len(piece)
+        return piece
+
+
+@pytest.mark.anyio
+async def test_diagnostic_keeps_the_tail_so_the_error_survives_the_prompt_echo():
+    """Codex echoes the whole prompt first and fails last; the head is the useless part."""
+    echo = b"E" * 40000
+    error = b"ERROR: Your workspace is out of credits. Ask your workspace owner to refill."
+    captured = await LocalAgentAdapter._read_diagnostic(_FakeStream(echo + error))
+
+    assert len(captured) == 8192
+    assert captured.endswith(error)
+    assert LocalAgentAdapter._failure_code(b"", captured) == "quota_exhausted"
+
+
+@pytest.mark.anyio
+async def test_diagnostic_drains_a_short_stream_whole():
+    payload = b"ERROR: not logged in"
+    assert await LocalAgentAdapter._read_diagnostic(_FakeStream(payload)) == payload

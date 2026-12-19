@@ -23,7 +23,21 @@ _CODEX_DISABLED_FEATURES = (
     "shell_tool", "browser_use", "in_app_browser", "computer_use", "image_generation",
     "apps", "enable_mcp_apps", "plugins", "plugin_hooks", "multi_agent", "multi_agent_v2",
     "tool_search", "tool_search_always_defer_mcp_tools", "skill_mcp_dependency_install",
-    "web_search_cached", "web_search_request",
+)
+
+#: Settings Codex only honours as config overrides on the `exec` subcommand.
+#:
+#: ``approval_policy``: the top-level ``--ask-for-approval never`` is not applied to an
+#: ``exec`` run by Codex 0.179 -- the banner still reports ``approval: on-request`` and the
+#: run then rejects its own approval requests. Setting it here restores ``approval: never``.
+#:
+#: ``web_search``: the ``web_search_cached`` and ``web_search_request`` feature flags are
+#: deprecated and web search is now enabled by default, so disabling those features no longer
+#: disables the tool. This is the containment-relevant one: without it the agent keeps a live
+#: web tool, which breaks the no-external-tools guarantee this adapter exists to provide.
+_CODEX_CONFIG_OVERRIDES = (
+    'approval_policy="never"',
+    'web_search="disabled"',
 )
 
 
@@ -81,10 +95,12 @@ class LocalAgentAdapter:
         if self.name == "codex":
             schema_file = Path(workdir) / "decision.schema.json"
             schema_file.write_text(json.dumps(context["decision_schema"]), encoding="utf-8")
-            args = ["--ask-for-approval", "never"]
+            args = ["exec", "-"]
             for feature in _CODEX_DISABLED_FEATURES:
                 args.extend(("--disable", feature))
-            args.extend(("exec", "-", "--skip-git-repo-check", "--sandbox", "read-only", "--ephemeral",
+            for override in _CODEX_CONFIG_OVERRIDES:
+                args.extend(("-c", override))
+            args.extend(("--skip-git-repo-check", "--sandbox", "read-only", "--ephemeral",
                          "--ignore-user-config", "--output-schema", str(schema_file), "-C", workdir))
             return self._command(*args)
         return self._command("--print", "--safe-mode", "--tools", "", "--strict-mcp-config",
@@ -120,18 +136,43 @@ class LocalAgentAdapter:
 
     @staticmethod
     async def _read_diagnostic(stream, limit=8192):
+        """Keep the last ``limit`` bytes of the stream, not the first.
+
+        Codex echoes the entire prompt to stderr before it runs and prints the failure at the
+        very end, and the prompt alone exceeds this budget. Retaining the head therefore threw
+        away every error message and left the classifier reading the instructions: an
+        out-of-credits run was reported as ``agent_failed``. The stream is still drained in
+        full so the child process never blocks on a full pipe.
+        """
         captured = bytearray()
         while chunk := await stream.read(2048):
-            if len(captured) < limit:
-                captured.extend(chunk[:limit - len(captured)])
+            captured.extend(chunk)
+            if len(captured) > limit:
+                del captured[:len(captured) - limit]
         return bytes(captured)
 
     @staticmethod
+    def _error_signal(output, diagnostic):
+        """The part of the CLI's output that describes the failure.
+
+        Codex echoes the whole prompt to stderr before it fails, and that prompt contains
+        the decision schema and the word "reject". Classifying over the raw stream therefore
+        matched the instructions rather than the error -- an out-of-credits failure came back
+        as `schema_rejected`. Prefer explicit error lines, and fall back to the tail, which is
+        where a CLI puts its last word.
+        """
+        text = (diagnostic + output).decode("utf-8", errors="replace")
+        lines = [line for line in text.splitlines()
+                 if line.lstrip().casefold().startswith(("error", "fatal", "panic"))]
+        joined = "\n".join(lines)
+        return (joined if lines else text[-2000:]).casefold()
+
+    @staticmethod
     def _failure_code(output, diagnostic):
-        text = (diagnostic + output).decode("utf-8", errors="replace").casefold()
+        text = LocalAgentAdapter._error_signal(output, diagnostic)
         if "429" in text or "rate limit" in text or "rate_limit" in text or "too many requests" in text:
             return "rate_limited"
-        if "quota" in text or "billing" in text or "insufficient credit" in text:
+        if "quota" in text or "billing" in text or "credit" in text:
             return "quota_exhausted"
         if "529" in text or "overloaded_error" in text or "overloaded" in text:
             return "provider_overloaded"
@@ -150,7 +191,13 @@ class LocalAgentAdapter:
         if "unexpected argument" in text or "unknown option" in text or "usage:" in text \
                 or "unknown variant" in text or "configuration error" in text:
             return "cli_configuration_error"
-        if "schema" in text and ("invalid" in text or "unsupported" in text or "reject" in text):
+        # Specific phrases only. "schema" plus a loose "reject"/"invalid" also matched the
+        # echoed prompt (which carries the decision schema) and the approval warning
+        # ("immediately rejects approval requests"), so real failures were mislabelled.
+        if any(marker in text for marker in (
+            "invalid schema", "schema is invalid", "unsupported schema", "invalid json schema",
+            "schema validation", "output-schema", "does not match the schema",
+        )):
             return "schema_rejected"
         return "agent_failed"
 
@@ -223,7 +270,8 @@ class LocalAgentAdapter:
                        {"returncode": process.returncode, "failure_code": failure_code})
             diagnostic_text = None
             if self.capture_diagnostic:
-                diagnostic_text = (diagnostic + output).decode("utf-8", errors="replace")[:8192]
+                # Tail, not head: Codex echoes the prompt first and fails last.
+                diagnostic_text = (diagnostic + output).decode("utf-8", errors="replace")[-8192:]
             raise InvestigationFailure(failure_code, diagnostic=diagnostic_text)
         if len(output) > 65536:
             raise ValueError("Local agent response exceeds budget")
