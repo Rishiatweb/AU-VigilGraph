@@ -1,0 +1,206 @@
+{
+  "synthetic": true,
+  "benchmark_version": "v1",
+  "attribution_and_environment": {
+    "data_version": "v2",
+    "scikit_learn": "1.8.0",
+    "ownership": {
+      "test_cases": 48,
+      "train_cases": 78,
+      "repeated_feature_vectors": 26,
+      "methods": {
+        "rules": {
+          "abstentions": 24,
+          "errors": 0,
+          "precision": 1.0,
+          "recall": 0.7083,
+          "false_positive_owned": 0,
+          "false_negative_owned": 7
+        },
+        "trained": {
+          "abstentions": 4,
+          "errors": 2,
+          "precision": 0.9545,
+          "recall": 0.875,
+          "false_positive_owned": 1,
+          "false_negative_owned": 3
+        },
+        "assisted": {
+          "abstentions": 3,
+          "errors": 2,
+          "precision": 0.9545,
+          "recall": 0.875,
+          "false_positive_owned": 1,
+          "false_negative_owned": 3
+        }
+      }
+    },
+    "environment": {
+      "test_cases": 54,
+      "train_cases": 90,
+      "repeated_feature_vectors": 0,
+      "methods": {
+        "rules": {
+          "abstentions": 4,
+          "errors": 13,
+          "macro_f1": 0.7343
+        },
+        "trained": {
+          "abstentions": 0,
+          "errors": 9,
+          "macro_f1": 0.8511
+        },
+        "assisted": {
+          "abstentions": 4,
+          "errors": 4,
+          "macro_f1": 0.8979
+        }
+      }
+    }
+  },
+  "active_fixture": {
+    "technology": {
+      "expected": 5,
+      "found": 5,
+      "true_positives": 5,
+      "false_positives": [],
+      "false_negatives": [],
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "third_parties_http": {
+      "expected": 8,
+      "found": 8,
+      "true_positives": 8,
+      "false_positives": [],
+      "false_negatives": [],
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "third_parties_dns_not_scored": [
+      "cloudflare.com",
+      "edgekey.net",
+      "google.com",
+      "microsoft.com",
+      "outlook.com",
+      "salesforce.com",
+      "statuspage.io"
+    ],
+    "pqc": {
+      "hosts": 5,
+      "correct": 5,
+      "accuracy": 1.0,
+      "wrong": []
+    },
+    "apis": {
+      "expected": 11,
+      "found": 11,
+      "true_positives": 11,
+      "false_positives": [],
+      "false_negatives": [],
+      "precision": 1.0,
+      "recall": 1.0,
+      "documented_flag_correct": 11,
+      "documented_flag_accuracy": 1.0,
+      "undocumented_expected": 4,
+      "auth_scheme_correct": 6,
+      "auth_scheme_cases": 6,
+      "auth_scheme_accuracy": 1.0
+    }
+  },
+  "twin": {
+    "advisory_matching": {
+      "t1_component_matched": true,
+      "version_examples": {
+        "1.0": "match",
+        "1.1": "no_match"
+      },
+      "version_examples_correct": 2,
+      "public_records_without_product_data": 2,
+      "t2_kev_paths": [
+        "login.finbank-demo.internal -> chatwidget.example -> libcdn.example -> CVE-2099-41001"
+      ]
+    },
+    "drift_t1_t2": {
+      "changes": 23,
+      "alerts_medium_or_above": 7,
+      "planned_changes": 8,
+      "planned_detected": 8,
+      "planned_missed": [],
+      "alerts_explained_by_plan": 7,
+      "alert_precision": 1.0,
+      "unexplained_alerts": []
+    },
+    "cmdb_omissions": {
+      "t1": {
+        "expected": 3,
+        "found": 3,
+        "true_positives": 3,
+        "false_positives": [],
+        "false_negatives": [],
+        "precision": 1.0,
+        "recall": 1.0
+      },
+      "t2": {
+        "expected": 3,
+        "found": 3,
+        "true_positives": 3,
+        "false_positives": [],
+        "false_negatives": [],
+        "precision": 1.0,
+        "recall": 1.0
+      }
+    },
+    "shadow_alerts_t2": {
+      "alerts": [
+        "beta.finbank-demo.internal"
+      ],
+      "note": "Raised only with an Owned decision and a CMDB miss; preview and sandbox-cards were already present in T1, so they are not new."
+    },
+    "grounding": {
+      "drift_changes": 23,
+      "drift_changes_grounded": 23,
+      "drift_grounding_rate": 1.0,
+      "supply_chain_paths": 1,
+      "paths_grounded": 1
+    },
+    "evidence_age_days": {
+      "t1": 0,
+      "t2": 0,
+      "reference_retrieved": "2026-12-13",
+      "reference_as_of": "2026-12-12"
+    }
+  },
+  "cve_applicability": {
+    "cases": {
+      "affected": {
+        "verdict": "applies",
+        "expected": "applies",
+        "status": "open",
+        "citations_resolve": true,
+        "score_kept": true
+      },
+      "unaffected": {
+        "verdict": "not_applies",
+        "expected": "not_applies",
+        "status": "suppressed",
+        "citations_resolve": true,
+        "score_kept": true
+      },
+      "uncertain": {
+        "verdict": "uncertain",
+        "expected": "uncertain",
+        "status": "open",
+        "citations_resolve": true,
+        "score_kept": true
+      }
+    },
+    "correct": 3,
+    "total": 3,
+    "not_applicable_down_ranked": 1,
+    "not_applicable_candidates": 1,
+    "uncertain_kept_open": true,
+    "all_citations_resolve": true,
+    "provider": "offline (LLM_ENABLED=false); the model can only confirm the local verdict"
+  }
+}
