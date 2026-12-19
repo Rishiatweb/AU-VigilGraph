@@ -123,11 +123,13 @@ function Dashboard({ graph }: { graph: Subgraph }) {
   const shadowHosts = overview?.cmdb_checked ? overview.shadow_hosts : null
   const taken = new Date(overview?.taken_at ?? graph.generated_at)
   const lead = overview ? headline(overview, paths) : null
+  const orgName = overview?.organisation ?? (scanId === null ? "FinBank Demo" : null)
+  useEffect(() => { document.title = orgName ? `${orgName} · VigilGraph` : "VigilGraph" }, [orgName])
 
   return <>
     <header className="top band"><div className="shell">
       <span className="brand">VigilGraph</span>
-      <span className="org">{overview?.organisation ?? "FinBank Demo"}</span>
+      {orgName && <span className="org">{orgName}</span>}
       <div className="head-actions">
         {scanId === null ? <>
           <span className="mode-tag">Offline example (T1)</span>
@@ -161,7 +163,8 @@ function Dashboard({ graph }: { graph: Subgraph }) {
         <p className="meta">Scan of {taken.toLocaleDateString("en-GB", { timeZone: "UTC", day: "numeric", month: "long", year: "numeric" })}
           <br />{graph.elements.nodes.length} assets · {graph.elements.edges.length} relationships</p>
       </div>
-      {graph.truncated && <p className="warn-text">Partial graph. Some relationships may be missing.</p>}
+      {graph.truncated && <p className="note-text">This scan is large: these views show its first {graph.elements.nodes.length.toLocaleString("en-GB")} assets,
+        the most VigilGraph draws at once.</p>}
       {apiError && <p role="alert" className="warn-text">Some scan details could not be loaded: {apiError}</p>}
       {modeError && <p role="alert" className="warn-text">{modeError}</p>}
       <div className="tabs" role="tablist">
@@ -199,7 +202,7 @@ function Dashboard({ graph }: { graph: Subgraph }) {
     </div></main>
     <footer className="band"><div className="shell">Scan {graph.scan_id} · {scanId === null
       ? "Offline example: artifacts and changes need a stored scan" : "Stored scan"}
-      {(overview?.organisation ?? "FinBank Demo") === "FinBank Demo" && " · FinBank Demo is fictional; all its data is synthetic."}</div></footer>
+      {orgName === "FinBank Demo" && " · FinBank Demo is fictional; all its data is synthetic."}</div></footer>
     {glossary && <Glossary onClose={() => showGlossary(false)} />}
     {tourAt !== null && <Tour steps={steps} index={tourAt} onIndex={setTourAt} onClose={() => setTourAt(null)} />}
   </>

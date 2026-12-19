@@ -58,6 +58,9 @@ select.scan { min-height: 44px; padding: 8px 10px; border: 1px solid var(--ink);
 .banner input { padding: 6px 8px; border: 1px solid var(--ink-2); background: var(--bg); min-height: 36px; font-size: 16px }
 .error { color: var(--red) }
 .warn-text { color: var(--red); margin-top: 12px }
+.note-text { color: var(--ink-2); margin-top: 12px }
+.unscored { max-width: 64ch }
+.unscored p + p { margin-top: 10px }
 
 /* intro + guidance */
 .intro { background: var(--wash); border-bottom: 1px solid var(--hair) }
