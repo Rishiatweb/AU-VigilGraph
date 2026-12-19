@@ -55,6 +55,12 @@ class ProviderAdapter:
 
         for entry in context["history"]:
             response = entry["tool_response"]
+            # A refused request carries no page of items. Forward the refusal so the agent can
+            # see what it got wrong and correct the next call.
+            if "error" in response:
+                history.append({"tool": entry["decision"]["call"]["tool"],
+                                "error": response["error"], "detail": response.get("detail", "")})
+                continue
             rows = []
             for row in response["items"]:
                 evidence = set()
@@ -151,11 +157,14 @@ class ProviderAdapter:
                 rows.append(item)
             history.append({"tool": entry["decision"]["call"]["tool"], "offset": response["offset"],
                             "total": response["total"], "returned": len(rows), "items": rows})
-        return {"version": "investigation-provider/1", "allowed_tools": [
-                    {"tool": name, "page_size_max": 100} for name in
-                    ("inventory", "relationships", "findings", "evidence", "drift", "simulation",
-                     "threat_activity")
-                ], "history": history}
+        # Offer only tools this session can serve: drift without an authorised baseline is a
+        # PermissionError that ends the run, so it is withheld rather than advertised.
+        names = ("inventory", "relationships", "findings", "evidence", "simulation", "threat_activity")
+        if context.get("drift_available"):
+            names = (*names, "drift")
+        return {"version": "investigation-provider/1",
+                "allowed_tools": [{"tool": name, "page_size_max": 100} for name in sorted(names)],
+                "history": history}
 
     def _safe_properties(self, properties):
         """Allow short categorical values only; never forward raw evidence or asset keys/URLs."""

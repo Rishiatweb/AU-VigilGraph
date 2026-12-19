@@ -614,3 +614,47 @@ async def test_diagnostic_keeps_the_tail_so_the_error_survives_the_prompt_echo()
 async def test_diagnostic_drains_a_short_stream_whole():
     payload = b"ERROR: not logged in"
     assert await LocalAgentAdapter._read_diagnostic(_FakeStream(payload)) == payload
+
+
+def test_drift_is_only_offered_when_an_authorised_baseline_exists():
+    """Advertising drift on a single-snapshot run invites a fatal PermissionError."""
+    projector = ProviderAdapter.__new__(ProviderAdapter)
+    projector.aliases = {}
+
+    without = projector.project({"history": [], "drift_available": False})
+    assert "drift" not in [entry["tool"] for entry in without["allowed_tools"]]
+
+    projector.aliases = {}
+    with_baseline = projector.project({"history": [], "drift_available": True})
+    assert "drift" in [entry["tool"] for entry in with_baseline["allowed_tools"]]
+
+
+def test_a_malformed_tool_request_is_returned_to_the_agent_not_fatal(session):
+    """The agent's own mistake should cost a step, not the whole investigation."""
+    decisions = iter([
+        {"action": "call", "call": {"tool": "evidence"}},          # no evidence_id: refused
+        {"action": "call", "call": {"tool": "inventory", "limit": 1}},
+        {"action": "finish", "cited_evidence_ids": []},
+    ])
+
+    async def agent(context):
+        if context["history"]:
+            last = context["history"][-1]["tool_response"]
+            if "error" in last:
+                assert last["error"] == "invalid_tool_request"
+        return next(decisions)
+
+    result = asyncio.run(run_agent(session, agent, max_steps=5))
+    assert result["status"] == "completed"
+    refusals = [entry for entry in result["history"] if "error" in entry["tool_response"]]
+    assert len(refusals) == 1
+
+
+def test_the_containment_boundary_still_ends_the_investigation(session):
+    """PermissionError is not an agent mistake and must not be fed back as a retry."""
+    async def agent(_context):
+        return {"action": "call", "call": {"tool": "inventory"}}
+
+    session.authorize = lambda scan: False
+    with pytest.raises(PermissionError):
+        asyncio.run(run_agent(session, agent, max_steps=3))

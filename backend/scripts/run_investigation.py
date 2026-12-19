@@ -43,6 +43,10 @@ def _parser():
     parser.add_argument("--capture-cli-diagnostics", action="store_true",
                         help="Save up to 8 KiB of local CLI stderr/stdout on failure; may contain sensitive details")
     parser.add_argument("--out", type=Path, required=True, help="New local directory; existing paths are refused")
+    parser.add_argument("--seconds", type=float, default=120,
+                        help="Wall-clock budget for the whole investigation. The default suits an API "
+                             "provider; a local CLI agent spends roughly 30-45s per step, so a full "
+                             "eight-step run needs about 600.")
     return parser
 
 
@@ -56,7 +60,7 @@ async def _run(args) -> int:
     session = Investigation(FixtureStore(batches), room, selected.scan_id,
                             lambda scan_id: scan_id in {batch.scan_id for batch in batches},
                             baseline_scan_id=t1.scan_id if selected is not t1 else None,
-                            threat_notices=notices)
+                            threat_notices=notices, seconds=args.seconds)
     audit = lambda actor, action, target, detail: logging.info("%s %s %s %s", actor, action, target, detail)
     if args.agent == "none":
         reports = baseline_reports(session)
@@ -77,8 +81,12 @@ async def _run(args) -> int:
         result = await full_check(session, adapter, max_steps=8, reports=reports)
     except Exception as exc:
         export_run(args.out, session, reports=reports, runner=runner, failure=exc)
+        # Without the message, a ValueError from the loop is indistinguishable from any
+        # other and the operator has to re-run to learn anything. Bounded, because the
+        # text can quote an agent-supplied handle.
         print(json.dumps({"status": "failed", "failure_type": type(exc).__name__,
-                          "failure_code": getattr(exc, "failure_code", None), "artifact_dir": str(args.out)}))
+                          "failure_code": getattr(exc, "failure_code", None),
+                          "detail": str(exc)[:300], "artifact_dir": str(args.out)}))
         return 1
     export_run(args.out, session, reports=result["reports"], agent_result=result["agent"], runner=runner)
     print(json.dumps({"status": "completed", "snapshot": args.snapshot, "agent": args.agent,
