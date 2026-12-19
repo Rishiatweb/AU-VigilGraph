@@ -14,6 +14,8 @@ from app.layer3_ai.honeytoken_guard import check_prompt
 from app.layer3_ai.investigation_agent import Decision
 from app.layer3_ai.investigation_errors import InvestigationFailure
 from app.layer3_ai.llm_gateway import URLS, _schema
+from app.schemas.common import Environment
+from app.schemas.nodes import AttributionDecision, AuthScheme
 
 
 class ProviderAdapter:
@@ -35,7 +37,8 @@ class ProviderAdapter:
             aliases = self.value_aliases = {}
         identity = (category, str(value))
         if identity not in aliases:
-            prefix = {"vendor": "v", "product": "p", "version": "x", "event": "t"}[category]
+            prefix = {"vendor": "v", "product": "p", "version": "x", "event": "t",
+                      "source": "o"}[category]
             aliases[identity] = f"{prefix}{sum(1 for kind, _ in aliases if kind == category) + 1}"
         return aliases[identity]
 
@@ -66,7 +69,8 @@ class ProviderAdapter:
                                 label=row["label"], properties=self._safe_properties(row.get("props", {})))
                     if "raw_evidence" in row:
                         item.update(evidence_type=row["raw_evidence"].get("type"),
-                                    source=row.get("source"), observed_at=row.get("observed_at"),
+                                    source_ref=self._value_alias("source", row.get("source", "unknown")),
+                                    observed_at=row.get("observed_at"),
                                     confidence=row.get("confidence"), evidence_status=row.get("evidence_status"),
                                     properties=self._safe_properties(row.get("properties", {})))
                 elif "edge" in row and "raw_evidence" in row:
@@ -74,7 +78,8 @@ class ProviderAdapter:
                     item.update(kind="edge_observation", type=edge["type"],
                                 source=node_ref(edge["from_label"], edge["from_key"]),
                                 target=node_ref(edge["to_label"], edge["to_key"]),
-                                evidence_type=row["raw_evidence"].get("type"), source_kind=row.get("source"),
+                                evidence_type=row["raw_evidence"].get("type"),
+                                source_kind_ref=self._value_alias("source", row.get("source", "unknown")),
                                 observed_at=row.get("observed_at"), confidence=row.get("confidence"),
                                 evidence_status=row.get("evidence_status"),
                                 properties=self._safe_properties(row.get("properties", {})))
@@ -118,7 +123,8 @@ class ProviderAdapter:
                                     "current_origins": lead.get("current_origins"),
                                     "stale_origins": lead.get("stale_origins"),
                                     "notice_count": lead.get("notice_count"),
-                                    "notices": [{"source": notice.get("source"),
+                                    "notices": [{"source_ref": self._value_alias(
+                                                     "source", notice.get("source", "unknown")),
                                                  "reported_at": notice.get("reported_at"),
                                                  "age_hours": notice.get("age_hours"),
                                                  "freshness": notice.get("freshness"),
@@ -137,7 +143,9 @@ class ProviderAdapter:
                     item.update(kind="threat_notice", evidence_handle=self._alias(row["evidence_id"]),
                                 vendor_ref=self._value_alias("vendor", row.get("vendor", "")),
                                 event_ref=self._value_alias("event", row.get("event", "")),
-                                source=row.get("source"), original_source=row.get("original_source"),
+                                source_ref=self._value_alias("source", row.get("source", "unknown")),
+                                original_source_ref=self._value_alias(
+                                    "source", row.get("original_source", "unknown")),
                                 reported_at=row.get("reported_at"), confidence=row.get("confidence"),
                                 synthetic=row.get("synthetic"))
                 rows.append(item)
@@ -151,20 +159,33 @@ class ProviderAdapter:
 
     def _safe_properties(self, properties):
         """Allow short categorical values only; never forward raw evidence or asset keys/URLs."""
-        allowed = {"cve_id", "cvss_score", "epss_percentile", "kev",
-                   "environment", "is_login_portal", "documented", "auth_scheme", "sri_present",
-                   "dangling", "applicability_verdict", "attribution_decision", "in_cmdb"}
+        boolean_properties = {"kev", "is_login_portal", "documented", "sri_present", "dangling", "in_cmdb"}
+        enum_properties = {
+            "environment": {item.value.casefold(): item.value for item in Environment},
+            "auth_scheme": {item.value.casefold(): item.value for item in AuthScheme},
+            "attribution_decision": {item.value.casefold(): item.value for item in AttributionDecision},
+            "applicability_verdict": {value: value for value in ("applies", "not_applies", "uncertain")},
+        }
         clean = {}
         for key in ("vendor", "product", "version"):
             value = properties.get(key)
             if isinstance(value, str) and value:
                 clean[key + "_ref"] = self._value_alias(key, value)
-        for key in allowed:
+        cve = properties.get("cve_id")
+        if isinstance(cve, str) and re.fullmatch(r"CVE-\d{4}-\d{4,}", cve):
+            clean["cve_id"] = cve
+        for key, low, high in (("cvss_score", 0, 10), ("epss_percentile", 0, 1)):
             value = properties.get(key)
-            if isinstance(value, (str, int, float, bool)) and len(str(value)) <= 160:
-                if key == "cve_id" and not re.fullmatch(r"CVE-\d{4}-\d{4,}", str(value)):
-                    continue
+            if isinstance(value, (int, float)) and not isinstance(value, bool) and low <= value <= high:
                 clean[key] = value
+        for key in boolean_properties:
+            value = properties.get(key)
+            if isinstance(value, bool):
+                clean[key] = value
+        for key, values in enum_properties.items():
+            value = properties.get(key)
+            if isinstance(value, str) and value.casefold() in values:
+                clean[key] = values[value.casefold()]
         return clean
 
     async def __call__(self, context):
