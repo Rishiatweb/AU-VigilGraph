@@ -1,10 +1,13 @@
 from pathlib import Path
+import asyncio
 
 import pytest
 from pydantic import ValidationError
 
 from app.layer0_governance.control_room import ControlRoom, HaltedError
 from app.layer3_ai.investigation import Investigation, ToolCall
+from app.layer3_ai.investigation_reports import baseline_reports
+from app.layer3_ai.investigation_agent import run_agent
 from app.schemas import ObservationBatch
 
 
@@ -52,3 +55,37 @@ def test_halt_and_budgets(session):
     session.room.halt("stop investigation", "test")
     with pytest.raises(HaltedError):
         session.call(ToolCall(tool="inventory"))
+
+
+def test_report_does_not_present_dependencies_as_incident_spread(session):
+    report = baseline_reports(session)
+    assert report["execution"] == "deterministic_baseline"
+    assert report["correlation"]["relationships"]
+    assert report["causal_assessment"]["event_time"] is None
+    assert report["causal_assessment"]["status"] == "simulation_only"
+    comparison = report["causal_assessment"]["controlled_comparisons"][0]
+    assert comparison["assumptions"] and comparison["evidence_ids"]
+    assert {row["scenario"] for row in comparison["outcomes"]} == {"baseline", "outage", "fallback"}
+    assert report["transcript"]
+
+
+def test_drift_requires_separately_authorized_baseline(session):
+    with pytest.raises(PermissionError, match="baseline"):
+        session.call(ToolCall(tool="drift"))
+
+
+def test_agent_loop_terminates_and_rejects_uninspected_citations(session):
+    async def fabricated(_):
+        return {"action": "finish", "cited_evidence_ids": ["invented"]}
+
+    with pytest.raises(ValueError, match="not inspected"):
+        asyncio.run(run_agent(session, fabricated))
+
+    async def repeating(_):
+        return {"action": "call", "call": {"tool": "inventory", "limit": 1}}
+
+    with pytest.raises(RuntimeError, match="step budget"):
+        asyncio.run(run_agent(session, repeating, max_steps=2))
+    session.baseline_scan_id = "other-scan"
+    with pytest.raises(PermissionError, match="baseline"):
+        session.call(ToolCall(tool="drift"))
