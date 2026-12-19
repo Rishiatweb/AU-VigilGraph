@@ -2,21 +2,24 @@
 
 import json
 import os
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
 from unittest.mock import Mock
+from uuid import uuid4
 
 import httpx
 import pytest
-from cryptography.exceptions import InvalidSignature
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-from pydantic import ValidationError
-
 from app.config import Settings
 from app.layer0_governance.control_room import ControlRoom, HaltedError
+from app.layer2_graph.evidence_store import ApprovalAlreadyUsed
 from app.layer3_ai.analyst_approval import AnalystApprovals, approval_payload
 from app.layer3_ai.cve_applicability import ApplicabilityReview, review_order
 from app.layer3_ai.llm_gateway import Gateway
 from app.layer3_risk.risk_scorer import score_risk
 from app.schemas import Applicability, EvidenceStatus, Finding, RawEvidence, Source
+from cryptography.exceptions import InvalidSignature
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from pydantic import ValidationError
 from scripts.check_applicability import CASES, example
 
 
@@ -261,3 +264,62 @@ async def test_signed_suppression_receipt_points_to_append_only_audit(test_stack
                            (int(result.signoff.audit_event_id),)).fetchone()
     assert row[:3] == ("analyst-b", "finding.suppress", result.finding_id)
     assert row[3]["signoff_id"] == result.signoff.signoff_id
+    with pytest.raises(ApprovalAlreadyUsed):
+        AnalystApprovals({"analyst-b": key.public_key()}, store).suppress(
+            pending, analyst_id="analyst-b", reason=reason, signature=signature)
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(os.environ.get("VIGIL_INTEGRATION") != "1", reason="set VIGIL_INTEGRATION=1")
+@pytest.mark.anyio
+async def test_only_one_concurrent_receipt_and_reopening_needs_a_new_decision(test_stack):
+    _, store, _ = test_stack
+    candidate, batch = example(CASES["unaffected"])
+    original = await service().review(listed(candidate), batch)
+    key = Ed25519PrivateKey.generate()
+    ids = {"analyst": key.public_key()}
+    inputs = {"analyst_id": "analyst", "reason": "Confirmed fictional patch", "decision_id": uuid4()}
+    signature = key.sign(approval_payload(original, **inputs))
+    barrier = Barrier(2)
+
+    def submit():
+        barrier.wait(timeout=10)
+        try:
+            return AnalystApprovals(ids, store).suppress(original, **inputs, signature=signature)
+        except ApprovalAlreadyUsed:
+            return None
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        futures = [pool.submit(submit) for _ in range(2)]
+        winner, = [r for future in futures if (r := future.result()) is not None]
+    with store._connect() as conn:
+        assert conn.execute("SELECT count(*) FROM audit_log WHERE action='finding.suppress'").fetchone() == (1,)
+
+    store.ensure_schema()
+    reopened = AnalystApprovals(ids, store)
+    with pytest.raises(ApprovalAlreadyUsed):
+        reopened.suppress(original, **inputs, signature=signature)
+    inputs["decision_id"] = uuid4()
+    with pytest.raises(InvalidSignature):
+        reopened.suppress(original, **inputs, signature=signature)
+    fresh = key.sign(approval_payload(original, **inputs))
+    second = reopened.suppress(original, **inputs, signature=fresh)
+    assert second.signoff.signoff_id != winner.signoff.signoff_id
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(os.environ.get("VIGIL_INTEGRATION") != "1", reason="set VIGIL_INTEGRATION=1")
+def test_upgrade_preserves_duplicate_legacy_receipts_and_keeps_them_consumed(test_stack):
+    _, store, _ = test_stack
+    with store._connect() as conn:
+        for _ in range(2):
+            conn.execute("""INSERT INTO audit_log (actor, action, detail)
+                            VALUES ('analyst', 'finding.suppress', '{"signoff_id":"past"}')""")
+    store.ensure_schema()
+    store.ensure_schema()
+    store.wipe(keep_audit=True)
+    with pytest.raises(ApprovalAlreadyUsed):
+        store.audit("analyst", "finding.suppress", detail={"signoff_id": "past"})
+    with store._connect() as conn:
+        assert conn.execute("SELECT count(*) FROM audit_log WHERE action='finding.suppress'").fetchone() == (2,)
+        assert conn.execute("SELECT count(*) FROM consumed_signoffs").fetchone() == (1,)

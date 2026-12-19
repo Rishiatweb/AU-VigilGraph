@@ -40,6 +40,19 @@ The simulation's `evidence_ids` should contain the same ID as the dashboard rela
 
 The [read-only gateway](docs/LLM_GATEWAY.md) can summarize structured signals for human review. External inference through OpenRouter or Groq and provider failover are disabled by default.
 
+## Run a controlled agent investigation
+
+The [investigation harness](docs/INVESTIGATION_HARNESS.md) produces an evidence-linked correlation report and a separate causal assessment from completed snapshots. It offers read-only inventory, relationship, finding, evidence, drift and synthetic simulation tools. Dependency paths are reported as possible scope only; they do not prove compromise or incident propagation. Causal claims remain unconfirmed without incident telemetry and independent validation.
+
+The acceptance runner is limited to the bundled synthetic T1/T2 snapshots. It supports Codex CLI, Claude Code, OpenRouter or Groq; model text can only select harness tools, never run shell commands, scan hosts, or change data. The provider boundary receives opaque asset/evidence handles and allow-listed metadata, not raw evidence or host names. A denial or throttle stops the provider run without switching providers. External provider use requires approval of its data-processing arrangement; only synthetic data is currently wired to the runner.
+
+```sh
+cd backend
+python -m scripts.run_investigation --snapshot t1 --agent codex --out ../artifacts/t1-codex
+```
+
+Choose `claude`, `openrouter` or `groq` with `--agent`; use `--agent none` for deterministic reports without an LLM call. OpenRouter/Groq need one provider's key/model in `.env`; local CLI agents need an existing login. Use a new `--out` directory for each run. Artifacts include the local transcript, both reports, any agent's clearly unvalidated notes, and SHA-256 digests. For local CLI troubleshooting only, `--capture-cli-diagnostics` opts into saving up to 8 KiB of CLI output on failure; review that file locally because it may contain sensitive details. This command cannot assess an actual bank website.
+
 ## Verify stored evidence with Docker
 
 Use a disposable environment with Docker Compose. From the repository root, copy [.env.example](.env.example) to `.env` if the file is missing. Keep the demo public key in `MANIFEST_TRUSTED_KEYS` and leave `LLM_ENABLED=false`.
@@ -131,6 +144,7 @@ docs/          Architecture decisions, contracts, delivery plan and UC4 proposal
 - [Development plan and ownership](docs/DEVELOPMENT_PLAN.md)
 - [Graph-to-attribution contract](docs/adr/ADR-006-graph-to-attribution-handoff.md)
 - [LLM gateway configuration and safeguards](docs/LLM_GATEWAY.md)
+- [Controlled investigation harness and acceptance workflow](docs/INVESTIGATION_HARNESS.md)
 - [Offline references and digest refresh](demo_twin/reference/README.md#refresh-the-snapshot-digest)
 
 The proposal describes evaluation targets. A passing synthetic replay verifies only the supplied fixtures.

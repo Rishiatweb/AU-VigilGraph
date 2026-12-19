@@ -19,10 +19,11 @@ from collections.abc import Callable
 from datetime import timedelta
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import ValidationError
 
 from app.api.v1.scans import room_of
+from app.layer0_governance.access import Principal, require_operator
 from app.layer0_governance.control_room import HaltedError
 from app.layer0_governance.manifest import (
     ManifestError,
@@ -54,16 +55,18 @@ DEMO_RECORDING = ("recordings", "passive-finbank-demo")
 
 
 @router.post("/manifest", response_model=ManifestUploadResponse)
-def upload_manifest(signed: SignedManifest, request: Request) -> ManifestUploadResponse:
+def upload_manifest(
+    signed: SignedManifest, request: Request, principal: Principal = Depends(require_operator)
+) -> ManifestUploadResponse:
     settings, store = request.app.state.settings, request.app.state.store
     try:
         manifest = verify_manifest(signed, settings.trusted_keys)
     except ManifestError as exc:
-        store.audit("api", "manifest.rejected", signed.manifest.manifest_id, {"reason": str(exc)})
+        store.audit(principal.audit_actor, "manifest.rejected", signed.manifest.manifest_id, {"reason": str(exc)})
         raise HTTPException(status_code=422, detail=f"manifest rejected: {exc}") from exc
     sha = manifest_sha256(signed)
     store.save_manifest(signed, sha)
-    store.audit("api", "manifest.accepted", manifest.manifest_id, {"sha256": sha})
+    store.audit(principal.audit_actor, "manifest.accepted", manifest.manifest_id, {"sha256": sha})
     return ManifestUploadResponse(
         manifest_id=manifest.manifest_id, verified=True, organisation=manifest.organisation,
         expires_at=manifest.expires_at,
@@ -130,7 +133,9 @@ def seed_plan(body: SeedScanRequest, request: Request) -> ScanPlan:
 
 
 @router.post("/seed", response_model=SeedScanResponse, status_code=202)
-def seed_scan(body: SeedScanRequest, request: Request) -> SeedScanResponse:
+def seed_scan(
+    body: SeedScanRequest, request: Request, principal: Principal = Depends(require_operator)
+) -> SeedScanResponse:
     """Authorise seed domains and start a passive scan of them. Returns at once; follow the scan in the
     scan list (status running, then completed, failed with its reason, or halted) and its progress at
     GET /api/v1/scans/{scan_id}/progress."""
@@ -153,7 +158,10 @@ def seed_scan(body: SeedScanRequest, request: Request) -> SeedScanResponse:
     except ManifestError as exc:
         raise HTTPException(status_code=503, detail=f"operator signing key is not usable: {exc}") from exc
     store.save_manifest(signed, manifest_sha256(signed))
+    # The actor stays the attested authoriser, which is the claim that matters for scope.
+    # api_principal records who actually drove the API, so the two are not conflated.
     store.audit(manifest.authorised_by, "scope.seed_authorised", manifest.manifest_id, {
+        "api_principal": principal.audit_actor,
         "organisation": manifest.organisation, "seeds": manifest.root_domains, "verify": body.verify,
         "source": body.source, "reference": manifest.authorisation_reference, "expires_at": manifest.expires_at,
         "attestation": f"{manifest.authorised_by} confirmed that {manifest.organisation} authorised assessment "

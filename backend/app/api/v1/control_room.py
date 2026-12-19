@@ -8,9 +8,10 @@ shared with standalone workers and restored when the API restarts (``ControlRoom
 
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 
 from app.api.v1.scans import room_of
+from app.layer0_governance.access import require_operator
 from app.schemas import ControlRoomState, HaltRequest, ResumeRequest
 
 router = APIRouter(prefix="/control-room", tags=["control-room"])
@@ -24,7 +25,7 @@ def get_state(request: Request) -> ControlRoomState:
     return room.state()
 
 
-@router.post("/halt", response_model=ControlRoomState)
+@router.post("/halt", response_model=ControlRoomState, dependencies=[Depends(require_operator)])
 def halt(body: HaltRequest, request: Request) -> ControlRoomState:
     """Halt every worker, scheduled run and model call. Halting again updates the reason.
     The halt applies at once; if it cannot be written to the audit log the response is 503,
@@ -36,7 +37,7 @@ def halt(body: HaltRequest, request: Request) -> ControlRoomState:
         raise HTTPException(status_code=503, detail=f"halted, but not recorded: {type(exc).__name__}") from exc
 
 
-@router.post("/resume", response_model=ControlRoomState)
+@router.post("/resume", response_model=ControlRoomState, dependencies=[Depends(require_operator)])
 def resume(body: ResumeRequest, request: Request) -> ControlRoomState:
     """Allow new work again once the resume is recorded; if it cannot be written the response is
     503 and the room stays halted. Interrupted scans are not restarted; trigger them again."""

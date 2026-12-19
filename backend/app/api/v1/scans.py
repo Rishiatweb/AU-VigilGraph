@@ -6,8 +6,9 @@ from __future__ import annotations
 from datetime import timedelta
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 
+from app.layer0_governance.access import require_operator
 from app.layer0_governance.control_room import ControlRoom, HaltedError, control_room
 from app.layer0_governance.http_guard import ManifestExpiredError
 from app.layer0_governance.manifest import ManifestError, Scope, verify_manifest
@@ -77,7 +78,7 @@ def execute_scan(state: Any, body: ScanTriggerRequest) -> ScanRecord:
     )
 
 
-@router.post("/trigger", response_model=ScanRecord)
+@router.post("/trigger", response_model=ScanRecord, dependencies=[Depends(require_operator)])
 def trigger_scan(body: ScanTriggerRequest, request: Request) -> ScanRecord:
     try:
         return execute_scan(request.app.state, body)
