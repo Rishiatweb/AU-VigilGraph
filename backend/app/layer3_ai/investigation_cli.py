@@ -128,16 +128,26 @@ class LocalAgentAdapter:
     @staticmethod
     def _failure_code(output, diagnostic):
         text = (diagnostic + output).decode("utf-8", errors="replace").casefold()
-        if "429" in text or "rate limit" in text or "too many requests" in text:
+        if "429" in text or "rate limit" in text or "rate_limit" in text or "too many requests" in text:
             return "rate_limited"
         if "quota" in text or "billing" in text or "insufficient credit" in text:
             return "quota_exhausted"
-        if "401" in text or "not logged in" in text or "not authenticated" in text \
-                or "authentication required" in text:
+        if "529" in text or "overloaded_error" in text or "overloaded" in text:
+            return "provider_overloaded"
+        if "401" in text or "unauthorized" in text or "invalid_api_key" in text \
+                or "not logged in" in text or "not authenticated" in text or "authentication required" in text:
             return "authentication_required"
         if "403" in text or "forbidden" in text:
             return "provider_denied"
-        if "unexpected argument" in text or "usage:" in text:
+        if "404" in text or "model_not_found" in text or "unknown model" in text:
+            return "model_unavailable"
+        if any(marker in text for marker in ("econnreset", "enotfound", "etimedout", "network error",
+                                              "service unavailable", "503", "500")):
+            return "provider_unavailable"
+        if any(marker in text for marker in ("invalid_request_error", "validation_error", "bad request")):
+            return "provider_request_rejected"
+        if "unexpected argument" in text or "unknown option" in text or "usage:" in text \
+                or "unknown variant" in text or "configuration error" in text:
             return "cli_configuration_error"
         if "schema" in text and ("invalid" in text or "unsupported" in text or "reject" in text):
             return "schema_rejected"

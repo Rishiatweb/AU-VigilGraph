@@ -499,3 +499,17 @@ def test_local_cli_agents_have_all_general_purpose_tools_disabled(tmp_path):
     claude_args = claude._arguments(context, str(tmp_path))
     assert claude_args[claude_args.index("--tools") + 1] == ""
     assert "--safe-mode" in claude_args and "--strict-mcp-config" in claude_args
+
+
+@pytest.mark.parametrize(("diagnostic", "expected"), [
+    (b"HTTP 429 rate_limit_error", "rate_limited"),
+    (b"529 overloaded_error", "provider_overloaded"),
+    (b"401 invalid_api_key", "authentication_required"),
+    (b"404 model_not_found", "model_unavailable"),
+    (b"503 service unavailable", "provider_unavailable"),
+    (b"400 invalid_request_error", "provider_request_rejected"),
+    (b"unknown variant in config", "cli_configuration_error"),
+    (b"unknown process failure", "agent_failed"),
+])
+def test_local_cli_failures_are_reduced_to_safe_actionable_codes(diagnostic, expected):
+    assert LocalAgentAdapter._failure_code(b"", diagnostic) == expected
