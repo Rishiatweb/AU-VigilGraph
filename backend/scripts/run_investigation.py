@@ -39,7 +39,7 @@ def _batch(path: Path) -> ObservationBatch:
 def _parser():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--snapshot", choices=("t1", "t2"), default="t1")
-    parser.add_argument("--agent", choices=("codex", "claude", "openrouter", "groq"), required=True)
+    parser.add_argument("--agent", choices=("none", "codex", "claude", "openrouter", "groq"), required=True)
     parser.add_argument("--out", type=Path, required=True, help="New local directory; existing paths are refused")
     return parser
 
@@ -56,6 +56,13 @@ async def _run(args) -> int:
                             baseline_scan_id=t1.scan_id if selected is not t1 else None,
                             threat_notices=notices)
     audit = lambda actor, action, target, detail: logging.info("%s %s %s %s", actor, action, target, detail)
+    if args.agent == "none":
+        reports = baseline_reports(session)
+        export_run(args.out, session, reports=reports,
+                   runner={"agent": "none", "version": "deterministic-baseline"})
+        print(json.dumps({"status": "reports_only", "snapshot": args.snapshot,
+                          "tool_calls": session.calls, "artifact_dir": str(args.out)}, indent=2))
+        return 0
     if args.agent in {"codex", "claude"}:
         adapter = LocalAgentAdapter(args.agent, room, audit)
     else:

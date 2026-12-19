@@ -51,7 +51,7 @@ cd backend
 python -m scripts.run_investigation --snapshot t1 --agent codex --out ../artifacts/t1-codex
 ```
 
-Choose `claude`, `openrouter` or `groq` with `--agent`. OpenRouter/Groq need one provider's key/model in `.env`; local CLI agents need an existing login. Use a new `--out` directory for each run. Artifacts include the full local transcript, both reports, the agent's clearly unvalidated notes, and SHA-256 digests. This command cannot assess an actual bank website.
+Choose `claude`, `openrouter` or `groq` with `--agent`; use `--agent none` for deterministic reports without an LLM call. OpenRouter/Groq need one provider's key/model in `.env`; local CLI agents need an existing login. Use a new `--out` directory for each run. Artifacts include the local transcript, both reports, any agent's clearly unvalidated notes, and SHA-256 digests. This command cannot assess an actual bank website.
 
 ## Verify stored evidence with Docker
 

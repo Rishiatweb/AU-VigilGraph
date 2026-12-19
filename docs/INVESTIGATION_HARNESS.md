@@ -18,14 +18,14 @@ Finish citations must reference evidence actually inspected through the evidence
 
 `LocalAgentAdapter` supports Codex CLI and Claude Code with shell/web/MCP tools disabled and an empty temporary working directory. `ProviderAdapter` supports OpenRouter and Groq through the selected provider only, with no failover or retry. Both receive opaque node/evidence handles plus allow-listed structured metadata; raw payloads, host keys, URLs and scan IDs stay local. OpenRouter requests set data collection to deny. Canary checks, audit events, response limits and Control Room cancellation apply to both adapter types. External provider use still requires approval of the provider's data-processing arrangement; the acceptance runner is limited to synthetic data.
 
-Run the synthetic end-to-end check from `backend/` with a logged-in Codex or Claude Code CLI:
+Run the synthetic check from `backend/` with a logged-in Codex or Claude Code CLI:
 
 ```sh
 python -m scripts.run_investigation --snapshot t1 --agent codex --out ../artifacts/t1-codex
 python -m scripts.run_investigation --snapshot t2 --agent claude --out ../artifacts/t2-claude
 ```
 
-Use `--agent openrouter` or `--agent groq` to select one configured provider. Set its API key and model in `.env`; the CLI selects only that provider and does not retry or switch providers. The runner accepts only the bundled T1/T2 synthetic snapshots. Each run must use a new output path and writes a transcript, full reports, agent decision, and SHA-256 digests for the artifacts. No live bank domain or outside source can be passed to this command.
+Use `--agent openrouter` or `--agent groq` to select one configured provider. Set its API key and model in `.env`; the CLI selects only that provider and does not retry or switch providers. Use `--agent none` to generate the deterministic T1/T2 reports without an LLM call. The runner accepts only the bundled synthetic snapshots. Each run must use a new output path and writes a transcript, full reports, optional agent decision, and SHA-256 digests for the artifacts. No live bank domain or outside source can be passed to this command.
 
 ## Reports and artifacts
 
